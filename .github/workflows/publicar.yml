@@ -1,0 +1,40 @@
+# Só roda quando alguém aperta "Run workflow". Segredos: VITE_FIREBASE_* (4), DONO_EMAIL e FIREBASE_SERVICE_ACCOUNT (JSON).
+name: Publicar
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+      DONO_EMAIL: ${{ secrets.DONO_EMAIL }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Conferir segredos
+        run: |
+          for v in VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID DONO_EMAIL FIREBASE_SERVICE_ACCOUNT; do
+            [ -n "${!v}" ] || { echo "::error::Falta o segredo $v em Settings > Secrets and variables > Actions."; exit 1; }
+          done
+      - run: npm ci
+      - run: npm --prefix functions ci
+      - run: npm test
+      - run: npm run build
+      - run: npm install -g firebase-tools@16.0.1
+      - name: Publicar
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/conta.json"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          printf 'DONO_EMAIL=%s\n' "$DONO_EMAIL" > functions/.env
+          firebase deploy --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive --force

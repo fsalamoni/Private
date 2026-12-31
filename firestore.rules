@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Princípio: o cliente só LÊ. As exceções são o próprio perfil, os recados da
+    // mesa e as denúncias. Partida, ranking, papéis e auditoria só o servidor grava.
+    function logado() { return request.auth != null; }
+    function eu(uid) { return logado() && request.auth.uid == uid; }
+    function novo() { return request.resource.data; }
+    function membro(id) {
+      return logado() && request.auth.uid in get(/databases/$(database)/documents/partidas/$(id)).data.membros;
+    }
+
+    // Conta suspensa volta a falar sozinha quando o prazo passa.
+    function podeFalar(p) {
+      return p.get('situacao', 'ativa') == 'ativa'
+        || (p.situacao == 'suspensa' && p.situacaoAte < request.time.toMillis());
+    }
+
+    // Perfil público: sem e-mail nem qualquer dado de contato.
+    match /perfis/{uid} {
+      function campos() {
+        return novo().nome is string && novo().nome.size() >= 2 && novo().nome.size() <= 24
+          && novo().nomeBusca == novo().nome.lower()
+          && novo().avatar is int && novo().avatar >= 0 && novo().avatar <= 5
+          && novo().lema is string && novo().lema.size() <= 80;
+      }
+      allow read: if logado();
+      allow create: if eu(uid) && campos()
+        && novo().keys().hasOnly(['nome', 'nomeBusca', 'avatar', 'lema', 'criadoEm'])
+        && novo().criadoEm == request.time;
+      allow update: if eu(uid) && campos()
+        && novo().diff(resource.data).affectedKeys().hasOnly(['nome', 'nomeBusca', 'avatar', 'lema']);
+    }
+
+    match /partidas/{id} {
+      allow read: if logado() && (resource.data.publica == true || request.auth.uid in resource.data.membros);
+      match /maos/{uid} { allow read: if eu(uid); }
+      match /recados/{r} {
+        allow read: if membro(id);
+        allow create: if membro(id) && novo().keys().hasOnly(['uid', 'nome', 'texto', 'em'])
+          && novo().uid == request.auth.uid && novo().em == request.time
+          && novo().nome == get(/databases/$(database)/documents/perfis/$(request.auth.uid)).data.nome
+          && podeFalar(get(/databases/$(database)/documents/perfis/$(request.auth.uid)).data)
+          && novo().texto is string && novo().texto.size() > 0 && novo().texto.size() <= 200;
+      }
+      // segredo/estado: sem regra, então ninguém lê.
+    }
+
+    match /denuncias/{d} {
+      allow create: if logado() && novo().keys().hasOnly(['porUid', 'alvo', 'alvoNome', 'partida', 'motivo', 'aberta', 'em'])
+        && novo().porUid == request.auth.uid && novo().aberta == true && novo().em == request.time
+        && novo().alvo is string && novo().alvo.size() <= 128 && novo().alvoNome is string && novo().alvoNome.size() <= 24
+        && novo().partida is string && novo().partida.size() <= 40
+        && novo().motivo is string && novo().motivo.size() >= 5 && novo().motivo.size() <= 300;
+    }
+
+    match /config/global { allow read: if true; }
+  }
+}

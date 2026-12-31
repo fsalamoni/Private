@@ -1,0 +1,173 @@
+/** Servidor e regras do Firestore contra o emulador: npm run test:servidor */
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { deleteApp, initializeApp } from 'firebase/app';
+import {
+  addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, orderBy, query, serverTimestamp, setDoc, setLogLevel, updateDoc, where,
+} from 'firebase/firestore';
+import { db as raiz, partidas, painel } from '../../functions/apoio-teste.js';
+
+setLogLevel('silent');
+const apps = [];
+/** Cliente do navegador logado como `uid` (ou visitante). */
+function cliente(uid) {
+  const app = initializeApp({ projectId: 'demo-mare', apiKey: 'x' }, uid || 'visitante');
+  const d = getFirestore(app);
+  connectFirestoreEmulator(d, '127.0.0.1', 8080, uid ? { mockUserToken: { sub: uid } } : {});
+  apps.push(app);
+  return d;
+}
+const nega = (p, msg) => assert.rejects(p, (e) => e.code === 'permission-denied', msg);
+const falha = (p, re) => assert.rejects(p, re);
+const perfil = (nome) => ({ nome, nomeBusca: nome.toLowerCase(), avatar: 1, lema: '', criadoEm: serverTimestamp() });
+
+let ana; let bia; let caio; let fora; let sala;
+const ativo = (uid) => partidas.perfilAtivo(raiz, uid);
+
+before(async () => {
+  ana = cliente('ana'); bia = cliente('bia'); caio = cliente('caio'); fora = cliente();
+  await setDoc(doc(ana, 'perfis/ana'), perfil('Ana'));
+  await setDoc(doc(bia, 'perfis/bia'), perfil('Bia'));
+  await setDoc(doc(caio, 'perfis/caio'), perfil('Caio'));
+});
+after(() => Promise.all([...apps.map(deleteApp), raiz.terminate()]));
+
+test('perfil: cada um só mexe no próprio, e não nas vitórias nem na situação', async () => {
+  await nega(setDoc(doc(ana, 'perfis/outra'), perfil('Outra')));
+  await nega(updateDoc(doc(ana, 'perfis/bia'), { lema: 'oi' }));
+  await nega(updateDoc(doc(ana, 'perfis/ana'), { vitorias: 99 }));
+  await nega(updateDoc(doc(ana, 'perfis/ana'), { situacao: 'ativa' }));
+  await nega(updateDoc(doc(ana, 'perfis/ana'), { email: 'a@b.c' }));
+  await updateDoc(doc(ana, 'perfis/ana'), { lema: 'Vento em popa' });
+  await nega(getDoc(doc(fora, 'perfis/ana')), 'visitante não lê perfil');
+});
+
+test('sala privada: só entra com código, e ninguém de fora lê', async () => {
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 3, publica: false, meta: 5 });
+  sala = id;
+  await nega(getDoc(doc(bia, `partidas/${id}`)));
+  await falha(partidas.entrar(raiz, await ativo('bia'), { id }), /privada/);
+  const { codigo } = (await getDoc(doc(ana, `partidas/${id}`))).data();
+  await partidas.entrar(raiz, await ativo('bia'), { codigo: codigo.toLowerCase() });
+  assert.deepEqual((await getDoc(doc(bia, `partidas/${id}`))).data().membros, ['ana', 'bia']);
+  await falha(partidas.robo(raiz, await ativo('bia'), { id, nivel: 2 }), /quem criou/);
+  await partidas.robo(raiz, await ativo('ana'), { id, nivel: 2 });
+  await falha(partidas.entrar(raiz, await ativo('caio'), { codigo }), /cheia/);
+});
+
+test('listas da tela de salas passam pelas regras', async () => {
+  const { id } = await partidas.criar(raiz, await ativo('caio'), { modo: 'livre', vagas: 4 });
+  const abertas = await getDocs(query(collection(bia, 'partidas'), where('publica', '==', true), where('status', '==', 'sala')));
+  assert.deepEqual(abertas.docs.map((d) => d.id), [id]);
+  const minhas = await getDocs(query(collection(bia, 'partidas'), where('membros', 'array-contains', 'bia')));
+  assert.equal(minhas.size, 1);
+  await nega(getDocs(collection(bia, 'partidas')), 'lista sem filtro');
+  await getDocs(query(collection(bia, 'perfis'), orderBy('vitorias', 'desc')));
+});
+
+test('partida: o cliente não grava nada, não vê segredo nem a mão dos outros', async () => {
+  await falha(partidas.iniciar(raiz, await ativo('bia'), { id: sala }), /quem criou/);
+  await partidas.iniciar(raiz, await ativo('ana'), { id: sala });
+  const p = (await getDoc(doc(ana, `partidas/${sala}`))).data();
+  assert.equal(p.status, 'jogando');
+  const v = JSON.parse(p.visao);
+  assert.ok(v.jogadores.every((j) => j.mao === null), 'mão escondida na visão pública');
+  assert.equal(v.tesouros, undefined);
+  assert.ok((await getDoc(doc(ana, `partidas/${sala}/maos/ana`))).data().mao);
+  await nega(getDoc(doc(ana, `partidas/${sala}/maos/bia`)));
+  await nega(getDoc(doc(ana, `partidas/${sala}/segredo/estado`)));
+  await nega(updateDoc(doc(ana, `partidas/${sala}`), { vencedores: ['ana'] }));
+  await nega(setDoc(doc(ana, `partidas/${sala}/maos/ana`), { mao: { ouro: 99 } }));
+});
+
+test('ação fora da vez, versão velha e lixo são recusados', async () => {
+  const p = (await raiz.doc(`partidas/${sala}`).get()).data();
+  const naoEh = p.vez === 'ana' ? 'bia' : 'ana';
+  await falha(partidas.agir(raiz, await ativo(naoEh), { id: sala, acao: { tipo: 'rolar' } }), /vez/i);
+  await falha(partidas.agir(raiz, await ativo('caio'), { id: sala, acao: { tipo: 'rolar' } }), /participa/);
+  await falha(partidas.agir(raiz, await ativo(p.vez), { id: sala, acao: { tipo: 'escolherIlha', ilha: 0 }, versao: p.versao - 1 }), /mudou/);
+  for (const acao of [null, {}, { tipo: '__proto__' }, { tipo: 'escolherIlha', ilha: 'x' }, { tipo: 'mover', caminho: 7 }]) {
+    await falha(partidas.agir(raiz, await ativo(p.vez), { id: sala, acao }), (e) => e.code === 'failed-precondition');
+  }
+  await falha(partidas.cobrar(raiz, await ativo('ana'), { id: sala }), /prazo/);
+});
+
+test('recados: só da mesa, com o próprio nome; conta suspensa não fala nem joga', async () => {
+  const r = (d, x) => addDoc(collection(d, `partidas/${sala}/recados`), { texto: 'Terra à vista', em: serverTimestamp(), ...x });
+  await r(ana, { uid: 'ana', nome: 'Ana' });
+  await nega(r(ana, { uid: 'bia', nome: 'Bia' }));
+  await nega(r(ana, { uid: 'ana', nome: 'Bia' }));
+  await nega(r(caio, { uid: 'caio', nome: 'Caio' }));
+  await nega(getDocs(collection(caio, `partidas/${sala}/recados`)));
+  await raiz.doc('perfis/bia').update({ situacao: 'suspensa', situacaoAte: Date.now() + 60000 });
+  await nega(r(bia, { uid: 'bia', nome: 'Bia' }));
+  await falha(ativo('bia'), /impedida/);
+  await raiz.doc('perfis/bia').update({ situacaoAte: Date.now() - 60000 });
+  await r(bia, { uid: 'bia', nome: 'Bia' });
+  await ativo('bia');
+});
+
+test('partida até o fim: o prazo estourado passa a vez e o ranking conta', async () => {
+  for (let i = 0; i < 400; i += 1) {
+    const ref = raiz.doc(`partidas/${sala}`);
+    const p = (await ref.get()).data();
+    if (p.status === 'fim') break;
+    await ref.update({ prazo: Date.now() - 1 });
+    await partidas.cobrar(raiz, await ativo('ana'), { id: sala });
+    // Zera as faltas para as duas continuarem sendo pessoas até o fim.
+    const e = raiz.doc(`partidas/${sala}/segredo/estado`);
+    const s = JSON.parse((await e.get()).data().json);
+    s.faltas = {}; await e.set({ json: JSON.stringify(s) });
+  }
+  const p = (await raiz.doc(`partidas/${sala}`).get()).data();
+  assert.equal(p.status, 'fim');
+  assert.ok(p.vencedores.length);
+  const a = (await raiz.doc('perfis/ana').get()).data();
+  const b = (await raiz.doc('perfis/bia').get()).data();
+  assert.equal(a.partidas, 1);
+  assert.equal(a.disputadas, 1);
+  assert.equal(a.vitorias + b.vitorias, p.vencedores.filter((x) => !x.startsWith('ia-')).length);
+});
+
+test('sair no meio: a IA assume e a sala troca de dono', async () => {
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2 });
+  await partidas.entrar(raiz, await ativo('bia'), { id });
+  await partidas.iniciar(raiz, await ativo('ana'), { id });
+  await partidas.sair(raiz, 'ana', { id });
+  const p = (await raiz.doc(`partidas/${id}`).get()).data();
+  assert.deepEqual([p.dono, p.membros, p.vez], ['bia', ['bia'], 'bia']);
+  await partidas.sair(raiz, 'bia', { id });
+  assert.equal((await raiz.doc(`partidas/${id}`).get()).data().status, 'fim');
+});
+
+test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', async () => {
+  const contas = {
+    getUser: async (uid) => ({ uid, email: `${uid}@teste.local`, emailVerified: true }),
+    getUserByEmail: async (email) => ({ uid: email.split('@')[0], email, emailVerified: true }),
+  };
+  const como = (uid, ok = true) => ({ db: raiz, contas, donoEmail: 'dona@teste.local', auth: uid && { uid, token: { email: `${uid}@teste.local`, email_verified: ok } } });
+  await falha(painel(como('ana'), { op: 'pessoas' }), /restrita/);
+  await falha(painel(como(null), { op: 'resumo' }), /restrita/);
+  assert.equal((await painel(como('dona', false), { op: 'quemSou' })).nivel, null, 'e-mail não verificado não vira master');
+  assert.equal((await painel(como('dona'), { op: 'quemSou' })).nivel, 'master');
+  await painel(como('dona'), { op: 'nomear', email: 'ana@teste.local' });
+  await falha(painel(como('ana'), { op: 'nomear', email: 'bia@teste.local' }), /master/);
+  await falha(painel(como('ana'), { op: 'situacao', uid: 'dona', situacao: 'bloqueada', motivo: 'x' }), /administrador/);
+  await falha(painel(como('ana'), { op: 'situacao', uid: 'caio', situacao: 'bloqueada' }), /motivo/);
+  await painel(como('ana'), { op: 'situacao', uid: 'caio', situacao: 'bloqueada', motivo: 'Xingou a mesa' });
+  await falha(ativo('caio'), /impedida/);
+  await addDoc(collection(bia, 'denuncias'), { porUid: 'bia', alvo: 'caio', alvoNome: 'Caio', partida: sala, motivo: 'Xingou todo mundo', aberta: true, em: serverTimestamp() });
+  await nega(getDocs(collection(bia, 'denuncias')));
+  const [d] = (await painel(como('ana'), { op: 'denuncias' })).lista;
+  await painel(como('ana'), { op: 'resolverDenuncia', id: d.id, motivo: 'Conta bloqueada' });
+  await painel(como('ana'), { op: 'config', manutencao: true, aviso: 'Voltamos já', tempoTurno: 90 });
+  await falha(partidas.criar(raiz, await ativo('bia'), {}), /manutenção/);
+  await painel(como('dona'), { op: 'remover', email: 'ana@teste.local' });
+  await falha(painel(como('ana'), { op: 'resumo' }), /restrita/);
+  await painel(como('dona'), { op: 'apagarPartida', id: sala, motivo: 'Teste' });
+  assert.equal((await raiz.collection(`partidas/${sala}/recados`).get()).size, 0);
+  const acoes = (await painel(como('dona'), { op: 'auditoria' })).lista.map((x) => x.acao);
+  assert.deepEqual(acoes.toSorted(), ['admin_nomeado', 'admin_removido', 'config_alterada', 'conta_bloqueada', 'denuncia_resolvida', 'partida_apagada']);
+  await nega(getDocs(collection(ana, 'auditoria')));
+  assert.equal((await painel(como('dona'), { op: 'resumo' })).pessoas, 3);
+});

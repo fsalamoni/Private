@@ -1,0 +1,219 @@
+/** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
+import { memo, useMemo } from 'react';
+import { coord, LINHAS } from '../engine/engine.js';
+
+export const U = 40;
+const LETRAS = 'ABCDEFGHIJKL';
+
+/** Em tela em pé o mapa deita: linhas viram colunas e as casas ficam maiores. */
+export function projetar(s, casa, deitado) {
+  const r = Math.floor(casa / s.colunas);
+  const c = casa % s.colunas;
+  return deitado ? [r * U, c * U] : [c * U, r * U];
+}
+
+/** Efeito "goo": junta quadrados vizinhos em uma costa contínua. */
+export const Filtros = () => (
+  <defs>
+    <filter id="costa" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="5" result="b" />
+      <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />
+    </filter>
+    <filter id="sombra" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.6" floodColor="#04121d" floodOpacity=".55" />
+    </filter>
+    <radialGradient id="mar" cx="45%" cy="40%" r="80%">
+      <stop offset="0" stopColor="#1f6f8f" /><stop offset=".6" stopColor="#155270" /><stop offset="1" stopColor="#0d3a55" />
+    </radialGradient>
+    <pattern id="ondas" width="80" height="40" patternUnits="userSpaceOnUse">
+      <path d="M6 13q6-6 12 0t12 0M46 32q6-6 12 0t12 0" fill="none" stroke="#bfe6ee" strokeOpacity=".13" strokeWidth="1.6" strokeLinecap="round" />
+    </pattern>
+  </defs>
+);
+
+const Palmeira = ({ x, y, k = 1 }) => (
+  <g transform={`translate(${x} ${y}) scale(${k})`}>
+    <path d="M0 9Q1 2 -1 -4" stroke="#6d4524" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+    <path d="M-1-4q-8-3-10 3 5-3 10-3zM-1-4q8-4 11 2-5-2-11-2zM-1-4q-5-8-10-6 6 1 10 6zM-1-4q3-8 9-7-5 2-9 7z" fill="#1c6b3c" />
+  </g>
+);
+
+const Caveira = ({ x, y }) => (
+  <g transform={`translate(${x} ${y})`} fill="#fff7e2">
+    <path d="M-4.6-1a4.6 4.6 0 1 1 9.2 0c0 1.6-.8 2.6-1.8 3.2v1.9h-5.6V2.2C-3.800 1.6-4.600.6-4.600-1z" />
+    <circle cx="-1.8" cy="-.8" r="1.200" fill="#5b1410" /><circle cx="1.800" cy="-.8" r="1.200" fill="#5b1410" />
+  </g>
+);
+
+export const Ancora = ({ x, y, k = 1 }) => (
+  <g transform={`translate(${x} ${y}) scale(${k})`} fill="none" stroke="#ffe7a6" strokeWidth="2" strokeLinecap="round">
+    <circle cx="0" cy="-7" r="2.400" /><path d="M0-4.500V8M-4.500-1.500h9M-7 3q1 5 7 5t7-5" />
+  </g>
+);
+
+/** Terra, portos e barreiras. Não muda durante a partida, por isso é memo. */
+export const Terra = memo(({ s, deitado }) => {
+  const p = (c) => projetar(s, c, deitado);
+  const terra = s.casas.flatMap((v, i) => (v >= 0 ? [i] : []));
+  // Entre casas vizinhas da mesma ilha entra um elo, para a costa não abrir fresta.
+  const quad = (folga, cor) => s.ilhas.flatMap((ilha) => ilha.casas.flatMap((c) => {
+    const [x, y] = p(c);
+    const dir = [1, s.colunas].filter((d) => ilha.casas.includes(c + d) && (d > 1 || (c + 1) % s.colunas)).map((d) => p(c + d));
+    return [
+      <rect key={`${c}`} x={x + folga} y={y + folga} width={U - 2 * folga} height={U - 2 * folga} rx={9} fill={cor} />,
+      ...dir.map(([a, b], k) => (
+        <rect key={`${c}-${k}`} x={Math.min(x, a) + folga} y={Math.min(y, b) + folga}
+          width={Math.abs(a - x) + U - 2 * folga} height={Math.abs(b - y) + U - 2 * folga} rx={9} fill={cor} />
+      )),
+    ];
+  }));
+  return (
+    <g>
+      <g filter="url(#costa)" opacity=".5">{quad(-6, '#3fb6bd')}</g>
+      <g filter="url(#costa)">{quad(1, '#ecd59c')}</g>
+      <g filter="url(#costa)">{quad(7, '#5f9b4d')}</g>
+      {s.muros.map((m) => {
+        const [[ax, ay], [bx, by]] = m.split('|').map((c) => p(Number(c)));
+        const vert = ax !== bx;
+        const x = Math.max(ax, bx);
+        const y = Math.max(ay, by);
+        return (
+          <g key={m} strokeLinecap="round" strokeWidth="7">
+            <path d={vert ? `M${x} ${y + 4}v${U - 8}` : `M${x + 4} ${y}h${U - 8}`} stroke="#e2c78a" />
+            <path d={vert ? `M${x} ${y + 5}v${U - 10}` : `M${x + 5} ${y}h${U - 10}`} stroke="#7a5a3a" strokeWidth="3.500" strokeDasharray="4 5" />
+          </g>
+        );
+      })}
+      {terra.map((c) => {
+        const [x, y] = p(c);
+        const ilha = s.ilhas[s.casas[c]];
+        const k = ilha.casas.indexOf(c);
+        return ilha.tipo === 'normal' || k > 0
+          ? <Palmeira key={c} x={x + 13 + ((c * 7) % 14)} y={y + 20 + ((c * 5) % 7)} k={0.95} /> : null;
+      })}
+      {s.ilhas.filter((i) => i.tipo === 'mercante').map((i) => {
+        const [x, y] = p(i.casas[0]);
+        return (
+          <g key={i.id} transform={`translate(${x + 20} ${y + 20})`}>
+            <ellipse cy="0" rx="9" ry="11" fill="#a4622d" stroke="#5f3414" strokeWidth="1.500" />
+            <path d="M-8-5H8M-8 5H8" stroke="#f0c75e" strokeWidth="2.200" /><path d="M0-10V10" stroke="#5f3414" />
+          </g>
+        );
+      })}
+      {s.ilhas.flatMap((i) => i.portos).map((c) => {
+        const [x, y] = p(c);
+        return <g key={c}><circle cx={x + 20} cy={y + 20} r="13" fill="#0b2c42" fillOpacity=".55" /><Ancora x={x + 20} y={y + 20} /></g>;
+      })}
+    </g>
+  );
+});
+
+const Navio = ({ n, cor, selecionado, meu }) => (
+  <g className="navio-arte" filter="url(#sombra)">
+    {selecionado && <circle r="19" fill="none" stroke="#fff" strokeWidth="2.500" strokeDasharray="5 4" className="gira" />}
+    <circle r="16.500" fill={cor} fillOpacity=".38" stroke={cor} strokeWidth={meu ? 2.6 : 1.6} />
+    <path d="M-13 4h26q-2 8-8 8H-7q-5 0-6-8z" fill="#7b4a24" stroke="#3c200c" strokeWidth="1.200" />
+    <path d="M-12 6.500H11" stroke="#d9a65a" strokeWidth="1.300" />
+    {[-6, 6].slice(0, Math.max(1, n.mastros)).map((x, i, a) => {
+      const cx = a.length === 1 ? 0 : x;
+      return (
+        <g key={x}><path d={`M${cx} 4v-17`} stroke="#3c200c" strokeWidth="1.600" />
+          <path d={`M${cx + 0.8}-12q${a.length === 1 ? 10 : 7} 5 0 13z M${cx - 0.8}-11q-6 5 0 11z`} fill={n.mastros ? '#fffaf0' : '#d8d1c0'} stroke={cor} strokeWidth="1.300" /></g>
+      );
+    })}
+    {Array.from({ length: n.canhoes }, (_, i) => <circle key={i} cx={-5 + i * 9} cy="8.500" r="2.200" fill="#111" stroke="#f0c75e" strokeWidth=".9" />)}
+    {Array.from({ length: 3 }, (_, i) => <circle key={i} cx={-7 + i * 7} cy="16.500" r="2.700" fill={i < n.vidas ? '#ff5a4f' : '#1c2b37'} stroke="#fff" strokeWidth=".8" />)}
+  </g>
+);
+
+export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
+  const W = (deitado ? LINHAS : s.colunas) * U;
+  const H = (deitado ? s.colunas : LINHAS) * U;
+  const M = 18;
+  const p = (c) => projetar(s, c, deitado);
+  const casas = useMemo(() => s.casas.map((_, i) => i), [s.casas]);
+  const rot = (i, lado) => (lado ? LETRAS[i] : i + 1);
+  const nome = (c) => {
+    const n = s.navios.find((x) => x.casa === c);
+    const ilha = s.casas[c] >= 0 ? s.ilhas[s.casas[c]] : s.ilhas.find((i) => i.portos.includes(c));
+    const dono = n && s.jogadores.find((j) => j.id === n.dono).nome;
+    return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}` : ''}${n ? `, navio de ${dono}` : ''}`;
+  };
+  const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
+
+  return (
+    <svg className="tabuleiro" viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
+      <Filtros />
+      <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
+      <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
+      <rect width={W} height={H} fill="url(#mar)" /><rect width={W} height={H} fill="url(#ondas)" />
+      {Array.from({ length: deitado ? LINHAS : s.colunas }, (_, i) => [-7, H + 13].map((y) => (
+        <text key={`x${i}${y}`} x={i * U + 20} y={y} className="regua">{rot(i, deitado)}</text>
+      )))}
+      {Array.from({ length: deitado ? s.colunas : LINHAS }, (_, i) => [-10, W + 10].map((x) => (
+        <text key={`y${i}${x}`} x={x} y={i * U + 24} className="regua">{rot(i, !deitado)}</text>
+      )))}
+      <path d={[...Array(Math.round(W / U) - 1).keys()].map((i) => `M${(i + 1) * U} 0V${H}`).join('') + [...Array(Math.round(H / U) - 1).keys()].map((i) => `M0 ${(i + 1) * U}H${W}`).join('')}
+        stroke="#d5f1f5" strokeOpacity=".1" fill="none" />
+      <Terra s={s} deitado={deitado} />
+
+      {s.ilhas.filter((i) => i.tipo === 'recurso').map((i) => {
+        const [x, y] = p(i.casas[0]);
+        const cor = i.dono && cores[i.dono];
+        const w = 8 + i.caveiras * 10;
+        return (
+          <g key={i.id} transform={`translate(${x + 20} ${y + 20})`}>
+            {cor && <g className="bandeira"><path d="M0-4v-19" stroke="#2c1708" strokeWidth="2" /><path d="M1-23h16l-4 5 4 5H1z" fill={cor} stroke="#14202a" strokeWidth="1" /></g>}
+            <rect x={-w / 2} y="-7" width={w} height="14" rx="7" fill="#7a1f18" stroke={cor || '#ffe7a6'} strokeWidth="1.500" />
+            {Array.from({ length: i.caveiras }, (_, k) => <Caveira key={k} x={(k - (i.caveiras - 1) / 2) * 10} y={0} />)}
+          </g>
+        );
+      })}
+
+      {s.xs.map((x, i) => {
+        const [a, b] = p(x);
+        const junto = s.xs.slice(0, i).filter((k) => k === x).length * 6;
+        return (
+          <g key={i} transform={`translate(${a + 20 + junto} ${b + 20 - junto})`} className={xs.includes(i) ? 'xis ativo' : 'xis'}>
+            <path d="M-9-9L9 9M9-9L-9 9" stroke="#fff3d6" strokeWidth="8" strokeLinecap="round" /><path d="M-9-9L9 9M9-9L-9 9" stroke="#d8281f" strokeWidth="5" strokeLinecap="round" />
+          </g>
+        );
+      })}
+
+      {passos && [...passos.keys()].map((c) => { const [x, y] = p(c); return <circle key={c} cx={x + 20} cy={y + 20} r="6" className="passo" />; })}
+      {livres.map((c) => { const [x, y] = p(c); return <rect key={c} x={x + 3} y={y + 3} width={U - 6} height={U - 6} rx="8" className="livre" />; })}
+
+      {s.navios.map((n) => {
+        const [x, y] = p(n.casa);
+        return (
+          <g key={n.id} className="navio" style={{ transform: `translate(${x + 20}px, ${y + 18}px)` }}>
+            <Navio n={n} cor={cores[n.dono]} meu={n.dono === eu} selecionado={n.id === selecionado} />
+          </g>
+        );
+      })}
+
+      {s.tempestade != null && (
+        <g className="tempestade" style={{ transform: `translate(${tx - U}px, ${ty - U}px)` }} pointerEvents="none">
+          <rect width={3 * U} height={3 * U} rx="14" fill="#101827" fillOpacity=".5" stroke="#ff8d7b" strokeWidth="2.500" strokeDasharray="9 6" />
+          <g className="redemoinho" fill="none" stroke="#dfe9f2" strokeLinecap="round" strokeOpacity=".5">
+            <path d="M60 60m-8 0a8 8 0 1 1 14 6a22 22 0 1 1 10-22" strokeWidth="4" /><path d="M60 60m38 6a40 40 0 1 1-20-42" strokeWidth="5" /><path d="M22 74a42 42 0 0 0 40 28" strokeWidth="3" />
+          </g>
+          <path className="raio" d="M66 34l-14 24h11l-7 22 20-29H65l8-17z" fill="#ffe27a" />
+        </g>
+      )}
+
+      {alvos.map((c) => { const [x, y] = p(c); return <rect key={c} x={x + 1} y={y + 1} width={U - 2} height={U - 2} rx="9" className="mira" />; })}
+      {foco != null && (() => { const [x, y] = p(foco); return <circle key={foco} cx={x + 20} cy={y + 20} r="24" className="foco" />; })()}
+
+      {aoTocar && casas.map((c) => {
+        const [x, y] = p(c);
+        const util = passos?.has(c) || alvos.includes(c) || livres.includes(c) || s.navios.some((n) => n.casa === c && n.dono === eu);
+        return (
+          <rect key={c} x={x} y={y} width={U} height={U} className={util ? 'toque util' : 'toque'} data-casa={c}
+            {...(util ? { role: 'button', tabIndex: 0, 'aria-label': nome(c), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoTocar(c); } } } : {})}
+            onClick={() => aoTocar(c)}><title>{nome(c)}</title></rect>
+        );
+      })}
+    </svg>
+  );
+}

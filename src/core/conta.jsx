@@ -1,0 +1,83 @@
+/** Conta e perfil. O perfil (perfis/{uid}) é público e não guarda e-mail. */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { conectar } from './firebase.js';
+
+const Ctx = createContext(null);
+export const useConta = () => useContext(Ctx);
+
+const MENSAGENS = {
+  'auth/invalid-credential': 'E-mail ou senha não conferem.',
+  'auth/email-already-in-use': 'Esse e-mail já tem conta. Use "Entrar".',
+  'auth/weak-password': 'A senha precisa de pelo menos 6 caracteres.',
+  'auth/invalid-email': 'Confira o e-mail digitado.',
+  'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+  'auth/network-request-failed': 'Sem conexão. Confira a internet.',
+  'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Libere e tente de novo.',
+  'auth/requires-recent-login': 'Por segurança, saia, entre de novo e repita.',
+};
+const traduzir = (e) => new Error(MENSAGENS[e.code] || 'Não deu certo. Tente de novo em instantes.');
+
+export function ProvedorConta({ children }) {
+  const [fb, setFb] = useState(undefined);      // undefined = carregando, null = sem servidor
+  const [pessoa, setPessoa] = useState(undefined);
+  const [perfil, setPerfil] = useState(undefined);
+  const [nivel, setNivel] = useState(null);     // null | 'admin' | 'master'
+  const [config, setConfig] = useState({});
+
+  useEffect(() => {
+    let soltar = () => {};
+    conectar().then((c) => {
+      setFb(c);
+      if (!c) { setPessoa(null); return; }
+      const a = c.A.onAuthStateChanged(c.auth, setPessoa);
+      const b = c.F.onSnapshot(c.F.doc(c.db, 'config', 'global'), (d) => setConfig(d.data() || {}), () => {});
+      soltar = () => { a(); b(); };
+    });
+    return () => soltar();
+  }, []);
+
+  useEffect(() => {
+    setNivel(null);
+    if (!fb || !pessoa) { setPerfil(pessoa === null ? null : undefined); return undefined; }
+    setPerfil(undefined);
+    fb.admin({ op: 'quemSou' }).then((r) => setNivel(r.nivel)).catch(() => {});
+    return fb.F.onSnapshot(fb.F.doc(fb.db, 'perfis', pessoa.uid), (d) => setPerfil(d.data() || null), () => setPerfil(null));
+  }, [fb, pessoa]);
+
+  const com = useCallback((f) => async (...a) => { try { return await f(...a); } catch (e) { throw e.code?.startsWith('auth/') ? traduzir(e) : e; } }, []);
+  const valor = useMemo(() => ({
+    fb, pessoa, perfil, nivel, config, uid: pessoa?.uid, carregando: fb === undefined || pessoa === undefined,
+    google: com(() => fb.A.signInWithPopup(fb.auth, new fb.A.GoogleAuthProvider())),
+    entrar: com((email, senha) => fb.A.signInWithEmailAndPassword(fb.auth, email, senha)),
+    criar: com(async (email, senha) => { const r = await fb.A.createUserWithEmailAndPassword(fb.auth, email, senha); await fb.A.sendEmailVerification(r.user); }),
+    esqueci: com((email) => fb.A.sendPasswordResetEmail(fb.auth, email)),
+    sair: com(() => fb.A.signOut(fb.auth)),
+    salvarPerfil: async ({ nome, avatar, lema }) => {
+      const ref = fb.F.doc(fb.db, 'perfis', pessoa.uid);
+      const dados = { nome, nomeBusca: nome.toLowerCase(), avatar, lema };
+      if (perfil) await fb.F.updateDoc(ref, dados);
+      else await fb.F.setDoc(ref, { ...dados, criadoEm: fb.F.serverTimestamp() });
+    },
+  }), [fb, pessoa, perfil, nivel, config, com]);
+  return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
+}
+
+/** Protege telas online: servidor ligado, conta e perfil completos. */
+export function Exige({ children, admin }) {
+  const { fb, pessoa, perfil, nivel, carregando } = useConta();
+  const local = useLocation();
+  if (carregando) return <main className="pagina"><p>Abrindo o porto…</p></main>;
+  if (!fb) {
+    return (
+      <main className="pagina estreita"><h1>O modo online ainda não está ligado aqui</h1>
+        <p>Esta cópia do jogo não está conectada ao servidor. Você pode jogar contra a IA ou em turma no mesmo aparelho.</p>
+        <Link className="botao forte" to="/nova">Jogar agora</Link></main>
+    );
+  }
+  if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname }} replace />;
+  if (perfil === undefined) return <main className="pagina"><p>Buscando seu perfil…</p></main>;
+  if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname }} replace />;
+  if (admin && !nivel) return <main className="pagina estreita"><h1>Área restrita</h1><p>Só administradores entram aqui.</p><Link to="/">Voltar ao início</Link></main>;
+  return children;
+}

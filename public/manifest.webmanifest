@@ -1,0 +1,5 @@
+{
+  "name": "Maré de Saque", "short_name": "Maré", "lang": "pt-BR", "start_url": "/", "display": "standalone",
+  "background_color": "#0a1822", "theme_color": "#0a1822",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

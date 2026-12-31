@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-demo
+functions/engine
+.env
+.env.*
+!.env.example
+.firebase
+.firebaserc
+*-debug.log
+kit-tabuleiro.pdf
+.impeccable

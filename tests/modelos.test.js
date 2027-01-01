@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Box3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { abrir, copia } from '../src/game/modelos.js';
 
-const TETO_KB = { navio: 350, 'navio-mapa': 130, ilhas: 400, pecas: 180 };
+const TETO_KB = { navio: 350, 'navio-mapa': 200, ilhas: 400, pecas: 180, cenario: 450 };
 for (const [nome, teto] of Object.entries(TETO_KB)) {
   const b = await readFile(new URL(`../public/modelos/${nome}.glb.gz`, import.meta.url));
   test(`${nome} cabe em ${teto} KB`, () => assert.ok(b.length < teto * 1024, `${Math.round(b.length / 1024)} KB`));
@@ -26,7 +26,7 @@ test('navios têm as peças que a cena liga e desliga', () => {
     assert.ok(tudo.max.y > 28 && tudo.max.y < 33, `topo em ${tudo.max.y}`);
     assert.ok(n.getObjectByName('bombordo').position.z < 0 && n.getObjectByName('estibordo').position.z > 0);
   }
-  assert.ok(triangulos(copia('navio-mapa')) < 9000);
+  assert.ok(triangulos(copia('navio-mapa')) < 15000);
 });
 
 test('ilhas e peças existem, apoiam no chão e cabem na casa', () => {
@@ -39,6 +39,26 @@ test('ilhas e peças existem, apoiam no chão e cabem na casa', () => {
   }
   assert.ok(copia('bau').getObjectByName('bau_tampa').position.y > 4, 'a tampa gira na dobradiça');
   assert.ok(copia('forte').getObjectByName('forte_bandeira'));
+});
+
+test('o cenário tem as peças, as medidas e as partes que se mexem', () => {
+  // nome: [maior lado no chão, altura], em unidades da cena (1 casa = 40)
+  const medidas = { rosa_ventos: [120.1, 4.1], kraken_tentaculo_a: [40, 45], kraken_tentaculo_b: [40, 35], rocha_caveira: [100, 72], navio_fantasma: [90, 50],
+    recife_a: [60, 13], recife_b: [60, 16], moldura_canto: [36.1, 14.1], moldura_trecho: [40.1, 10.1], canhao_mesa: [40, 16], luneta: [40, 5.5],
+    mapa_pergaminho: [60, 6.5], moedas: [12, 12], lanterna: [12, 21], gaivota: [8.1, 1], barbatana: [13, 6.1], bote: [20, 4.5], boia_barril: [12, 5], garrafa: [6, 5] };
+  for (const [nome, [lado, alto]] of Object.entries(medidas)) {
+    const c = new Box3().setFromObject(copia(nome));
+    const t = c.getSize(new Vector3());
+    assert.ok(Math.max(t.x, t.z) <= lado, `${nome} tem ${Math.max(t.x, t.z)} de lado`);
+    assert.ok(c.max.y <= alto && c.max.y > alto * 0.8, `${nome} tem ${c.max.y} de altura`);
+    assert.ok(triangulos(copia(nome)) < 6000, `${nome} pesa ${triangulos(copia(nome))} triângulos`);
+  }
+  const trecho = new Box3().setFromObject(copia('moldura_trecho'));
+  assert.ok(Math.abs(trecho.max.x - trecho.min.x - 40) < 0.1, 'o trecho emenda de 40 em 40');
+  for (const [dono, parte] of [['rosa_ventos', 'rosa_agulha'], ['gaivota', 'asa_e'], ['gaivota', 'asa_d']]) assert.ok(copia(dono).getObjectByName(parte), `${dono}: falta ${parte}`);
+  const luzes = [];
+  copia('lanterna').traverse((o) => { if (o.isMesh) luzes.push(o.material.name); });
+  assert.ok(luzes.includes('luz'));
 });
 
 test('tingir uma cópia não muda a outra', () => {

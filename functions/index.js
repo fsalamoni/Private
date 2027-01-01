@@ -13,7 +13,7 @@ const region = 'southamerica-east1';
 /** E-mail do admin master. Fica fora do código: o deploy pergunta e guarda em functions/.env. */
 const DONO_EMAIL = defineString('DONO_EMAIL');
 
-const OPS = ['criar', 'entrar', 'robo', 'iniciar', 'agir', 'cobrar'];
+const OPS = ['criar', 'entrar', 'robo', 'capitao', 'iniciar', 'agir', 'cobrar'];
 
 export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data }) => {
   if (data?.op === 'sair' && auth) return partidas.sair(db, auth.uid, data);

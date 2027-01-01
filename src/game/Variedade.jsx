@@ -1,0 +1,143 @@
+/** Tudo o que as variedades mostram na tela: escolha de mapa e capitão, e o painel "A bordo" da mesa. */
+import { useState } from 'react';
+import { CORES } from '../engine/data.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from '../engine/extras.js';
+import { jogador } from '../engine/engine.js';
+import { Janela, Rosto } from './pecas.jsx';
+import '../extras.css';
+
+const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
+
+// ------------------------------------------------------------ mapas guardados no aparelho
+
+const CHAVE = 'mare:mapas:v1';
+export const meusMapas = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || []; } catch { return []; } };
+export const guardarMapas = (lista) => { try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { /* sem armazenamento: o mapa vale só nesta visita */ } };
+
+// ------------------------------------------------------------ desenhos
+
+const TRACOS = {
+  artilheira: <><circle cx="10.5" cy="14" r="6.5" fill="currentColor" fillOpacity=".25" /><path d="M15 9.5l3-3M18 2.5v2.5M21.5 6H19M21 3l-1.2 1.2" /></>,
+  navegador: <><circle cx="12" cy="12" r="9" /><path d="M12 4.5l2.4 7.5-2.4 7.5-2.4-7.5z" fill="currentColor" /><path d="M4.5 12h2M17.5 12h2" /></>,
+  abordadora: <path d="M14.5 3v9.5a5 5 0 1 1-10 0V11M11 3h7" strokeWidth="2.4" />,
+  mercador: <><ellipse cx="12" cy="6.5" rx="6.5" ry="2.8" fill="currentColor" fillOpacity=".25" /><path d="M5.5 6.500v5c0 1.500 2.900 2.800 6.500 2.800s6.500-1.300 6.500-2.800v-5M5.500 11.500v5c0 1.500 2.900 2.800 6.500 2.800s6.500-1.300 6.500-2.800v-5" /></>,
+  cacadora: <><path d="M16.5 3.5l4 4M18.500 5.500L10 14" /><path d="M4 20c-.5-4.500 1.800-7.200 6-6 1.200 4.200-1.500 6.500-6 6z" fill="currentColor" /></>,
+  tempestade: <path d="M13.5 2L5 13.500h5.500L9 22l9-12.500h-5.500z" fill="currentColor" />,
+  guardia: <path d="M6 21V9H4V3.500h3.200v2h3.100v-2h3.400v2h3.100v-2H20V9h-2v12zM10 21v-4.500a2 2 0 0 1 4 0V21" />,
+  carpinteiro: <><path d="M3.500 5.500h10.500l3.500 3.500-2.300 2.300L13 9.500H3.500z" fill="currentColor" /><path d="M8.500 10v11.500" strokeWidth="2.800" /></>,
+  ventos: <path d="M3 8h11a3 3 0 1 0-3-3M3 12.500h15a3 3 0 1 1-3 3M3 17h7" />,
+  calmaria: <path d="M3 8.500h18M5.500 13h13M8.500 17.500h7" />,
+  polvora: <><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="currentColor" fillOpacity=".25" /><path d="M9.500 14.500A2.500 2.500 0 0 0 12 17" /></>,
+  patrulha: <path d="M3 19h18M4.500 19L3 7.500l5 4 4-7.500 4 7.500 5-4L19.500 19" />,
+  feira: <><ellipse cx="12" cy="12" rx="6.500" ry="9" fill="currentColor" fillOpacity=".25" /><path d="M6.300 8h11.400M6.300 16h11.400" /></>,
+  generosa: <path d="M2 14c3-5 6-5 9 0s6 5 11-2M2 19.500c3-3.500 6-3.500 9 0s6 3.500 11-1M12 3v6M9 6h6" />,
+  kraken: <path d="M5 21.500c0-8 1.500-10.500 4-10.500 2 0 2 3 0 3-2.500 0-3-6.500 2-9s9 1 8 6-5 4-5 1M14 21.500c0-3 1-5 3.500-5" />,
+  mares: <path d="M5.500 5.500l13 13M18.500 5.500l-13 13" strokeWidth="3" />,
+  tormenta: <><path d="M7 14a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1 3.500 3.500 0 0 1 0 7" /><path d="M12.500 11.500l-2.500 4.500h3.500L11 21.500" /></>,
+  missao: <><path d="M6 3h10l3 3v15H6z" fill="currentColor" fillOpacity=".25" /><path d="M9 9h7M9 13h7M9 17h4" /></>,
+  mapa: <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />,
+};
+/** Emblema de capitão, evento, missão ou mapa. */
+export const Emblema = ({ id, t = 22 }) => (
+  <svg width={t} height={t} viewBox="0 0 24 24" aria-hidden="true" className="emblema" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{TRACOS[id]}</svg>
+);
+
+const artigo = (c) => c.titulo.replace(/^[ao] /, '');
+
+// ------------------------------------------------------------ montar a partida
+
+const LIGAS = [
+  ['capitaes', 'Capitães com poderes', 'Cada capitão tem um poder só dele.'],
+  ['eventos', 'Eventos no mar', 'A cada rodada, uma carta muda as regras para todos.'],
+  ['missoes', 'Missões secretas', 'Cada missão cumprida vale 1 Ponto de Saque.'],
+];
+
+/** Mapa e variedades. Usa e devolve `mapa`, `desenho`, `meu`, `capitaes`, `eventos` e `missoes` dentro de `v`. */
+export function OpcoesVariedade({ v, mudar }) {
+  const meus = meusMapas();
+  const set = (x) => mudar({ ...v, ...x });
+  const meu = v.meu != null && meus[v.meu] ? meus[v.meu] : null;
+  const tema = MAPAS[v.mapa] ? v.mapa : 'classico';
+  const escolher = (x) => {
+    const k = x.startsWith('meu:') ? Number(x.slice(4)) : null;
+    set(k == null ? { meu: null, desenho: null, mapa: x } : { meu: k, desenho: meus[k].linhas, mapa: meus[k].clima });
+  };
+  return (
+    <fieldset className="variedade"><legend>Variedades</legend>
+      <label>Mapa<select value={meu ? `meu:${v.meu}` : tema} onChange={(e) => escolher(e.target.value)}>
+        {Object.entries(MAPAS).map(([k, m]) => <option key={k} value={k}>{m.nome}</option>)}
+        {meus.length > 0 && <optgroup label="Seus mapas">{meus.map((m, k) => <option key={k} value={`meu:${k}`}>{m.nome}</option>)}</optgroup>}
+      </select></label>
+      <p className="nota">{meu ? `Mapa desenhado por você, com as regras de ${MAPAS[tema].nome}.` : MAPAS[tema].regra || MAPAS[tema].resumo}</p>
+      {LIGAS.map(([k, nome, texto]) => (
+        <label key={k} className="marcar"><input type="checkbox" checked={Boolean(v[k])} onChange={(e) => set({ [k]: e.target.checked })} /><span><b>{nome}</b><small>{texto}</small></span></label>
+      ))}
+    </fieldset>
+  );
+}
+
+export function EscolhaCapitao({ valor, mudar, de, ...resto }) {
+  return (
+    <select aria-label={`Capitão de ${de}`} className="capitao" value={valor || ''} onChange={(e) => mudar(e.target.value)} {...resto}>
+      <option value="">Capitão sorteado</option>
+      {Object.entries(CAPITAES).map(([k, c]) => <option key={k} value={k}>{c.nome}, {c.titulo}</option>)}
+    </select>
+  );
+}
+
+export const FichaCapitao = ({ id }) => {
+  const c = CAPITAES[id];
+  return c ? <span className="ficha-capitao"><Emblema id={id} t={26} /><span><b>{c.nome}, {c.titulo}</b><small>{c.poder}</small></span></span> : null;
+};
+
+/** Resumo em uma linha do que a partida tem de diferente. */
+export function resumoVariedade(p) {
+  const partes = [p.desenho ? 'mapa desenhado' : p.mapa && p.mapa !== 'classico' ? MAPAS[p.mapa]?.nome : null,
+    p.capitaes && 'capitães', p.eventos && 'eventos', p.missoes && 'missões'].filter(Boolean);
+  return partes.join(', ');
+}
+
+// ------------------------------------------------------------ na mesa
+
+export const CartaEvento = ({ id }) => (
+  <span className="carta-tesouro evento"><Emblema id={id} t={40} /><strong>{EVENTOS[id].titulo}</strong><span>{EVENTOS[id].efeito}</span><small>Evento da rodada</small></span>
+);
+
+/** Fileira com o capitão, o evento da rodada e a missão de quem joga. Tocar abre tudo por extenso. */
+export function Bordo({ s, eu }) {
+  const [aberto, setAberto] = useState(false);
+  const j = jogador(s, eu);
+  const cap = CAPITAES[j?.capitao];
+  const ev = EVENTOS[s.evento?.id];
+  const mis = MISSOES[j?.missao?.id];
+  const tema = s.mapa && s.mapa !== 'classico' ? MAPAS[s.mapa] : null;
+  const feitas = j?.missoes?.length || 0;
+  if (!cap && !ev && !tema && !s.opcoes?.missoes) return null;
+  const chip = (id, texto, classe = '') => <button key={id + texto} type="button" className={`chip ${classe}`} onClick={() => setAberto(true)}><Emblema id={id} t={18} />{texto}</button>;
+  return (
+    <div className="bordo" aria-label="Variedades desta partida">
+      {ev && chip(s.evento.id, ev.titulo, ev.dura ? 'quente' : '')}
+      {mis && chip('missao', mis.conta ? `${mis.titulo} ${Math.min(j.missao.n, mis.alvo)}/${mis.alvo}` : mis.titulo)}
+      {s.opcoes?.missoes && !mis && chip('missao', `Missões ${feitas}/${MAX_MISSOES}`)}
+      {cap && chip(j.capitao, artigo(cap))}
+      {tema && chip('mapa', tema.nome)}
+      {aberto && (
+        <Janela titulo="A bordo" fechar={() => setAberto(false)}>
+          {tema && <><h3>Mapa: {tema.nome}</h3><p>{tema.regra}</p></>}
+          {ev && <><h3>Evento da rodada: {ev.titulo}</h3><p>{ev.efeito}</p></>}
+          {s.opcoes?.missoes && (
+            <><h3>Sua missão secreta</h3>
+              {mis ? <p><b>{mis.titulo}.</b> {mis.texto} Vale 1 Ponto de Saque.{mis.conta ? ` Feito: ${Math.min(j.missao.n, mis.alvo)} de ${mis.alvo}.` : ''}</p>
+                : <p>Você já cumpriu as {MAX_MISSOES} missões desta partida.</p>}</>
+          )}
+          {s.opcoes?.capitaes && (
+            <><h3>Capitães na mesa</h3>
+              <ul className="capitaes-mesa">{s.jogadores.map((o) => (
+                <li key={o.id}><Rosto n={o.avatar} cor={COR[o.cor]} t={30} /><span><b>{o.id === eu ? 'Você' : o.nome}</b>{s.opcoes.missoes && <small>{o.missoes?.length || 0} de {MAX_MISSOES} missões</small>}</span><FichaCapitao id={o.capitao} /></li>
+              ))}</ul></>
+          )}
+        </Janela>
+      )}
+    </div>
+  );
+}

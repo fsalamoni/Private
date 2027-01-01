@@ -7,9 +7,18 @@ const CHAVE = 'mare:partida:v1';
 let naMemoria = null; // sem localStorage (janela anônima, por exemplo) a partida vive só aqui
 const guardar = (s) => { naMemoria = s.fim ? null : s; try { if (!s.fim) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: joga sem salvar */ } };
 export const partidaSalva = () => { try { return naMemoria || JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } };
-export function comecar(config) { const s = novaPartida(config); guardar(s); return s; }
+/** `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca. */
+export function comecar(config, capitulo = null) {
+  const s = novaPartida(config);
+  guardar(s);
+  capituloAtual = capitulo;
+  try { localStorage.setItem(`${CHAVE}:capitulo`, JSON.stringify(capitulo)); } catch { /* sem armazenamento */ }
+  return s;
+}
+let capituloAtual;
+export const capituloEmJogo = () => { try { return capituloAtual ?? JSON.parse(localStorage.getItem(`${CHAVE}:capitulo`)); } catch { return null; } };
 
-const PAUSA = { batalha: 1900, tesouro: 2800, tempestade: 1800, sorte: 1800, dado: 700, turno: 500 };
+const PAUSA = { batalha: 1900, tesouro: 2800, tempestade: 1800, sorte: 1800, evento: 2600, missao: 1800, erupcao: 1800, kraken: 1800, dado: 700, turno: 500 };
 
 export function useLocal(inicial, ritmo = 1) {
   const [s, setS] = useState(inicial);

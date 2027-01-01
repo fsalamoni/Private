@@ -1,11 +1,13 @@
 /** Montar e jogar uma partida no próprio aparelho. */
-import { useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
-import { comecar, partidaSalva, useLocal } from '../game/local.js';
+import { capituloEmJogo, comecar, partidaSalva, useLocal } from '../game/local.js';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
+import { concluir } from '../game/campanha.js';
+import { EscolhaCapitao, meusMapas, OpcoesVariedade } from '../game/Variedade.jsx';
 import { useConta } from '../core/conta.jsx';
 
 const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto'];
@@ -16,6 +18,7 @@ export function Opcoes({ v, mudar, turno }) {
   const m = MODOS[v.modo];
   const set = (x) => mudar({ ...v, ...x });
   return (
+    <>
     <div className="campos">
       <label>Modo<select value={v.modo} onChange={(e) => { const x = MODOS[e.target.value]; set({ modo: e.target.value, vagas: x.jogadores.includes(v.vagas) ? v.vagas : x.jogadores[0], meta: x.meta }); }}>
         {Object.entries(MODOS).map(([k, x]) => <option key={k} value={k}>{x.nome}</option>)}</select></label>
@@ -24,6 +27,8 @@ export function Opcoes({ v, mudar, turno }) {
       <label>Tempo de partida<select value={v.minutos} onChange={(e) => set({ minutos: Number(e.target.value) })}><option value="0">Sem limite</option>{[20, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} minutos</option>)}</select></label>
       {turno && <label>Tempo por jogada<select value={v.tempoTurno} onChange={(e) => set({ tempoTurno: Number(e.target.value) })}><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="86400">1 dia (por turnos)</option></select></label>}
     </div>
+    <OpcoesVariedade v={v} mudar={mudar} />
+    </>
   );
 }
 
@@ -31,7 +36,13 @@ export function Nova() {
   const ir = useNavigate();
   const [q] = useSearchParams();
   const { perfil } = useConta();
-  const [v, setV] = useState({ modo: 'livre', vagas: q.get('turma') ? 3 : 4, meta: 10, minutos: 0 });
+  const [v, setV] = useState(() => {
+    const meu = meusMapas()[q.get('mapa')]; // veio do editor
+    return {
+      modo: 'livre', vagas: q.get('turma') ? 3 : 4, meta: 10, minutos: 0, capitaes: false, eventos: false, missoes: false,
+      ...(meu ? { meu: Number(q.get('mapa')), desenho: meu.linhas, mapa: meu.clima } : { meu: null, desenho: null, mapa: 'classico' }),
+    };
+  });
   const [lugares, setLugares] = useState(() => [
     { nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, tipo: 'gente' },
     ...IAS.map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
@@ -41,10 +52,11 @@ export function Nova() {
   const jogar = (e) => {
     e.preventDefault();
     const js = lugares.slice(0, v.vagas).map((l, i) => ({
-      id: `j${i}`, nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2,
+      id: `j${i}`, nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
     }));
     if (js.every((j) => j.ia)) { setErro('Deixe pelo menos um lugar para uma pessoa.'); return; }
-    try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
+    const { mapa, desenho, capitaes, eventos, missoes } = v;
+    try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos, mapa, desenho, capitaes, eventos, missoes }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
   };
   return (
     <main className="pagina estreita">
@@ -61,12 +73,14 @@ export function Nova() {
                 <option value="gente">Pessoa</option>{Object.entries(NIVEIS).map(([n, t]) => <option key={n} value={n}>IA {t}</option>)}
               </select>
               {MODOS[v.modo].equipes > 0 && <small>Equipe {(i % MODOS[v.modo].equipes) + 1}</small>}
+              {v.capitaes && <EscolhaCapitao de={l.nome} valor={l.capitao} mudar={(capitao) => muda(i, { capitao })} />}
             </li>
           ))}
         </ol>
         {erro && <p className="aviso" role="alert">{erro}</p>}
         <button className="forte" type="submit">Zarpar</button>
       </form>
+      <p className="nota">Quer outro mar? <Link to="/editor">Desenhe seu mapa</Link> ou siga a <Link to="/campanha">campanha</Link>.</p>
     </main>
   );
 }
@@ -75,6 +89,9 @@ function Partida({ inicial }) {
   const ir = useNavigate();
   const [ritmo, setRitmo] = useState(1);
   const { s, eu, agir, cortina, abrir } = useLocal(inicial, ritmo);
+  const [capitulo] = useState(capituloEmJogo);
+  const venceu = Boolean(s.fim?.vencedores.includes(eu));
+  useEffect(() => { if (venceu && capitulo != null) concluir(capitulo); }, [venceu, capitulo]);
   if (cortina) {
     return (
       <Janela titulo={`Passe o aparelho para ${jogador(s, eu).nome}`}><p>As cartas aparecem quando você tocar no botão.</p>
@@ -82,7 +99,7 @@ function Partida({ inicial }) {
     );
   }
   return (
-    <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir('/')}
+    <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );
 }

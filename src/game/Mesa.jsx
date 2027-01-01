@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CORES, CUSTOS, LIMITES, TESOUROS } from '../engine/data.js';
 import {
-  alcance, aliados, alvosDe, caminho, cartasDe, casasParaNavio, chance, coord, emTratado, ilhasDe, jogador, maisAbundantes, movimentosDe,
-  naTempestade, naviosDe, noMercante, podeAmeacar, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, totalCartas,
+  alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, jogador, maisAbundantes,
+  movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, totalCartas,
 } from '../engine/engine.js';
+import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
 import { Contador, Custo, Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
 import Regras from '../pages/Regras.jsx';
@@ -33,7 +34,7 @@ function useAgora(ligado) {
 
 // ------------------------------------------------------------ o que acabou de acontecer
 
-const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte'];
+const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte', 'evento', 'missao', 'erupcao', 'kraken'];
 /** Mostra batalhas, tesouros, Tempestade e tentativas de sorte, um de cada vez. */
 function useAcontecimentos(s) {
   const visto = useRef(s.seq);
@@ -45,7 +46,7 @@ function useAcontecimentos(s) {
   }, [s]);
   useEffect(() => {
     if (!fila.length) return undefined;
-    const t = setTimeout(() => setFila((f) => f.slice(1)), fila[0].tipo === 'tesouro' ? 2600 : 1700);
+    const t = setTimeout(() => setFila((f) => f.slice(1)), ['tesouro', 'evento'].includes(fila[0].tipo) ? 2600 : 1700);
     return () => clearTimeout(t);
   }, [fila]);
   return [fila[0], () => setFila((f) => f.slice(1))];
@@ -69,7 +70,8 @@ function Acontecimento({ d, s, dispensar }) {
         <span className={`carta-tesouro ${carta.tom}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{jogador(s, d.quem).nome} cavou</small></span>
       )}
       {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" /></span><strong>{d.texto}</strong></>}
-      {d.tipo === 'tempestade' && <strong>{d.texto}</strong>}
+      {d.tipo === 'evento' && <CartaEvento id={d.evento} />}
+      {['tempestade', 'missao', 'erupcao', 'kraken'].includes(d.tipo) && <strong>{d.texto}</strong>}
     </button>
   );
 }
@@ -109,7 +111,7 @@ function JanelaBanco({ s, eu, agir, fechar }) {
   const [quer, setQuer] = useState(null);
   return (
     <Janela titulo="Trocar no banco" fechar={fechar}>
-      <p>Na Ilha Mercante, 2 cartas quaisquer viram 1 à sua escolha.</p>
+      <p>2 cartas quaisquer viram 1 à sua escolha.</p>
       <Contador rotulo="Entregue 2 cartas" valor={da} max={eu.mao} mudar={setDa} />
       <div className="escolhas" role="radiogroup" aria-label="Receba 1 carta">
         {Object.keys(ZERO).map((r) => (
@@ -136,10 +138,10 @@ const alvoInfo = (s, navio, alvo) => {
   const n = s.navios.find((x) => x.id === navio);
   if (alvo.navio != null) {
     const o = s.navios.find((x) => x.id === alvo.navio);
-    return { n, nome: `navio de ${jogador(s, o.dono).nome}`, p: chance(n.canhoes, o.canhoes), casa: o.casa, vidas: o.vidas };
+    return { n, nome: `navio de ${jogador(s, o.dono).nome}`, p: chanceDe(s, n, alvo), casa: o.casa, vidas: o.vidas };
   }
   const i = s.ilhas[alvo.ilha];
-  return { n, nome: i.nome, p: chance(n.canhoes, i.caveiras), casa: i.casas[0], ilha: i };
+  return { n, nome: i.nome, p: chanceDe(s, n, alvo), casa: i.casas[0], ilha: i };
 };
 
 function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
@@ -277,7 +279,7 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
   const mov = meuTurno && navio ? movimentosDe(s, navio) : 0;
   const passos = useMemo(() => {
     if (!mov) return null;
-    const m = alcance(s, navio.casa, { max: mov, cartas: totalCartas(eu.mao) });
+    const m = alcance(s, navio.casa, { max: mov, cartas: cartasDeTravessia(eu) });
     m.origem = navio.casa;
     return m;
   }, [s, navio, mov, eu.mao]);
@@ -294,7 +296,7 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
     const c = caminho(passos, casa);
     let antes = navio.casa;
     const cruza = c.filter((x) => { const r = naTempestade(s, antes) !== naTempestade(s, x); antes = x; return r; }).length;
-    if (cruza === 1) setJanela({ tipo: 'pedagio', confirmar: (paga) => { setJanela(null); agir({ tipo: 'mover', navio: navio.id, caminho: c, paga }); } });
+    if (cruza === 1 && eu.capitao !== 'tempestade') setJanela({ tipo: 'pedagio', confirmar: (paga) => { setJanela(null); agir({ tipo: 'mover', navio: navio.id, caminho: c, paga }); } });
     else agir({ tipo: 'mover', navio: navio.id, caminho: c });
   };
 
@@ -356,7 +358,7 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
             <li key={j.id} className={j.id === decide ? 'vez' : ''} style={{ '--cor': COR[j.cor] }}>
               <Rosto n={j.avatar} cor={COR[j.cor]} t={34} />
               <span className="quem"><b>{j.id === euId ? 'Você' : j.nome}</b>
-                <small><Icone nome="navio" t={14} />{naviosDe(s, j.id).length}<Icone nome="ilha" t={14} />{ilhasDe(s, j.id).length}<Icone nome="saque" t={14} />{j.saque}<Icone nome="carta" t={14} />{cartasDe(j)}</small></span>
+                <small><Icone nome="navio" t={14} />{j.frota ?? naviosDe(s, j.id).length}<Icone nome="ilha" t={14} />{ilhasDe(s, j.id).length}<Icone nome="saque" t={14} />{j.saque}<Icone nome="carta" t={14} />{cartasDe(j)}</small></span>
               <strong aria-label={`${t} de ${s.meta} pontos`}>{t}<small>/{s.meta}</small></strong>
               {s.equipes > 0 && <em className="equipe">Equipe {j.equipe + 1}: {pontos(s, j.id)} seus</em>}
               <i style={{ width: `${Math.min(100, (t / s.meta) * 100)}%` }} />
@@ -389,6 +391,7 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
         <div className="mao" aria-label="Suas cartas">
           {Object.keys(ZERO).map((r) => <span key={r} className={r}><Icone nome={r} t={24} /><b>{eu.mao?.[r] ?? 0}</b><small>{NOME_RECURSO[r]}</small></span>)}
         </div>
+        <Bordo s={s} eu={euId} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
         {s.fase === 'naufrago' && meuTurno ? <Naufrago s={s} eu={eu} agir={agir} /> : <p className="dica" aria-live="polite">{dica()}</p>}
 
@@ -403,13 +406,13 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
                 {frota.map((n, i) => <button key={n.id} type="button" role="radio" aria-checked={navio?.id === n.id} onClick={() => setSel(n.id)}>Navio {i + 1}<small>{coord(s, n.casa)}, {n.vidas} {n.vidas === 1 ? 'vida' : 'vidas'}</small></button>)}
               </div>
             )}
-            {(alvos.length > 0 || xs.length > 0 || negociaCom || noMercante(s, euId) || ilhaAliada) && (
+            {(alvos.length > 0 || xs.length > 0 || negociaCom || podeBanco(s, euId) || ilhaAliada) && (
               <div className="fileira agora">
                 {alvos.map((a) => { const i = alvoInfo(s, navio.id, a); return <button key={JSON.stringify(a)} type="button" className="perigo" onClick={() => setJanela({ tipo: 'ataque', alvo: a })}>Atacar {i.nome} ({pct(i.p)})</button>; })}
                 {xs.slice(0, 1).map((x) => <button key={x} type="button" className="ouro" onClick={() => agir({ tipo: 'cavar', navio: navio.id, x })}>Cavar o tesouro</button>)}
                 {ilhaAliada && <button type="button" onClick={() => agir({ tipo: 'pedirIlha', ilha: ilhaAliada.id })}>Pedir {ilhaAliada.nome}</button>}
                 {negociaCom && <button type="button" onClick={() => setJanela({ tipo: 'troca' })}>Negociar</button>}
-                {noMercante(s, euId) && s.fase === 'livre' && <button type="button" onClick={() => setJanela({ tipo: 'banco' })}>Trocar 2 por 1</button>}
+                {podeBanco(s, euId) && s.fase === 'livre' && <button type="button" onClick={() => setJanela({ tipo: 'banco' })}>Trocar 2 por 1</button>}
               </div>
             )}
             <div className="estaleiro">

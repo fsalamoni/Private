@@ -359,7 +359,7 @@ export function novaPartida({
   if (terreno.ilhas.filter((i) => i.caveiras === 1).length < jogadores.length) erro('Este mapa não tem ilha de 1 caveira para todos os capitães.');
   const nomes = embaralhar(NOMES_ILHAS, rand);
   terreno.ilhas.forEach((i) => { i.nome = nomes[i.id % nomes.length]; });
-  const capitaesIds = Object.keys(CAPITAES);
+  const capitaesLivres = capitaes ? embaralhar(Object.keys(CAPITAES).filter((c) => !jogadores.some((j) => j.capitao === c)), rand) : [];
 
   const s = {
     v: 1, modo, equipes: m.equipes, meta: meta || m.meta, terminaEm: minutos ? agora + minutos * 60000 : null,
@@ -373,8 +373,8 @@ export function novaPartida({
     jogadores: jogadores.map((j, i) => ({
       id: j.id, nome: j.nome, ia: Boolean(j.ia), nivel: j.nivel || 2, cor: j.cor, avatar: j.avatar || 0,
       equipe: m.equipes ? i % m.equipes : i, mao: vazio(), saque: 0,
-      // Quem não escolheu capitão recebe um sorteado.
-      capitao: capitaes ? (Object.hasOwn(CAPITAES, j.capitao) ? j.capitao : capitaesIds[sorteio(rand, capitaesIds.length)]) : null,
+      // Quem não escolheu capitão recebe um sorteado, sem repetir.
+      capitao: capitaes ? (Object.hasOwn(CAPITAES, j.capitao) ? j.capitao : capitaesLivres.pop()) : null,
       missao: null, missoes: [],
     })),
     navios: [], proximoNavio: 1,

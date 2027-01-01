@@ -7,7 +7,8 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES, MODOS } from './engine/data.js';
-import { aplicar, jogador, novaPartida, pontos, quemDecide, visao } from './engine/engine.js';
+import { aplicar, jogador, novaPartida, pontos, quemDecide, validarDesenho, visao } from './engine/engine.js';
+import { CAPITAES, MAPAS } from './engine/extras.js';
 import { decidir } from './engine/ai.js';
 
 export const rand = () => randomInt(0, 2 ** 32) / 2 ** 32;
@@ -38,8 +39,13 @@ export async function criar(db, perfil, d) {
   const abertas = await db.collection('partidas').where('membros', 'array-contains', perfil.uid)
     .where('status', 'in', ['sala', 'jogando']).limit(3).get();
   if (abertas.size >= 3) nega('Você já está em 3 partidas abertas. Termine ou saia de uma delas.');
+  // Mapa do editor: o servidor confere de novo, porque o desenho vem do cliente.
+  let desenho = null;
+  if (d.desenho) { try { validarDesenho(d.desenho); desenho = d.desenho; } catch (e) { nega(e instanceof TypeError ? 'Mapa inválido.' : e.message); } }
   const ref = db.collection('partidas').doc();
   await ref.set({
+    mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', desenho,
+    capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
     codigo: novoCodigo(),
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
@@ -101,6 +107,20 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
   return { ok: true };
 });
 
+/** Cada pessoa escolhe o próprio capitão na sala de espera. Sem escolha, ele é sorteado na largada. */
+export const capitao = (db, perfil, { id, capitao: escolhido }) => db.runTransaction(async (tx) => {
+  const { ref, p } = await ler(tx, db, perfil.uid, id);
+  if (p.status !== 'sala' || !p.capitaes) nega('Agora não dá para escolher capitão.');
+  if (escolhido && !Object.hasOwn(CAPITAES, escolhido)) nega('Capitão desconhecido.');
+  const assentos = p.assentos.map((a) => {
+    if (a.id !== perfil.uid) return a;
+    const { capitao: _antigo, ...resto } = a;
+    return escolhido ? { ...resto, capitao: escolhido } : resto;
+  });
+  tx.update(ref, { assentos, atualizadaEm: FieldValue.serverTimestamp() });
+  return { ok: true };
+});
+
 /** Joga por todas as IAs até um humano precisar decidir. */
 function rodarIAs(s) {
   let e = s;
@@ -121,7 +141,12 @@ function gravar(tx, db, ref, p, estado) {
   tx.update(ref, dados);
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
   const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
-  for (const j of gente) tx.set(ref.collection('maos').doc(j.id), { mao: j.mao });
+  // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios que ela enxerga.
+  for (const j of gente) {
+    tx.set(ref.collection('maos').doc(j.id), {
+      mao: j.mao, missao: j.missao ?? null, ...(estado.mapa === 'nevoa' ? { navios: visao(estado, j.id).navios } : {}),
+    });
+  }
   if (!estado.fim) return;
   // Ranking só conta partida com pelo menos duas pessoas até o fim, para ninguém subir jogando só contra IA.
   const pessoas = gente.filter((j) => !j.ia);
@@ -142,7 +167,13 @@ export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
   if (p.dono !== perfil.uid) nega('Só quem criou a sala pode começar.');
   if (p.status !== 'sala') nega('A partida já começou.');
   if (!MODOS[p.modo].jogadores.includes(p.assentos.length)) nega('Complete os lugares deste modo antes de começar.');
-  const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
+  let s;
+  try {
+    s = novaPartida({
+      modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
+      mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+    }, rand);
+  } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
   gravar(tx, db, ref, p, rodarIAs(s));
   return { ok: true };
 });

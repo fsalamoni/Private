@@ -4,6 +4,8 @@
  */
 import { CARTAS_RECURSO, CORES, CUSTOS, PLACAS, RECURSOS, TESOUROS } from '../engine/data.js';
 import { montarMapa } from '../engine/engine.js';
+import { CAPITAES, EVENTOS, MISSOES } from '../engine/extras.js';
+import { Emblema } from '../game/Variedade.jsx';
 import { Filtros, Terra, U } from '../game/Tabuleiro.jsx';
 import { Custo, Icone, NOME_RECURSO } from '../game/pecas.jsx';
 import { DEMO } from '../core/firebase.js';
@@ -52,6 +54,10 @@ export default function Imprimir() {
   const recursos = RECURSOS.flatMap((r) => vezes(CARTAS_RECURSO[r], (i) => <div key={r + i} className={`carta ${r}`}><Icone nome={r} t={74} /><b>{NOME_RECURSO[r]}</b></div>));
   const tesouros = TESOUROS.flatMap((t) => vezes(t.n, (i) => <div key={t.id + i} className={`carta tesouro ${t.tom}`}><Icone nome="xis" t={22} /><b>{t.titulo}</b><i>{t.historia}</i><span>{t.efeito}</span></div>));
   const saques = vezes(56, (i) => <div key={i} className="carta saque"><Icone nome="saque" t={70} /><b>1 Ponto de Saque</b></div>);
+  const variedade = (tipo, lista, texto) => Object.entries(lista).map(([id, x]) => (
+    <div key={id} className="carta tesouro"><Emblema id={tipo === 'Missão' ? 'missao' : id} t={40} /><small>{tipo}</small><b>{x.titulo || x.nome}</b>{x.nome && <i>{x.titulo}</i>}<span>{x[texto]}</span></div>
+  ));
+  const variedades = [...variedade('Capitão', CAPITAES, 'poder'), ...variedade('Evento', EVENTOS, 'efeito'), ...variedade('Missão', MISSOES, 'texto')];
   const guia = (k) => (
     <div key={k} className="guia"><b>Seu turno</b><ol><li>Compre 1 carta por ilha.</li><li>Construa antes do dado, se quiser.</li><li>Role a navegação. Saiu 1: mova a Tempestade.</li><li>Navegue, ataque, cave, negocie, construa.</li></ol>
       {[['Navio', 'navio'], ['Mastro', 'mastro'], ['Canhão', 'canhao'], ['Vida', 'vida'], ['Enterrar', 'enterrar']].map(([t, i]) => <p key={i}><span>{t}</span><Custo c={CUSTOS[i]} /></p>)}<small>Empate é do atacante. 10 pontos vencem.</small></div>
@@ -60,7 +66,7 @@ export default function Imprimir() {
     <main className="kit">
       <header className="pagina nao-imprime">
         <h1>Jogo de mesa para imprimir</h1>
-        <p>São 42 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
+        <p>São 44 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
         {DEMO ? <p>Nesta demonstração, imprima pelo arquivo PDF que acompanha o projeto.</p>
           : <button type="button" className="forte" onClick={() => window.print()}>Imprimir ou salvar em PDF</button>}
       </header>
@@ -75,6 +81,7 @@ export default function Imprimir() {
         <p>Navios são os quadrados grandes, com o número escrito a lápis. Bandeiras são os redondos. Marque peças e vidas nos cascos.</p>
         {vezes(3, (i) => <Casco key={i} cor={c.hex} nome={c.nome} k={i + 1} />)}</section>)}
       <Cartas lista={recursos} titulo="Cartas de recurso" /><Cartas lista={tesouros} titulo="Cartas de Tesouro" /><Cartas lista={saques} titulo="Cartas de Ponto de Saque" />
+      <Cartas lista={variedades} titulo="Variedades: capitães, eventos e missões" />
       <section className="folha"><h2>Guias de referência</h2><div className="guias">{vezes(6, guia)}</div></section>
       <section className="folha solta"><h2>Regras</h2><Regras embutida /></section>
     </main>

@@ -6,6 +6,7 @@ import { CORES, MODOS } from '../engine/data.js';
 import Mesa from '../game/Mesa.jsx';
 import { Icone, Janela, Rosto } from '../game/pecas.jsx';
 import { NIVEIS, Opcoes } from './Local.jsx';
+import { EscolhaCapitao, FichaCapitao, resumoVariedade } from '../game/Variedade.jsx';
 
 const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
 
@@ -39,7 +40,7 @@ function Salas() {
   const abrir = (r) => r && ir(`/sala/${r.id}`);
   const linha = (p, botao) => (
     <li key={p.id}>
-      <div><b>{p.nome}</b><small>{MODOS[p.modo].nome}, {p.assentos.length} de {p.vagas} lugares, até {p.meta} pontos</small></div>
+      <div><b>{p.nome}</b><small>{MODOS[p.modo].nome}, {p.assentos.length} de {p.vagas} lugares, até {p.meta} pontos{resumoVariedade(p) && `, com ${resumoVariedade(p)}`}</small></div>
       <span className="rostos">{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={28} />)}</span>
       {botao}
     </li>
@@ -50,7 +51,7 @@ function Salas() {
       <h1>Salas</h1>
       {config.manutencao && <p className="aviso">As salas estão em manutenção. O jogo contra a IA continua funcionando.</p>}
       <div className="barra-salas">
-        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: 120 })}>Criar sala</button>
+        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button>
         <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'entrar', codigo })).then(abrir); }}>
           <label className="sr" htmlFor="codigo">Código da sala</label>
           <input id="codigo" placeholder="Código da sala" value={codigo} maxLength={6} autoCapitalize="characters" onChange={(e) => setCodigo(e.target.value.toUpperCase())} />
@@ -132,12 +133,14 @@ function Espera({ p, id }) {
   return (
     <main className="pagina estreita">
       <h1>{p.nome}</h1>
-      <p>{MODOS[p.modo].nome}, até {p.meta} pontos{p.minutos ? `, ${p.minutos} minutos` : ''}.</p>
+      <p>{MODOS[p.modo].nome}, até {p.meta} pontos{p.minutos ? `, ${p.minutos} minutos` : ''}{resumoVariedade(p) && `, com ${resumoVariedade(p)}`}.</p>
       <div className="codigo"><span>Código</span><b>{p.codigo}</b><button type="button" onClick={copiar}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>
       <ol className="lugares sala">
         {p.assentos.map((a, i) => (
           <li key={a.id}><Rosto n={a.avatar} cor={HEX[a.cor]} t={44} /><b>{a.nome}</b><small>{a.ia ? `IA ${NIVEIS[a.nivel]}` : a.id === p.dono ? 'criou a sala' : ''}{MODOS[p.modo].equipes ? ` Equipe ${(i % MODOS[p.modo].equipes) + 1}` : ''}</small>
-            {dono && a.id !== uid && <button type="button" className="mini" aria-label={`Tirar ${a.nome}`} disabled={ocupado} onClick={() => op('robo', { remover: a.id })}>×</button>}</li>
+            {dono && a.id !== uid && <button type="button" className="mini" aria-label={`Tirar ${a.nome}`} disabled={ocupado} onClick={() => op('robo', { remover: a.id })}>×</button>}
+            {p.capitaes && (a.id === uid ? <EscolhaCapitao de="você" valor={a.capitao} disabled={ocupado} mudar={(capitao) => op('capitao', { capitao })} />
+              : <span className="capitao">{a.capitao ? <FichaCapitao id={a.capitao} /> : <small>Capitão sorteado na largada</small>}</span>)}</li>
         ))}
         {Array.from({ length: falta }, (_, i) => <li key={`v${i}`} className="vago"><Icone nome="navio" t={40} /><span>Lugar vago</span>
           {dono && i === 0 && <span className="fileira">{Object.entries(NIVEIS).map(([n, t]) => <button key={n} type="button" disabled={ocupado} onClick={() => op('robo', { nivel: Number(n) })}>IA {t}</button>)}</span>}</li>)}
@@ -157,22 +160,23 @@ function Sala() {
   const { fb, uid } = useConta();
   const ir = useNavigate();
   const [p, setP] = useState(undefined);
-  const [mao, setMao] = useState(null);
+  const [meu, setMeu] = useState(null); // maos/{uid}: mão, missão e, na Névoa, os navios que esta pessoa vê
   const [saindo, setSaindo] = useState(false);
   const { ocupado, erro, fazer } = useAcao();
   const cobrando = useRef(false);
   useEffect(() => {
     const { doc, onSnapshot } = fb.F;
     const a = onSnapshot(doc(fb.db, 'partidas', id), (d) => setP(d.data() || null), () => setP(null));
-    const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMao(d.data()?.mao || null), () => {});
+    const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMeu(d.data() || null), () => {});
     return () => { a(); b(); };
   }, [fb, id, uid]);
   const s = useMemo(() => {
-    if (!p?.visao || !mao) return null;
+    if (!p?.visao || !meu?.mao) return null;
     const v = JSON.parse(p.visao);
-    v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao } : j));
+    v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao: meu.mao, missao: meu.missao ?? null } : j));
+    if (meu.navios) v.navios = meu.navios;
     return v;
-  }, [p?.visao, mao, uid]);
+  }, [p?.visao, meu, uid]);
 
   if (p === undefined) return <main className="pagina"><p>Abrindo a sala…</p></main>;
   if (!p) return <main className="pagina estreita"><h1>Sala não encontrada</h1><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link to="/salas">Ver salas</Link></main>;

@@ -90,6 +90,26 @@ Sem nome, gera os cinco arquivos: `navio` (abertura), `navio-mapa`, `ilhas`, `pe
 
 O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.
 
+### Vídeos das situações
+
+`public/videos` guarda um vídeo de 5 segundos por situação da partida, sem som, feito no Blender com os mesmos modelos da mesa. Cada `nome.mp4` tem um `nome.webp` com o último quadro: use como imagem final e no lugar do vídeo para quem pede menos movimento. O casco e as velas são de cor neutra, porque o jogador pode ter qualquer cor.
+
+| Vídeo | Situação |
+| --- | --- |
+| `vitoria` | O navio entra no porto, o baú se abre e há fogos |
+| `derrota` | O navio afunda no pôr do sol, e ficam o mastro e a bandeira |
+| `abordagem` | Dois navios lado a lado, com ganchos e piratas saltando |
+| `tempestade` | Tromba d'água e raios quando a tempestade muda de lugar |
+
+As cenas ficam em `scripts/videos/cenas.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
+
+```bash
+python scripts/videos/gravar.py vitoria --so 20,90,149 --quadros pasta-dos-quadros
+python scripts/videos/gravar.py vitoria
+```
+
+A gravação escolhe a melhor qualidade que cabe em 900 KB. `tests/videos.test.js` confere tamanho, duração e formato.
+
 ## Antes de abrir ao público
 
 As regras são muito próximas das de um jogo comercial, Plunder: A Pirate's Life. Nome, textos, mapas e cartas daqui são próprios, mas consulte um advogado de propriedade intelectual. Confirme também a origem de `public/mapa.jpg`, que saiu do manual.

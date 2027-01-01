@@ -148,6 +148,40 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 @keyframes surgir { from { scale: .8; opacity: 0; } }
 .lados { display: flex; align-items: center; justify-content: center; gap: 16px; } .lados > span { display: grid; justify-items: center; width: 92px; } .lados em { font: 800 1.5rem var(--titulo); white-space: nowrap; } .dado { width: 56px; } .lados small { font-weight: 400; line-height: 1.2; }
 .carta-tesouro { display: grid; justify-items: center; gap: 8px; width: 230px; padding: 22px 18px; border-radius: 16px; background: #f1e3bf; color: #2a1a02; border: 6px double #7a5206; font-weight: 500; box-shadow: 0 16px 50px rgb(0 0 0 / .6); } .carta-tesouro strong { font: 800 1.35rem/1.1 var(--titulo); } .carta-tesouro small { color: #6a5020; } .carta-tesouro.ruim { background: #e4c3ae; } .carta-tesouro.rival { background: #cfdcd9; }
+/* 3D, dados, cartas */
+.tabuleiro-caixa { position: relative; width: 100%; height: 100%; }
+.cena3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.acontecimento.batalha { animation-delay: .65s; animation-fill-mode: both; }
+.acontecimento.batalha strong, .acontecimento.batalha em { animation: surgir .3s 1.55s both; }
+.acontecimento.dado { top: 12%; padding: 12px; width: auto; pointer-events: none; }
+.dado3d { display: inline-block; width: 56px; height: 56px; perspective: 320px; }
+.cubo { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); animation: rolar .85s cubic-bezier(.2, .8, .3, 1) backwards; }
+.cubo > span { position: absolute; inset: 0; backface-visibility: hidden; } .cubo .dado { display: block; width: 100%; }
+@keyframes rolar { from { transform: translateY(-48px) rotateX(calc(var(--rx) + 540deg)) rotateY(calc(var(--ry) - 720deg)); } }
+.acontecimento.tesouro { perspective: 900px; }
+.vira { display: grid; transform-style: preserve-3d; animation: virar .75s .95s cubic-bezier(.3, 1.2, .5, 1) both; }
+.vira > * { grid-area: 1 / 1; backface-visibility: hidden; }
+.verso { transform: rotateY(180deg); display: grid; place-items: center; border-radius: 16px; border: 6px double var(--ouro); background: repeating-linear-gradient(45deg, #11283a 0 10px, #173346 10px 20px); }
+@keyframes virar { from { transform: translateY(70px) scale(.45) rotateY(180deg); opacity: 0; } 35% { transform: scale(1) rotateY(180deg); opacity: 1; } }
+.carta-tesouro { position: relative; overflow: hidden; }
+.carta-tesouro.bom { box-shadow: 0 0 0 2px var(--ouro), 0 0 44px rgb(240 199 94 / .65); }
+.carta-tesouro.rara::after { content: ''; position: absolute; inset: -40% -80%; background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / .8) 50%, transparent 58%); animation: brilho 1.5s 1.7s infinite; translate: -60% 0; }
+@keyframes brilho { to { translate: 60% 0; } }
+.voa { position: fixed; z-index: 40; top: 0; left: 0; width: 34px; height: 48px; border-radius: 6px; border: 2px solid #5a4520; background: #e9ddc0; box-shadow: 0 6px 14px rgb(0 0 0 / .5); pointer-events: none; }
+.voa.madeira { background: #ecd2ac; } .voa.ferro { background: #d5dfe6; } .voa.rum { background: #ecc9b8; } .voa.ouro { background: #fbe6a5; }
+.bandeira { transform-box: fill-box; transform-origin: 0 100%; animation: hastear .6s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+@keyframes hastear { from { transform: scaleY(0); } }
+/* abertura */
+.abertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: grid; place-items: center; background: linear-gradient(#0a1822 0%, #1d3f5e 26%, #b8705a 44%, #f0b070 56%, #d98a62 70%); animation: surgir-abertura .5s both; }
+.abertura canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.abertura .sol { position: absolute; left: 38%; top: 45%; translate: -50% -50%; width: 44vmin; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(#fff1c2 0 18%, rgb(255 190 110 / .55) 36%, transparent 68%); }
+.letreiro { position: relative; text-align: center; padding: 16px; align-self: start; margin-top: 9vh; text-shadow: 0 3px 18px rgb(4 12 18 / .8); }
+.letreiro h1 { font-size: clamp(2.8rem, 13vw, 7rem); margin: 0; color: #fff3d6; letter-spacing: -.02em; animation: titulo 1.4s 2.2s cubic-bezier(.2, .8, .2, 1) both; }
+.letreiro p { margin: 0 auto; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: clamp(.6875rem, 2.9vw, .875rem); max-width: none; color: var(--ouro); animation: titulo 1s 3.4s both; }
+.letreiro p:first-child { animation-delay: 1.6s; }
+.abertura button { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); right: 20px; }
+@keyframes titulo { from { opacity: 0; transform: translateY(26px) scale(.94); letter-spacing: .12em; } }
+@keyframes surgir-abertura { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* kit de impressão */

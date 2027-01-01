@@ -56,6 +56,17 @@ Para publicar pelo GitHub, configure os segredos listados em `.github/workflows/
 | `firestore.rules` | O que cada pessoa pode ler e gravar |
 | `scripts` | PDF do tabuleiro (`npm run kit`) e demonstração em arquivo único (`npm run build:demo`) |
 
+## 3D, animações e som
+
+| Arquivo | O que faz |
+| --- | --- |
+| `src/game/navio3d.js` | Modelo do navio em three.js, feito de geometria simples. Mastros, canhões e vidas mudam o desenho |
+| `src/game/Cena3D.jsx` | Camada transparente sobre o mapa: navios, tiros, fumaça, naufrágio e baú. Só lê o estado e o diário |
+| `src/game/Abertura.jsx` | Cena de abertura da página inicial. Passa uma vez por visita e pode ser pulada |
+| `src/game/som.js` | Sons, música e vibração, sintetizados com Web Audio, e os ajustes da pessoa |
+
+O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.
+
 ## Antes de abrir ao público
 
 As regras são muito próximas das de um jogo comercial, Plunder: A Pirate's Life. Nome, textos, mapas e cartas daqui são próprios, mas consulte um advogado de propriedade intelectual. Confirme também a origem de `public/mapa.jpg`, que saiu do manual.

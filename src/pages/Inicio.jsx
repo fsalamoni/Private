@@ -1,12 +1,21 @@
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { lembrado } from '../core/aparelho.js';
 import { partidaSalva } from '../game/local.js';
 
+const Abertura = lazy(() => import('../game/Abertura.jsx'));
+const VISTA = 'mare:abertura';
+/** A abertura passa sozinha uma vez por visita; quem pediu menos movimento só vê se tocar em "Ver a abertura". */
+const primeiraVez = () => { try { return !sessionStorage.getItem(VISTA) && !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+
 export default function Inicio() {
   const salva = partidaSalva();
   const novato = !salva && !lembrado('tutorial');
+  const [abertura, setAbertura] = useState(primeiraVez);
+  const fechar = () => { try { sessionStorage.setItem(VISTA, '1'); } catch { /* sem armazenamento */ } setAbertura(false); };
   return (
     <main>
+      {abertura && <Suspense fallback={null}><Abertura aoFim={fechar} /></Suspense>}
       <section className="capa" style={{ '--foto': `url(${import.meta.env.BASE_URL}mapa.jpg)` }}>
         <div>
           <h1>O mar é de quem chegar a 10 pontos primeiro</h1>
@@ -29,7 +38,7 @@ export default function Inicio() {
         <article><h2>Conquistas e visual</h2><p>Cada feito libera velas e bandeiras novas para o seu navio.</p><Link to="/conquistas">Montar meu navio</Link></article>
         <article><h2>Temporada do mês</h2><p>O ranking recomeça todo mês. Os três primeiros ganham a bandeira Coroa.</p><Link to="/ranking">Ver ranking</Link></article>
       </section>
-      <footer className="rodape"><Link to="/regras">Regras</Link><Link to="/privacidade">Privacidade</Link></footer>
+      <footer className="rodape"><Link to="/regras">Regras</Link><Link to="/privacidade">Privacidade</Link><button type="button" className="limpo link" onClick={() => setAbertura(true)}>Ver a abertura</button></footer>
     </main>
   );
 }

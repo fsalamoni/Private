@@ -160,6 +160,10 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
 .palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
 .mesa:has(.tabuleiro-caixa.livre) .ferramentas button[aria-label="Mudar o zoom do mapa"] { display: none; }
+.cinema { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(4 10 16 / .88); animation: surgir-abertura .25s ease-out both; }
+.cinema video, .cinema img { width: min(100vw, 177.8dvh, 1120px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
+.cinema-pular { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 20px; border-radius: 99px; border: 1.5px solid var(--ouro); background: rgb(10 24 34 / .85); color: var(--ouro); font: inherit; font-weight: 700; }
+@media (orientation: portrait) { .cinema video, .cinema img { width: 100vw; aspect-ratio: 4 / 5; object-position: 55% 50%; border-radius: 0; } }
 .vista-dica { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgb(10 24 34 / .7); font-size: .75rem; white-space: nowrap; pointer-events: none; animation: sumir 1s 5s both; }
 @keyframes sumir { to { opacity: 0; visibility: hidden; } }
 .acontecimento.batalha { animation-delay: .65s; animation-fill-mode: both; }

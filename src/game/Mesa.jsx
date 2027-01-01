@@ -10,6 +10,7 @@ import {
 } from '../engine/engine.js';
 import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
+import Cinema, { useCinema } from './Cinema.jsx';
 import { Contador, Custo, Dado3D as Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
 import { musica, querCalma, tocar, useAjustes, vibrar } from './som.js';
 import { Controles } from '../pages/Ajustes.jsx';
@@ -352,6 +353,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [acont, dispensar] = useAcontecimentos(s);
   const gosto = useAjustes();
   useSons(s, euId);
+  const [filme, fimDoFilme] = useCinema(s, euId);
   useVoo(eu?.mao);
   const agora = useAgora(Boolean(prazo || s.terminaEm) && !s.fim);
   const palco = useRef(null);
@@ -531,7 +533,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           <Controles />
         </Janela>
       )}
-      {s.fim && !acont && !assistindo && (
+      {filme && <Cinema nome={filme} aoFim={fimDoFilme} />}
+      {s.fim && !acont && !assistindo && !filme && (
         <Janela titulo={s.fim.vencedores.includes(euId) ? 'Vitória!' : 'Fim de partida'}>
           <p>{s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>
           <ol className="final">{[...s.fim.placar].sort((a, b) => b.pontos - a.pontos).map((x) => { const j = jogador(s, x.id); return <li key={x.id}><Rosto n={j.avatar} cor={COR[j.cor]} />{j.nome}<b>{x.pontos}</b></li>; })}</ol>

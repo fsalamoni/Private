@@ -21,6 +21,7 @@ export function Controles() {
         {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</section>
       <section><h3>Imagem</h3>
         {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}
+        {caixa('videos', 'Vídeos das situações', 'Clipes de 5 segundos na vitória, na derrota, na primeira abordagem e na primeira tempestade. Um toque pula.')}
         {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</section>
       <section><h3>Leitura</h3>
         <div className="escolhas" role="radiogroup" aria-label="Tamanho da letra">{Object.entries(TEXTO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={gosto.texto === k} onClick={() => ajustar({ texto: k })}>{t}</button>)}</div>

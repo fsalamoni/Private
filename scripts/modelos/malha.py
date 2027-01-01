@@ -3,12 +3,14 @@
 Eixos do Blender: X para a proa, Y para bombordo, Z para cima. O glTF sai com Y para cima.
 """
 import gzip
+import json
 import math
 import random
 from pathlib import Path
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector, noise
 
 MATERIAIS = ('solido', 'pintura', 'vela', 'bandeira', 'luz')
@@ -46,6 +48,33 @@ class Malha:
             self.mat.append(MATERIAIS.index(mat))
             self.liso.append(liso)
             self.uv.append([uvs[a] for a in f] if uvs else [(0, 0)] * len(f))
+
+    def juntar(self, outra, m, tinge=None):
+        """Copia outra malha para dentro desta. `tinge` = (cor, quanto) desbota tudo para uma cor e tira a pintura do dono."""
+        base = len(self.v)
+        self.v += [m @ v for v in outra.v]
+        self.f += [[base + a for a in f] for f in outra.f]
+        self.liso += outra.liso
+        self.uv += outra.uv
+        if tinge:
+            alvo, k = rgb(tinge[0]), tinge[1]
+            luz, pintura = MATERIAIS.index('luz'), MATERIAIS.index('pintura')
+            self.cor += [c if t == luz else tuple(x * (1 - k) * (0.5 if t == pintura else 1) + y * k for x, y in zip(c, alvo)) for c, t in zip(outra.cor, outra.mat)]
+            self.mat += [0 if t == pintura else t for t in outra.mat]
+        else:
+            self.cor += outra.cor
+            self.mat += outra.mat
+
+    def cortar(self, z):
+        """Tira as faces que ficam inteiras abaixo de z."""
+        fica = [i for i, f in enumerate(self.f) if max(self.v[a].z for a in f) > z]
+        for campo in ('f', 'cor', 'mat', 'liso', 'uv'):
+            setattr(self, campo, [getattr(self, campo)[i] for i in fica])
+        usados = sorted({a for f in self.f for a in f})
+        novo = {a: i for i, a in enumerate(usados)}
+        self.v = [self.v[a] for a in usados]
+        for v in self.v: v.z = max(v.z, z)
+        self.f = [[novo[a] for a in f] for f in self.f]
 
     def caixa(self, c, t, cor, giro=(0, 0, 0), m=None, chanfro=0.0, **k):
         """Caixa centrada em c com tamanho t. `chanfro` afina o topo."""
@@ -214,6 +243,25 @@ def triangulos(objs):
     return sum(len(f.vertices) - 2 for o in objs for f in o.data.polygons)
 
 
+def arredondar(glb):
+    """Arredonda os números para 1/1024: ninguém vê a diferença e o arquivo comprime quase o dobro."""
+    tam = int.from_bytes(glb[12:16], 'little')
+    j, bin_ = json.loads(glb[20:20 + tam]), bytearray(glb[28 + tam:])
+    for a in j['accessors']:
+        if a['componentType'] != 5126: continue
+        v = j['bufferViews'][a['bufferView']]
+        assert 'byteStride' not in v
+        ini = v.get('byteOffset', 0) + a.get('byteOffset', 0)
+        x = np.frombuffer(bin_, '<f4', a['count'] * {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']], ini)
+        x[:] = np.round(x * 1024) / 1024 + 0.0
+        for lim in ('min', 'max'):
+            if lim in a: a[lim] = [round(n * 1024) / 1024 for n in a[lim]]
+    cab = json.dumps(j, separators=(',', ':')).encode()
+    cab += b' ' * (-len(cab) % 4)
+    corpo = len(cab).to_bytes(4, 'little') + b'JSON' + cab + len(bin_).to_bytes(4, 'little') + b'BIN\0' + bytes(bin_)
+    return b'glTF' + (2).to_bytes(4, 'little') + (12 + len(corpo)).to_bytes(4, 'little') + corpo
+
+
 def exportar(objs, caminho):
     """Grava caminho.glb.gz. Comprimido aqui porque nem todo servidor comprime .glb; o navegador abre sem biblioteca."""
     for o in bpy.data.objects:
@@ -222,5 +270,5 @@ def exportar(objs, caminho):
     bpy.ops.export_scene.gltf(filepath=caminho, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_skins=False, export_morph=False)
     glb = Path(caminho)
-    Path(caminho + '.gz').write_bytes(gzip.compress(glb.read_bytes(), 9, mtime=0))
+    Path(caminho + '.gz').write_bytes(gzip.compress(arredondar(glb.read_bytes()), 9, mtime=0))
     glb.unlink()

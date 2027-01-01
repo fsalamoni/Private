@@ -1,6 +1,6 @@
 """Gera public/modelos/*.glb.gz no Blender 5, sem janela:
 
-  blender --background --factory-startup --python scripts/modelos/gerar.py -- [navio] [navio-mapa] [ilhas] [pecas] [--ver PASTA]
+  blender --background --factory-startup --python scripts/modelos/gerar.py -- [navio] [navio-mapa] [ilhas] [pecas] [cenario] [--ver PASTA]
 
 Sem nome, gera todos. --ver também salva uma foto de cada um. Tudo é modelado por este código; não há arquivo de terceiros.
 """
@@ -18,7 +18,8 @@ import malha  # noqa: E402
 RAIZ = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ver = Path(args[args.index('--ver') + 1]) if '--ver' in args else None
-pedidos = [a for a in args if a in ('navio', 'navio-mapa', 'ilhas', 'pecas')] or ['navio', 'navio-mapa', 'ilhas', 'pecas']
+TODOS = ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario']
+pedidos = [a for a in args if a in TODOS] or TODOS
 
 
 def limpar():
@@ -83,24 +84,51 @@ def relatar(nome, visiveis):
     print(f'MODELO {nome}: {kb:.0f} KB, {malha.triangulos(visiveis)} triângulos visíveis ao mesmo tempo')
 
 
+# arquivo → (alcance da sombra, passo entre as miniaturas na foto)
+COLECOES = {'ilhas': (8, 42), 'pecas': (4, 15), 'cenario': (7, 100)}
+
+
 def colecao(nome):
-    """ilhas e pecas: várias miniaturas no mesmo arquivo, cada uma com a base na origem."""
-    import pecas as p
+    """Várias miniaturas no mesmo arquivo, cada uma com a base na origem."""
+    import cenario
+    import pecas
     limpar()
-    grupos = [[m.objeto() for m in g] for g in (p.ILHAS if nome == 'ilhas' else p.PECAS)()]
-    for g in grupos: malha.sombrear(g, alcance=8 if nome == 'ilhas' else 4, chao=True)
+    alcance, passo = COLECOES[nome]
+    grupos = [[m.objeto() for m in g] for g in {'ilhas': pecas.ILHAS, 'pecas': pecas.PECAS, 'cenario': cenario.CENARIO}[nome]()]
+    for g in grupos: malha.sombrear(g, alcance=alcance, chao=True)
+    if nome == 'cenario':  # aqui a parte móvel é filha da peça e vem junto na cópia
+        for g in grupos:
+            for o in g[1:]: o.parent = g[0]
     objs = [o for g in grupos for o in g]
     malha.exportar(objs, str(RAIZ / f'public/modelos/{nome}.glb'))
     relatar(nome, objs)
-    if ver:
-        colunas = 5
-        passo = 42 if nome == 'ilhas' else 15
-        for i, g in enumerate(grupos):
-            for o in g: o.location += Vector((i % colunas * passo, -(i // colunas) * passo * 1.25, 0))
-        linhas = math.ceil(len(grupos) / colunas)
-        c = Vector(((colunas - 1) * passo / 2, -(linhas - 1) * passo * 0.625, 4))
-        foto(objs, nome, c + Vector((-40, -230, 240)), c, passo * colunas * 1.08, {'bandeira': '#e0483e'}, (1500, 1100))
+    for g in grupos: print('  ', g[0].name, malha.triangulos(g))
+    if not ver: return
+    if nome == 'cenario':
+        for g in grupos: retrato(g)
+        folha(grupos[:10], 'cenario-grandes', 5, 100)
+        folha(grupos[10:], 'cenario-pequenos', 5, 26)
+    else:
+        folha(grupos, nome, 5, passo)
+
+
+def retrato(g):
+    cantos = [g[0].matrix_world @ v.co for v in g[0].data.vertices]
+    a, b = (Vector([f(c[i] for c in cantos) for i in range(3)]) for f in (min, max))
+    c = (a + b) / 2
+    foto(g, g[0].name, c + Vector((-60, -200, 200)), c, (b - a).length * 0.95, tam=(700, 600))
+
+
+def folha(grupos, nome, colunas, passo):
+    objs = [o for g in grupos for o in g]
+    for i, g in enumerate(grupos):
+        for o in g:
+            if not o.parent: o.location += Vector((i % colunas * passo, -(i // colunas) * passo * 1.25, 0))
+    linhas = math.ceil(len(grupos) / colunas)
+    c = Vector(((colunas - 1) * passo / 2, -(linhas - 1) * passo * 0.625, 4))
+    bpy.context.view_layer.update()
+    foto(objs, nome, c + Vector((-40, -230, 240)) * (passo / 42), c, passo * colunas * 1.08, {'bandeira': '#e0483e'}, (1500, 1100))
 
 
 for nome in pedidos:
-    navio(nome, nome == 'navio') if nome.startswith('navio') else colecao(nome)
+    navio(nome, 2 if nome == 'navio' else 1) if nome.startswith('navio') else colecao(nome)

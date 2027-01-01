@@ -1,5 +1,5 @@
 /** Gera dist-demo/index.html: o jogo local inteiro em um arquivo só, sem servidor. */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 
@@ -14,7 +14,10 @@ const js = output.filter((o) => o.type === 'chunk').map((o) => o.code).join('\n'
   .replaceAll('/mapa.jpg', foto).replaceAll('</script', '<\\/script');
 const modelos = {};
 for (const m of ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario']) modelos[m] = await readFile(`public/modelos/${m}.glb.gz`, 'base64');
-const fontes = (await readFile('index.html', 'utf8')).match(/<link rel="stylesheet"[^>]+>/)[0];
+// vídeos das situações: embutidos, porque a demonstração é um arquivo só
+const videos = {};
+for (const a of await readdir('public/videos')) videos[a] = `data:${a.endsWith('.mp4') ? 'video/mp4' : 'image/webp'};base64,${await readFile(`public/videos/${a}`, 'base64')}`;
+const fontes =(await readFile('index.html', 'utf8')).match(/<link rel="stylesheet"[^>]+>/)[0];
 await rm('dist-demo', { recursive: true, force: true });
 await mkdir('dist-demo');
 await writeFile('dist-demo/index.html', `<!DOCTYPE html>
@@ -23,6 +26,6 @@ await writeFile('dist-demo/index.html', `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${fontes}
 <style>${css}</style></head><body><div id="raiz"></div>
-<script>MODELOS = ${JSON.stringify(modelos)}</script>
+<script>MODELOS = ${JSON.stringify(modelos)}; VIDEOS = ${JSON.stringify(videos)}</script>
 <script type="module">${js}</script></body></html>
 `);

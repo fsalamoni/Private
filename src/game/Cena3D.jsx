@@ -5,13 +5,15 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  AdditiveBlending, AmbientLight, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
+  AdditiveBlending, AmbientLight, AnimationMixer, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LoopOnce, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three';
+import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
-import { carregar, copia } from './modelos.js';
+import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
-import { querCalma } from './som.js';
+import { querCalma, useAjustes } from './som.js';
 import { projetar, U } from './Tabuleiro.jsx';
 import { paleta } from './Tema.jsx';
 import { criarVista } from './vista.js';
@@ -36,6 +38,10 @@ function bolha() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return new CanvasTexture(c);
 }
+
+// Ajuste `cena` (Ajustes > Animações): desligado, a mesa fica sem batalha animada, piratas e câmera que se aproxima.
+let semCena = false;
+const parada = () => semCena || querCalma();
 
 function criarCena(canvas, aoMata, aoCasa) {
   const render = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -207,9 +213,70 @@ function criarCena(canvas, aoMata, aoCasa) {
   const geoCorda = new CylinderGeometry(0.28, 0.28, 1, 5);
   geoCorda.rotateX(Math.PI / 2); // o comprimento corre no eixo Z, para o lookAt esticar a corda
   const matCorda = new MeshStandardMaterial({ color: '#cbb083', roughness: 1 });
-  const geoPirata = new BoxGeometry(1.5, 3, 1.3);
-  const geoCabeca = new SphereGeometry(0.95, 6, 5);
-  const matPele = new MeshStandardMaterial({ color: '#e3b188', roughness: 1, flatShading: true });
+  const focar = (...a) => { if (!semCena) vista.focar(...a); };
+  // Tripulação: os 16 personagens em 3D, com esqueleto. Enquanto o modelo baixa (ou se falhar), vale a figura plana dele.
+  const texPirata = new Map();
+  const ALTO = 14; // altura do pirata na cena; o modelo tem altura 1
+  const pirata = (n) => {
+    const nome = PERSONAGENS[n % PERSONAGENS.length];
+    if (!texPirata.has(nome)) {
+      const t = new TextureLoader().load(`${globalThis.VIDEOS ? '' : '/'}personagens/${nome}.webp`); // a demonstração leva a pasta ao lado dela
+      t.colorSpace = SRGBColorSpace;
+      texPirata.set(nome, t);
+    }
+    const p = new Group();
+    const cartaz = new Sprite(new SpriteMaterial({ map: texPirata.get(nome), transparent: true, depthWrite: false, depthTest: false }));
+    cartaz.renderOrder = 6; // por cima das velas: é a tripulação que se quer ver
+    cartaz.scale.set(9, ALTO, 1);
+    cartaz.center.set(0.5, 0); // os pés no ponto
+    p.add(cartaz);
+    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false;
+    // ponytail: malha leve no aparelho simples e detalhada nos outros; trocar pela distância da câmera se pesar
+    pessoa(nome, qualidade < 1).then((glb) => {
+      if (fora) return;
+      const corpo = clonarEsqueleto(glb.scene);
+      corpo.scale.setScalar(ALTO);
+      p.remove(cartaz); cartaz.material.dispose();
+      p.add(corpo);
+      mixer = new AnimationMixer(corpo);
+      acoes = Object.fromEntries(glb.animations.map((a) => [a.name, mixer.clipAction(a)]));
+      p.posar(pose, passo);
+    }, () => {});
+    /** Troca a animação: 'pular' e 'cair' tocam uma vez e param no fim; as outras repetem. */
+    p.posar = (qual, ritmo = 1) => {
+      pose = qual; passo = ritmo;
+      const a = acoes[qual];
+      if (!a) return;
+      mixer.stopAllAction();
+      if (qual === 'pular' || qual === 'cair') { a.setLoop(LoopOnce); a.clampWhenFinished = true; }
+      a.timeScale = ritmo;
+      a.reset().play();
+    };
+    /** Um quadro: anda a animação; `vulto` de 0 a 1 faz aparecer e sumir; `tomba` inclina a figura plana. */
+    p.viver = (dt, vulto, tomba = 0) => {
+      const v = Math.max(0.01, Math.min(1, vulto));
+      if (mixer) { mixer.update(dt); p.scale.setScalar(v); } else { cartaz.material.opacity = v; cartaz.material.rotation = tomba; }
+    };
+    p.sair = () => { fora = true; cena.remove(p); mixer?.stopAllAction(); if (!mixer) cartaz.material.dispose(); };
+    return p;
+  };
+  /** Pirata que aparece numa casa, comemora por `seg` segundos e some. */
+  function figurante(x, z, n, seg = 2.6) {
+    if (parada()) return;
+    const p = pirata(n);
+    p.position.set(x, 3, z);
+    p.rotation.y = (Math.random() - 0.5) * 0.8;
+    p.posar('comemorar');
+    cena.add(p);
+    let t = 0; const fase = Math.random() * 3;
+    vivos.push((dt) => {
+      t += dt;
+      p.viver(dt, Math.min(t * 5, (seg - t) * 4), Math.sin((t + fase) * 7) * 0.12);
+      if (t < seg) return true;
+      p.sair();
+      return false;
+    });
+  }
   const geoMoeda = new CylinderGeometry(1, 1, 0.3, 8);
   const matMoeda = new MeshStandardMaterial({ color: '#ffd24a', emissive: '#a86b00', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.3 });
   /** Abordagem: ganchos e cordas prendem os dois navios, a tripulação pula, as espadas faíscam e o saque volta. */
@@ -235,30 +302,41 @@ function criarCena(canvas, aoMata, aoCasa) {
         return false;
       });
     }));
-    // tripulação: cada pirata pula em arco, dando cambalhota, e some no convés do outro
-    const roupa = new MeshStandardMaterial({ color: a.cor || '#c0392b', roughness: 1, flatShading: true });
+    // as velas dos dois ficam translúcidas enquanto a tripulação luta, para ninguém sumir atrás do pano
+    let tv = 0;
+    vivos.push((dt) => {
+      tv += dt;
+      const op = tv < 3.6 && vivo() ? 1 - 0.72 * Math.min(1, tv / 0.4, (3.6 - tv) / 0.4) : 1;
+      a.modelo.velar(op); b.modelo.velar(op);
+      return op < 1 || tv < 0.1;
+    });
+    // tripulação: cada pirata toma impulso, pula em arco, cai no convés do outro e luta até o saque sair
+    const turma = Math.floor(Math.random() * PERSONAGENS.length);
     for (let i = 0; i < Math.ceil(5 * qualidade); i += 1) depois(450 + i * 170, () => {
       if (!vivo()) return;
-      const p = new Group();
-      const cabeca = new Mesh(geoCabeca, matPele); cabeca.position.y = 2.3;
-      p.add(new Mesh(geoPirata, roupa), cabeca);
-      p.scale.setScalar(1.5);
+      const p = pirata(turma + i * 3);
       cena.add(p);
       const [lx, lz] = lado(); const ao = (Math.random() - 0.5) * 12; const cai = (Math.random() - 0.5) * 10;
-      let t = 0;
+      let t = 0; let golpe = 0; let chegou = false;
+      p.rotation.y = Math.atan2(pb.x - pa.x, pb.z - pa.z); // de frente para o navio abordado
+      p.posar('pular', 1 / 0.62);
       vivos.push((dt) => {
         t += dt / 0.62;
         const k = Math.min(1, t);
-        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 9 + Math.sin(Math.PI * k) * 13 - 2 * k, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
-        p.rotation.x = k * Math.PI * 2;
-        if (t < 1) return true;
-        faisca(p.position.x, 9, p.position.z, { cor: '#fff8c8', n: 5, forca: 9, sobe: 6, vida: 0.25, tam: 2, cresce: 0.2, soma: true }); // espadas
-        cena.remove(p);
+        const luta = Math.max(0, t - 1); // depois de cair: golpes de espada, com o corpo indo e voltando
+        if (luta > 0 && !chegou) { chegou = true; p.posar('lutar'); }
+        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 7 + Math.sin(Math.PI * k) * 13 + b.modelo.corpo.position.y * k, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
+        p.viver(dt, Math.min(t * 6, (2.6 - luta) * 4), k < 1 ? Math.sin(k * Math.PI) * -0.5 : Math.sin(luta * 9) * 0.22);
+        if (luta > golpe * 0.7 + 0.05) {
+          golpe += 1;
+          faisca(p.position.x, p.position.y + 6, p.position.z, { cor: '#fff8c8', n: 5, forca: 9, sobe: 6, vida: 0.25, tam: 2, cresce: 0.2, soma: true }); // espadas
+        }
+        if (luta < 2.6 && vivo()) return true;
+        p.sair();
         return false;
       });
     });
     depois(1300, () => { if (vivo()) b.tremer(); });
-    depois(1500 + 5 * 170, () => roupa.dispose());
     // saque: moedas voltam girando para quem abordou
     for (let i = 0; i < Math.ceil(6 * qualidade); i += 1) depois(1750 + i * 90, () => {
       if (!vivo()) return;
@@ -418,6 +496,7 @@ function criarCena(canvas, aoMata, aoCasa) {
 
   function acontecer(d, antes, s) {
     if (d.tipo === 'batalha') {
+      if (semCena) return; // animações da cena desligadas em Ajustes: o resultado aparece no diário e nos navios
       const alvo = chao(d.casa);
       const atacante = maisPerto(d.quem, alvo);
       if (!atacante) return;
@@ -427,10 +506,10 @@ function criarCena(canvas, aoMata, aoCasa) {
       const defensor = navios.get(alvoId);
       const bocas = (o) => Math.min(6, 2 + 2 * (s.navios.find((n) => n.id === o?.id)?.canhoes ?? antes.navios.find((n) => n.id === o?.id)?.canhoes ?? 0));
       // navio contra navio que segue boiando termina em abordagem; quem pediu calma fica só com os tiros
-      const aborda = d.venceu && defensor && s.navios.some((n) => n.id === alvoId) && !querCalma();
+      const aborda = d.venceu && defensor && s.navios.some((n) => n.id === alvoId) && !parada();
       if (defensor) defensor.mira = atacante.mira; // os dois ficam de costado um para o outro
       salva(de, alvo, d.venceu, atacante, bocas(atacante));
-      vista.focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, aborda ? 4.8 : 3.6, 0.17, Math.atan2(alvo[0] - de[0], alvo[1] - de[1]));
+      focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, aborda ? 4.8 : 3.6, 0.17, Math.atan2(alvo[0] - de[0], alvo[1] - de[1]));
       depois(450, () => salva(alvo, de, !d.venceu, defensor, defensor ? bocas(defensor) : 3));
       depois(1000, () => avariar(d.venceu ? defensor : atacante));
       if (aborda) depois(1500, () => abordar(atacante, defensor));
@@ -440,13 +519,17 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (sumiu == null) return;
       const [x, z] = chao(sumiu);
       bau(x, z, TESOUROS.find((t) => t.id === d.carta)?.tom);
-      vista.focar(x, z, 3.4, 0.24);
+      focar(x, z, 3.4, 0.24);
+      const quem = Math.floor(Math.random() * PERSONAGENS.length); // dois piratas ao lado do baú
+      figurante(x - 9, z + 3, quem, 3.2); figurante(x + 9, z + 3, quem + 5, 3.2);
     } else if (d.tipo === 'conquista' && d.ilha != null) {
       const [x, z] = chao(s.ilhas[d.ilha].casas[0]);
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;
       depois(antes.seq ? 900 : 0, () => faisca(x, 12, z, { cor: cor || '#ffe27a', n: 18, forca: 20, sobe: 26, vida: 0.9, tam: 3, cresce: 0.4, peso: 50, soma: true }));
+      // a tripulação comemora na ilha tomada (no começo da partida, quando todos escolhem ilha, não)
+      if (antes.seq) { const quem = Math.floor(Math.random() * PERSONAGENS.length); [-8, 0, 8].forEach((dx, i) => depois(900 + i * 120, () => figurante(x + dx, z + 4 + (i % 2) * 3, quem + i * 4))); }
     } else if (d.tipo === 'tempestade') {
-      if (!querCalma()) clarao = 1; // quem pediu calma fica sem o pisca-pisca do relâmpago
+      if (!parada()) clarao = 1; // quem pediu calma fica sem o pisca-pisca do relâmpago
     } else if (d.tipo === 'construiu' && d.casa != null) {
       const [x, z] = chao(d.casa);
       espirro(x, z);
@@ -644,6 +727,7 @@ function criarCena(canvas, aoMata, aoCasa) {
 
 /** `livre` liga a vista que a pessoa gira; `svg` é o mapa desenhado, fotografado para cobrir o relevo; `aoCasa` recebe o toque. */
 export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () => {}, livre = false, svg, aoCasa }) {
+  semCena = useAjustes().cena === false;
   const ref = useRef(null);
   const cena = useRef(null);
   const caixa = useRef(vb);

@@ -50,6 +50,16 @@ async function conferirLimite(db, perfil) {
   if (abertas.docs.filter((x) => !x.data().torneio).length >= 3) nega('Você já está em 3 partidas abertas. Termine ou saia de uma delas.');
 }
 
+/** Mapa e variedades pedidos pelo cliente, só com o que existe. Mapa desenhado é conferido à parte, em `criar`. */
+export const variedade = (d) => ({
+  mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+});
+
+const montar = (p) => novaPartida({
+  modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
+  mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+}, rand);
+
 export async function criar(db, perfil, d) {
   await conferirLimite(db, perfil);
   const modo = Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
@@ -60,8 +70,7 @@ export async function criar(db, perfil, d) {
   const ref = db.collection('partidas').doc();
   await ref.set({
     ...salaVazia(perfil),
-    mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', desenho,
-    capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+    ...variedade(d), desenho,
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
     modo, vagas,
@@ -232,7 +241,7 @@ export function abrirMesa(tx, db, d) {
     codigo: novoCodigo(), convidados: [], versao: 0, criadaEm: FieldValue.serverTimestamp(), ...d,
   };
   tx.set(ref, p);
-  const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
+  const s = montar(p);
   const fita = [quadro(null, s)];
   gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return ref.id;
@@ -244,12 +253,7 @@ export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
   if (p.status !== 'sala') nega('A partida já começou.');
   if (!MODOS[p.modo].jogadores.includes(p.assentos.length)) nega('Complete os lugares deste modo antes de começar.');
   let s;
-  try {
-    s = novaPartida({
-      modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
-      mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
-    }, rand);
-  } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
+  try { s = montar(p); } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
   const fita = [quadro(null, s)];
   gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return { ok: true };

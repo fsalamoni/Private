@@ -58,7 +58,8 @@ function criarCena(canvas, aoMata, aoCasa) {
   let agora = 0;
   let clarao = 0;
   let est = SEN; // na vista de cima o Z é esticado; na vista livre as casas são quadradas (1)
-  const vista = criarVista(cena, render, canvas, (c) => aoCasa(c));
+  const vista = criarVista(cena, render, canvas, (c) => aoCasa(c),
+    () => (estado ? estado.navios.map((n) => [navios.get(n.id)?.modelo.raiz, n.casa]).filter(([raiz, casa]) => raiz && casa != null) : []));
 
   /** Centro da casa no chão 3D. O eixo Z é esticado para a projeção cair exatamente sobre o SVG. */
   const chao = (casa) => { const [x, y] = projetar(estado, casa, deitado); return [x + U / 2, (y + U / 2 + 3 * (est < 1)) / est]; };
@@ -278,7 +279,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     aoMata(true);
   }
   let fechada = false;
-  carregar('ilhas', 'pecas').then(() => { prontas = !fechada; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas); plantar(); }, () => {});
+  carregar('ilhas', 'pecas').then(() => { if (fechada) return; prontas = true; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas); plantar(); }, () => {});
 
   // ---------------------------------------------------------------- estado → cena
   const maisPerto = (dono, alvo) => {
@@ -299,6 +300,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       const de = [atacante.modelo.raiz.position.x, atacante.modelo.raiz.position.z];
       atacante.mira = Math.atan2(-(alvo[1] - de[1]), alvo[0] - de[0]) + Math.PI / 2; // vira o costado para o alvo
       salva(de, alvo, d.venceu);
+      vista.focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, 2.4);
       depois(380, () => salva(alvo, de, !d.venceu));
       depois(900, () => { (d.venceu ? navios.get(antes.navios.find((n) => n.casa === d.casa)?.id) : atacante)?.tremer(); });
       depois(1600, () => { atacante.mira = null; });
@@ -307,6 +309,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (sumiu == null) return;
       const [x, z] = chao(sumiu);
       bau(x, z, TESOUROS.find((t) => t.id === d.carta)?.tom);
+      vista.focar(x, z, 3);
     } else if (d.tipo === 'conquista' && d.ilha != null) {
       const [x, z] = chao(s.ilhas[d.ilha].casas[0]);
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;
@@ -425,6 +428,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     pula = !pula;
     vista.quadro(dt, agora);
     if (!vista.ligada && parado && !agenda.length && vivos.length < 4 && pula) return;
+    if (vista.ligada && qualidade < 1 && pula && !vista.mexendo && !agenda.length) return; // aparelho simples: metade dos quadros com a câmera parada
     render.render(cena, vista.ligada ? vista.camera : camera);
   }
 
@@ -457,7 +461,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     ultimo = ms;
     if (dt < 0.25) media += (dt - media) * 0.03; // pausas longas (aba escondida) não contam
     // abaixo de uns 28 quadros por segundo: metade das partículas e um pixel por ponto, de vez
-    if (qualidade === 1 && agora > 4 && media > 0.036) { qualidade = 0.5; if (medida) ajustar(...medida); }
+    if (qualidade === 1 && agora > 4 && media > 0.036) { qualidade = 0.5; vista.aliviar(); if (medida) ajustar(...medida); }
     quadro(Math.min(0.05, dt));
   };
   laco = requestAnimationFrame(girar);

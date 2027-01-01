@@ -7,9 +7,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { querCalma, useAjustes } from './som.js';
 
-// Na demonstração em arquivo único os vídeos vêm embutidos em VIDEOS; no site, de /videos.
-const fonte = (nome, ext) => globalThis.VIDEOS?.[`${nome}.${ext}`] || `/videos/${nome}.${ext}`;
-const TITULO = { vitoria: 'Vitória!', derrota: 'Fim de partida', abordagem: 'Abordagem!', tempestade: 'A tempestade mudou de lugar' };
+import { TITULO, videosDe } from './videos.js';
+
+// No site os vídeos saem de /videos; a demonstração diz em VIDEOS a pasta ao lado dela, para só baixar o clipe que for passar.
+const fonte = (nome, ext) => `${globalThis.VIDEOS ?? '/videos/'}${nome}.${ext}`;
 
 /** Decide o vídeo da vez a partir do diário. Devolve `[nome, fechar]`; `nome` é null quando não há nada passando. */
 export function useCinema(s, eu) {
@@ -21,16 +22,10 @@ export function useCinema(s, eu) {
     const novos = s.diario.filter((d) => d.seq > visto.current);
     visto.current = s.seq;
     if (!videos || !novos.length) return;
-    const calma = querCalma();
-    let qual = null;
-    novos.forEach((d) => {
-      if (d.tipo === 'fim') qual = !eu || s.fim?.vencedores.includes(eu) ? 'vitoria' : 'derrota';
-      else if (calma || qual === 'vitoria' || qual === 'derrota') return;
-      // navio contra navio, com o vencido ainda boiando: é a mesma condição da abordagem no mapa
-      else if (d.tipo === 'batalha' && d.venceu && s.navios.some((n) => n.casa === d.casa && n.dono !== d.quem)) qual = 'abordagem';
-      else if (d.tipo === 'tempestade') qual ??= 'tempestade';
-    });
-    if (!qual || passou.current.has(qual)) return;
+    const final = novos.some((d) => d.tipo === 'fim');
+    if (querCalma() && !final) return;
+    const qual = videosDe(novos, s, eu).find((v) => final || !passou.current.has(v));
+    if (!qual) return;
     passou.current.add(qual);
     setNome(qual);
   }, [s, eu, videos]);

@@ -12,7 +12,9 @@ const { output } = await build({
 const css = output.filter((o) => o.fileName.endsWith('.css')).map((o) => o.source).join('');
 const js = output.filter((o) => o.type === 'chunk').map((o) => o.code).join('\n')
   .replaceAll('/mapa.jpg', foto).replaceAll('</script', '<\\/script');
-const fontes = (await readFile('index.html', 'utf8')).match(/<link rel="stylesheet"[^>]+>/)[0];
+const modelos = {};
+for (const m of ['navio', 'navio-mapa']) modelos[m] = await readFile(`public/modelos/${m}.glb.gz`, 'base64');
+const fontes =(await readFile('index.html', 'utf8')).match(/<link rel="stylesheet"[^>]+>/)[0];
 await rm('dist-demo', { recursive: true, force: true });
 await mkdir('dist-demo');
 await writeFile('dist-demo/index.html', `<!DOCTYPE html>
@@ -21,5 +23,6 @@ await writeFile('dist-demo/index.html', `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${fontes}
 <style>${css}</style></head><body><div id="raiz"></div>
+<script>MODELOS = ${JSON.stringify(modelos)}</script>
 <script type="module">${js}</script></body></html>
 `);

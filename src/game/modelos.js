@@ -30,10 +30,13 @@ export async function abrir(arquivo, bytes) {
 export function carregar(...arquivos) {
   return Promise.all(arquivos.map((a) => {
     if (!baixados.has(a)) {
-      const p = fetch(`/modelos/${a}.glb.gz`).then((r) => {
-        if (!r.ok) throw new Error(`Modelo ${a}: ${r.status}`);
-        return r.arrayBuffer();
-      }).then((b) => abrir(a, b));
+      const embutido = globalThis.MODELOS?.[a]; // a demonstração de um arquivo só traz os modelos em base64
+      const p = (embutido
+        ? Promise.resolve(Uint8Array.from(atob(embutido), (c) => c.charCodeAt(0)).buffer)
+        : fetch(`/modelos/${a}.glb.gz`).then((r) => {
+          if (!r.ok) throw new Error(`Modelo ${a}: ${r.status}`);
+          return r.arrayBuffer();
+        })).then((b) => abrir(a, b));
       p.catch(() => baixados.delete(a)); // deixa tentar de novo
       baixados.set(a, p);
     }

@@ -256,7 +256,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
       })}
     </svg>
     {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} /></Suspense>}
-    {marcas && <Marcas s={s} cores={cores} p={p} vb={vb} />
+    {marcas && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </div>
   );
 }

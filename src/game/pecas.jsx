@@ -39,6 +39,18 @@ const Dado = ({ n, cor }) => {
 };
 export { Dado };
 
+// Giro do cubo que deixa cada face virada para a frente, e onde cada face fica no cubo.
+const GIRO = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+const FACES = ['rotateY(0deg)', 'rotateY(90deg)', 'rotateX(90deg)', 'rotateX(-90deg)', 'rotateY(-90deg)', 'rotateY(180deg)'];
+/** Dado que cai rolando e para no número sorteado. */
+export const Dado3D = ({ n, cor, atraso = 0 }) => (
+  <span className="dado3d" role="img" aria-label={`dado: ${n}`}>
+    <span className="cubo" aria-hidden="true" style={{ '--rx': `${GIRO[n][0]}deg`, '--ry': `${GIRO[n][1]}deg`, animationDelay: `${atraso}ms` }}>
+      {FACES.map((t, i) => <span key={t} style={{ transform: `${t} translateZ(28px)` }}><Dado n={i + 1} cor={cor} /></span>)}
+    </span>
+  </span>
+);
+
 /** Escolher quantidades de cartas. `max` é a mão (ou nada, para pedir livremente). */
 export function Contador({ valor, max, mudar, rotulo }) {
   return (

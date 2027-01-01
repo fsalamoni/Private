@@ -142,7 +142,7 @@ test('sair no meio: a IA assume e a sala troca de dono', async () => {
 
 test('variedades: capitão na sala, missão e navios da Névoa só para o dono', async () => {
   await falha(partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, desenho: ['............'] }), /./);
-  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 5, mapa: 'nevoa', capitaes: true, eventos: true, missoes: true });
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 5, mapa: 'nevoa', tamanho: 'grande', capitaes: true, eventos: true, missoes: true });
   await partidas.entrar(raiz, await ativo('bia'), { id });
   await falha(partidas.capitao(raiz, await ativo('caio'), { id, capitao: 'guardia' }), /./);
   await falha(partidas.capitao(raiz, await ativo('bia'), { id, capitao: 'rei' }), /desconhecido/);
@@ -152,6 +152,7 @@ test('variedades: capitão na sala, missão e navios da Névoa só para o dono',
   const p = (await getDoc(doc(ana, `partidas/${id}`))).data();
   const v = JSON.parse(p.visao);
   assert.equal(v.mapa, 'nevoa');
+  assert.equal(v.casas.length, 18 * 18, 'mar grande');
   assert.equal(v.jogadores.find((j) => j.id === 'bia').capitao, 'guardia');
   assert.ok(v.jogadores.every((j) => j.missao === null), 'missão escondida na visão pública');
   assert.deepEqual(v.navios, [], 'na Névoa a visão pública não tem navios');

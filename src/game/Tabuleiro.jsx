@@ -1,13 +1,13 @@
 /** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
 import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
-import { coord, LINHAS } from '../engine/engine.js';
+import { coord, linhasDe } from '../engine/engine.js';
 import { paleta, Tema } from './Tema.jsx';
 import { Simbolo, velaDe } from './visuais.jsx';
 import { ajustar, useAjustes } from './som.js';
 
 const Cena3D = lazy(() => import('./Cena3D.jsx'));
 export const U = 40;
-const LETRAS = 'ABCDEFGHIJKL';
+const LETRAS = 'ABCDEFGHIJKLMNOPQR';
 
 /** Em tela em pé o mapa deita: linhas viram colunas e as casas ficam maiores. */
 export function projetar(s, casa, deitado) {
@@ -159,6 +159,7 @@ const Marcas = ({ s, cores, p, vb }) => {
 };
 
 export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
+  const LINHAS = linhasDe(s);
   const W = (deitado ? LINHAS : s.colunas) * U;
   const H = (deitado ? s.colunas : LINHAS) * U;
   const M = 18;

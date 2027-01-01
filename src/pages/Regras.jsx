@@ -1,5 +1,5 @@
 import { CUSTOS, MODOS } from '../engine/data.js';
-import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from '../engine/extras.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
 import { chance } from '../engine/engine.js';
 import { Custo } from '../game/pecas.jsx';
 
@@ -67,6 +67,9 @@ export default function Regras({ embutida }) {
       <h3>Mapas</h3>
       <ul>{Object.values(MAPAS).filter((m) => m.regra).map((m) => <li key={m.nome}><b>{m.nome}.</b> {m.regra}</li>)}</ul>
       <p>No tabuleiro impresso, marque as casas de gelo com moedas. A Névoa só existe no jogo digital. No editor você desenha o próprio mapa e escolhe qual dessas regras ele usa.</p>
+      <h3>Tamanho do mar</h3>
+      <p>Ao montar a partida você escolhe o tamanho do mapa. Sem escolher, vale o do manual: pequeno no duelo e médio nos demais. Mapa maior tem mais ilhas e mais X de tesouro, então a tela sugere mais pontos para vencer.</p>
+      <ul>{Object.values(TAMANHOS).map((t) => <li key={t.nome}><b>{t.nome}.</b> {t.placas[0] * 6} × {t.placas[1] * 6} casas, para {t.capitaes[0]} a {t.capitaes[1]} capitães, com {t.xs} X de tesouro.</li>)}</ul>
       <h3>Capitães</h3>
       <p>Cada jogador escolhe um capitão ou recebe um sorteado. O poder vale a partida inteira.</p>
       <ul>{Object.values(CAPITAES).map((c) => <li key={c.nome}><b>{c.nome}, {c.titulo}.</b> {c.poder}</li>)}</ul>

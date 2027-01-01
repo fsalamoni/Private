@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAPITAES, EVENTOS, MAPAS, MISSOES, PLACAS_ARQUIPELAGO } from '../src/engine/extras.js';
+import { CAPITAES, EVENTOS, MAPAS, MISSOES, PLACAS_ARQUIPELAGO, TAMANHOS, tamanhoPara } from '../src/engine/extras.js';
+import { nomePirata, nomesPiratas } from '../src/engine/nomes.js';
 import {
   alcance, aplicar, casasVistas, chanceDe, desenhoDe, forcas, montarMapa, naTempestade, naviosDe, novaPartida, podeBanco, pontos, validarDesenho,
   visao, vizinhas,
@@ -185,6 +186,31 @@ test('névoa: o diário não conta o que os navios fazem longe dos seus olhos', 
   const seqs = (id) => visao(s, id).diario.map((d) => d.seq);
   assert.ok(!seqs(eu.id).includes(900) && seqs(eu.id).includes(901));
   assert.ok(seqs(rival.id).includes(900));
+});
+
+test('tamanhos: do pequeno ao gigantesco, o mapa sai navegável e a partida termina', () => {
+  for (const [t, T] of Object.entries(TAMANHOS)) {
+    for (const n of T.capitaes) {
+      const { s } = jogar(n + 3, n, 'livre', 2, { tamanho: t, ...TUDO, mapa: n % 2 ? 'gelo' : 'nevoa' });
+      assert.equal(s.casas.length, T.placas[0] * T.placas[1] * 36, t);
+      assert.equal(s.colunas, T.placas[0] * 6);
+      assert.ok(s.fim, `${t} com ${n} termina`);
+      assert.equal(new Set(s.ilhas.map((i) => i.nome)).size, s.ilhas.length, `${t}: nenhuma ilha repete nome`);
+    }
+  }
+  assert.throws(() => novaPartida({ jogadores: gente(3), tamanho: 'oceano' }, semente(1), 0), /Tamanho/);
+  assert.deepEqual([2, 3, 4, 5, 6].map(tamanhoPara), ['pequeno', 'medio', 'medio', 'grande', 'enorme']);
+  // no mapa de 18 linhas, a última linha tem coordenada e vizinhas
+  const s = novaPartida({ jogadores: gente(4), tamanho: 'grande' }, semente(2), 0);
+  assert.equal(vizinhas(s, 17 * 18).includes(16 * 18), true);
+});
+
+test('nomes piratas: cabem no limite, não se repetem e saem iguais com a mesma semente', () => {
+  const nomes = nomesPiratas(200, semente(9));
+  assert.equal(new Set(nomes).size, 200);
+  assert.ok(nomes.every((n) => n.length >= 5 && n.length <= 24), 'de 5 a 24 letras');
+  assert.equal(nomePirata(semente(3)), nomePirata(semente(3)));
+  assert.ok(!nomesPiratas(3, semente(9), [nomes[0]]).includes(nomes[0]), 'não repete quem já está na mesa');
 });
 
 test('editor: o desenho é conferido com frases que apontam o problema', () => {

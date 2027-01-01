@@ -4,12 +4,13 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
 import { visualLocal } from '../core/aparelho.js';
-import { capituloEmJogo, comecar, IAS, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
 import { concluir } from '../game/campanha.js';
-import { EscolhaCapitao, meusMapas, OpcoesVariedade } from '../game/Variedade.jsx';
+import { EscolhaCapitao, meusMapas, OpcoesVariedade, SorteiaNome } from '../game/Variedade.jsx';
+import { nomesPiratas } from '../engine/nomes.js';
 import { useConta } from '../core/conta.jsx';
 
 export const NIVEIS = { 1: 'Grumete', 2: 'Contramestre', 3: 'Capitão' };
@@ -46,7 +47,7 @@ export function Nova() {
   });
   const [lugares, setLugares] = useState(() => [
     { nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, tipo: 'gente' },
-    ...IAS.map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
+    ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
   ]);
   const [erro, setErro] = useState('');
   const [salva] = useState(partidaSalva);
@@ -57,8 +58,8 @@ export function Nova() {
       id: `j${i}`, ...(i === 0 && l.tipo === 'gente' && { visual: visualLocal() }), nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
     }));
     if (js.every((j) => j.ia)) { setErro('Deixe pelo menos um lugar para uma pessoa.'); return; }
-    const { mapa, desenho, capitaes, eventos, missoes } = v;
-    try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos, mapa, desenho, capitaes, eventos, missoes }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
+    const { mapa, desenho, tamanho, capitaes, eventos, missoes } = v;
+    try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos, mapa, desenho, tamanho, capitaes, eventos, missoes }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
   };
   return (
     <main className="pagina estreita">
@@ -71,7 +72,7 @@ export function Nova() {
           {lugares.slice(0, v.vagas).map((l, i) => (
             <li key={i}>
               <button type="button" className="limpo" aria-label={`Trocar o rosto de ${l.nome}`} onClick={() => muda(i, { avatar: (l.avatar + 1) % QTD_ROSTOS })}><Rosto n={l.avatar} cor={CORES[i].hex} t={44} /></button>
-              <input aria-label={`Nome do capitão ${i + 1}`} value={l.nome} maxLength={24} onChange={(e) => muda(i, { nome: e.target.value })} />
+              <span className="com-dado"><input aria-label={`Nome do capitão ${i + 1}`} value={l.nome} maxLength={24} onChange={(e) => muda(i, { nome: e.target.value })} /><SorteiaNome de={`o capitão ${i + 1}`} mudar={(nome) => muda(i, { nome })} /></span>
               <select aria-label={`Quem controla ${l.nome}`} value={l.tipo} onChange={(e) => muda(i, { tipo: e.target.value })}>
                 <option value="gente">Pessoa</option>{Object.entries(NIVEIS).map(([n, t]) => <option key={n} value={n}>IA {t}</option>)}
               </select>

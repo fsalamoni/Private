@@ -42,7 +42,7 @@ const SOM_DE = {
     tocar('canhao'); tocar('canhao', 380);
     tocar(d.venceu ? 'explosao' : 'agua', 450); tocar(d.venceu ? 'agua' : 'explosao', 830);
     tocar('dado', 750);
-    if ([d.quem, d.rival].includes(eu)) vibrar([60, 300, 90]);
+    if (eu && [d.quem, d.rival].includes(eu)) vibrar([60, 300, 90]); // `eu` pode faltar (plateia)
   },
   afundou: (d, eu) => { tocar('afundou', 1000); if (d.quem === eu) vibrar([200, 80, 200]); },
   tesouro: (d, eu) => {
@@ -58,7 +58,7 @@ const SOM_DE = {
   troca: () => tocar('carta'),
   tratado: () => tocar('carta'),
   roubo: () => tocar('carta'),
-  fim: (d, eu, s) => tocar(s.fim?.vencedores.includes(eu) ? 'vitoria' : 'derrota', 400),
+  fim: (d, eu, s) => tocar(!eu || s.fim?.vencedores.includes(eu) ? 'vitoria' : 'derrota', 400), // plateia ouve a fanfarra
 };
 function useSons(s, eu) {
   const ouvido = useRef(s.seq);

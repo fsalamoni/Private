@@ -92,15 +92,23 @@ O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o
 
 ### Personagens
 
-`public/modelos/personagens` guarda os piratas, um arquivo por personagem (`01_capitao_tricornio.glb.gz` e assim por diante), modelados em `scripts/modelos/personagens.py` a partir das figuras de referência. Todos medem 1 de altura, pisam na origem, olham para +Z e são pintados por vértice, sem textura.
+`public/modelos/personagens` guarda os 16 piratas em 3D, gerados a partir das figuras de `public/personagens`. Cada um tem duas versões com o mesmo nome da figura:
 
-O esqueleto é o mesmo em todos: `raiz`, `quadril`, `tronco`, `cabeca` e, de cada lado (`_e` e `_d`), `braco`, `antebraco`, `coxa` e `canela`. Cada arquivo traz as animações `parado`, `andar`, `pular`, `lutar`, `comemorar`, `cavar` e `cair`, a 24 quadros por segundo; `pular` e `cair` não são em laço. O que o personagem leva na mão faz parte da malha.
+| Arquivo | Triângulos | Textura | Peso |
+| --- | --- | --- | --- |
+| `NN_nome.glb.gz` | até 12 mil | 1024 px | até 700 KB |
+| `NN_nome.leve.glb.gz` | até 2,5 mil | 512 px | até 200 KB |
+
+Todos medem 1 de altura, pisam na origem e olham para +Z. Levam um material só, com a textura de cor em WebP dentro do arquivo, sem transparência. O esqueleto é o mesmo: `raiz`, `quadril`, `tronco`, `cabeca` e, de cada lado (`_e` e `_d`), `braco`, `antebraco`, `coxa` e `canela`. As animações são `parado`, `andar`, `pular`, `lutar`, `comemorar`, `cavar` e `cair`, a 24 quadros por segundo; `pular` e `cair` não são em laço. O que o personagem leva na mão faz parte da malha. Os braços nascem colados ao corpo, como nas figuras, então quase não giram: quem faz o gesto é o corpo inteiro.
+
+A malha e a pintura vêm do Hunyuan3D-2mini, que roda no motor local do Gerador3D. A licença dele não vale na União Europeia, no Reino Unido e na Coreia do Sul, e este jogo é de uso particular. O caminho, em `scripts/modelos/gerados`:
 
 ```bash
-blender --background --factory-startup --python scripts/modelos/gerar.py -- personagens --so 01,02 --ver pasta-das-fotos
+python scripts/modelos/gerados/gerar.py figura.png brutos/NN_nome.glb hunyuan-mini textura   # com o motor aberto na porta 8766
+BLENDER=blender bash scripts/modelos/gerados/tudo.sh brutos                                  # reduz, prende ao esqueleto, anima e exporta
 ```
 
-Com `--fino` sai só a foto da versão detalhada, que é a dos vídeos, e com `--poses` saem fotos das animações. `tests/personagens.test.js` confere esqueleto, animações, peso e altura.
+`reduzir.py` solda a malha, corta para 12 mil triângulos e copia a pintura para um UV novo. `armar.py` cria os ossos com as alturas de `juntas.json` (pescoço, quadril e joelho de cada figura), grava as animações de `scripts/modelos/personagens.py` e exporta as duas versões. O `.glb` bruto de cada personagem tem uns 4 MB e não fica no repositório. `tests/personagens.test.js` confere esqueleto, animações, textura, peso e altura.
 
 ### Vídeos das situações
 

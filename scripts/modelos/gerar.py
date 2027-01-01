@@ -1,8 +1,9 @@
 """Gera public/modelos/*.glb.gz no Blender 5, sem janela:
 
-  blender --background --factory-startup --python scripts/modelos/gerar.py -- [navio] [navio-mapa] [ilhas] [pecas] [cenario] [personagens] [--ver PASTA] [--so 01,02]
+  blender --background --factory-startup --python scripts/modelos/gerar.py -- [navio] [navio-mapa] [ilhas] [pecas] [cenario] [--ver PASTA]
 
 Sem nome, gera todos. --ver também salva uma foto de cada um. Tudo é modelado por este código; não há arquivo de terceiros.
+Os personagens não saem daqui: vêm das figuras, por scripts/modelos/gerados.
 """
 import math
 import sys
@@ -18,10 +19,8 @@ import malha  # noqa: E402
 RAIZ = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ver = Path(args[args.index('--ver') + 1]) if '--ver' in args else None
-TODOS = ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario', 'personagens']
+TODOS = ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario']
 pedidos = [a for a in args if a in TODOS] or TODOS
-so = args[args.index('--so') + 1].split(',') if '--so' in args else None  # só estes personagens
-fino = 2 if '--fino' in args else 1
 
 
 def limpar():
@@ -132,32 +131,5 @@ def folha(grupos, nome, colunas, passo):
     foto(objs, nome, c + Vector((-40, -230, 240)) * (passo / 42), c, passo * colunas * 1.08, {'bandeira': '#e0483e'}, (1500, 1100))
 
 
-def personagens():
-    import personagens as p
-    for e in p.FICHAS:
-        if so and e['nome'][:2] not in so: continue
-        limpar()
-        o, arm = p.armar(p.montar(e, fino), e.get('alt', 1.0))
-        if '--sem-ao' not in args: malha.sombrear([o], alcance=0.25, piso=0.45, chao=True)
-        print(f"PERSONAGEM {e['nome']}: {malha.triangulos([o])} triângulos")
-        if ver:
-            foto([o], e['nome'], (-1.1, -3.6, 1.35), (0, 0, 0.55), 1.35, tam=(700, 800), ceu=(0.75, 0.75, 0.75, 1))
-            foto([o], e['nome'] + '-lado', (3.2, -1.6, 1.0), (0, 0, 0.55), 1.35, tam=(700, 800), ceu=(0.75, 0.75, 0.75, 1))
-            for k, (an, t) in enumerate((('andar', 0.25), ('lutar', 0.3), ('comemorar', 0.25), ('cavar', 0.25), ('pular', 0.5), ('cair', 1.0))) if '--poses' in args else ():
-                p.posar(arm, getattr(p, an)(t))
-                foto([o], f"{e['nome']}-pose{k}", (-1.6, -3.4, 1.35), (0, 0, 0.5), 1.5, tam=(600, 700), ceu=(0.75, 0.75, 0.75, 1))
-            p.posar(arm, {})
-        if fino == 1:
-            p.animar(arm)
-            destino = RAIZ / 'public/modelos/personagens'
-            destino.mkdir(exist_ok=True)
-            malha.exportar([o, arm], str(destino / f"{e['nome']}.glb"), export_skins=True, export_animations=True, export_animation_mode='NLA_TRACKS',
-                           export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
-            print(f"  {(destino / (e['nome'] + '.glb.gz')).stat().st_size / 1024:.0f} KB")
-
-
 for nome in pedidos:
-    if nome == 'personagens':
-        personagens()
-        continue
     navio(nome, 2 if nome == 'navio' else 1) if nome.startswith('navio') else colecao(nome)

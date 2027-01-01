@@ -3,6 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { FieldValue } from '../../functions/node_modules/firebase-admin/lib/esm/firestore/index.js';
 import { db, painel, partidas, salas, social } from '../../functions/apoio-teste.js';
+import { CAPITAES } from '../../src/engine/extras.js';
 
 const GENTE = { ze: 'Zé', lia: 'Lia', nino: 'Nino', chefe: 'Chefe', fiscal: 'Fiscal' };
 const ativo = (uid) => partidas.perfilAtivo(db, uid);
@@ -32,6 +33,7 @@ test('dono muda as regras, a ordem e o comando; os outros só a própria cor', a
   assert.deepEqual(p.assentos.map((a) => a.id), ['lia', 'ze']);
   assert.equal(p.assentos[0].cor, 'violeta');
   await falha(salas.subir(db, await ativo('ze'), { id, pessoa: 'lia' }), /primeiro/);
+  await falha(salas.subir(db, await ativo('ze'), { id, pessoa: 'nino' }), /não está mais/);
   await partidas.robo(db, await ativo('ze'), { id, nivel: 1 });
   await falha(salas.ajustar(db, await ativo('ze'), { id, modo: 'livre', vagas: 2 }), /Há 3/);
   await salas.passarComando(db, await ativo('ze'), { id, pessoa: 'lia' });
@@ -55,6 +57,36 @@ test('quem foi tirado só volta com convite de amigo', async () => {
   await social.convidar(db, await ativo('ze'), { id, uid: 'nino' });
   await partidas.entrar(db, await ativo('nino'), { id });
   await partidas.sair(db, 'nino', { id }); await partidas.sair(db, 'ze', { id });
+});
+
+test('expulsão: só quem criou a sala desfaz, mesmo para quem já tinha convite', async () => {
+  const amigos = (a, b) => db.doc(`amizades/${[a, b].sort().join('_')}`).set({ pessoas: [a, b].sort(), de: a, estado: 'amigos' });
+  await amigos('ze', 'nino'); await amigos('lia', 'nino');
+  const { id } = await partidas.criar(db, await ativo('ze'), { modo: 'livre', vagas: 3, publica: false });
+  await partidas.entrar(db, await ativo('lia'), { codigo: (await sala(id)).codigo });
+  await social.convidar(db, await ativo('ze'), { id, uid: 'nino' });
+  await partidas.entrar(db, await ativo('nino'), { id });
+  await partidas.robo(db, await ativo('ze'), { id, remover: 'nino' });
+  let p = await sala(id);
+  assert.deepEqual([p.membros, p.convidados, p.expulsos], [['ze', 'lia'], [], ['nino']]);
+  await falha(social.convidar(db, await ativo('lia'), { id, uid: 'nino' }), /tirou/);
+  await falha(partidas.entrar(db, await ativo('nino'), { codigo: p.codigo }), /tirou/);
+  await social.convidar(db, await ativo('ze'), { id, uid: 'nino' });
+  await partidas.entrar(db, await ativo('nino'), { id });
+  p = await sala(id);
+  assert.deepEqual([p.membros, p.expulsos], [['ze', 'lia', 'nino'], []]);
+  for (const uid of ['nino', 'lia', 'ze']) await partidas.sair(db, uid, { id });
+});
+
+test('mapa, modo e capitão em lista não passam por texto', async () => {
+  const { id } = await partidas.criar(db, await ativo('ze'), { modo: ['2x2'], vagas: 2, mapa: ['nevoa'], capitaes: true });
+  const p = await sala(id);
+  assert.deepEqual([p.modo, p.mapa], ['livre', 'classico']);
+  const [nome] = Object.keys(CAPITAES);
+  await falha(partidas.capitao(db, await ativo('ze'), { id, capitao: [nome] }), /desconhecido/);
+  await partidas.capitao(db, await ativo('ze'), { id, capitao: nome });
+  assert.equal((await sala(id)).assentos[0].capitao, nome);
+  await partidas.sair(db, 'ze', { id });
 });
 
 test('partida rápida: entra na sala mais cheia ou abre uma', async () => {

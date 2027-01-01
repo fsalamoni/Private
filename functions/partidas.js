@@ -52,7 +52,7 @@ async function conferirLimite(db, perfil) {
 
 /** Mapa e variedades pedidos pelo cliente, só com o que existe. Mapa desenhado é conferido à parte, em `criar`. */
 export const variedade = (d) => ({
-  mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+  mapa: typeof d.mapa === 'string' && Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
 });
 
 const montar = (p) => novaPartida({
@@ -62,7 +62,7 @@ const montar = (p) => novaPartida({
 
 /** As regras da sala, conferidas. Servem para criar e para mudar depois. */
 export function opcoesDaSala(perfil, d) {
-  const modo = Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
+  const modo = typeof d.modo === 'string' && Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
   const vagas = MODOS[modo].jogadores.includes(d.vagas) ? d.vagas : MODOS[modo].jogadores[0];
   // Mapa do editor: o servidor confere de novo, porque o desenho vem do cliente.
   let desenho = null;
@@ -88,7 +88,9 @@ export async function criar(db, perfil, d) {
 
 /** Mesma mesa de novo. Quem pede primeiro abre a sala e chama os outros; os demais entram nela. */
 export async function revanche(db, perfil, { id }) {
-  const aberta = (await db.doc(`partidas/${String(id || '-')}`).get()).data()?.revanche;
+  // Só pula o limite quem vai entrar em sala de revanche que ainda existe; se ela sumiu, abre-se outra.
+  const velha = (await db.doc(`partidas/${String(id || '-')}`).get()).data()?.revanche;
+  const aberta = velha && (await db.doc(`partidas/${velha}`).get()).exists;
   if (!aberta) await conferirLimite(db, perfil);
   const r = await db.runTransaction(async (tx) => {
     const { ref, p } = await ler(tx, db, perfil.uid, id);
@@ -146,18 +148,19 @@ export async function ler(tx, db, uid, id) {
 export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(async (tx) => {
   const { ref, p } = await ler(tx, db, perfil.uid, id);
   if (p.dono !== perfil.uid || p.status !== 'sala') nega('Só quem criou a sala muda os lugares, antes de começar.');
-  let { assentos, membros, expulsos = [] } = p;
+  let { assentos, membros, expulsos = [], convidados = [] } = p;
   if (remover) {
     if (remover === perfil.uid) nega('Use "Sair da sala".');
     assentos = assentos.filter((a) => a.id !== remover);
     if (membros.includes(remover)) expulsos = [...expulsos, remover].slice(-50); // não volta pela lista nem pelo código
     membros = membros.filter((m) => m !== remover);
+    convidados = convidados.filter((m) => m !== remover); // senão quem criou a sala não consegue convidar de novo
   } else {
     if (assentos.length >= p.vagas) nega('A sala está cheia.');
     const nome = NOMES_IA.find((n) => !assentos.some((a) => a.nome === n));
     assentos = [...assentos, { id: `ia-${randomUUID().slice(0, 8)}`, nome, avatar: 0, cor: corLivre(assentos), ia: true, nivel: inteiro(nivel, 1, 3, 2) }];
   }
-  tx.update(ref, { assentos, membros, expulsos, atualizadaEm: FieldValue.serverTimestamp() });
+  tx.update(ref, { assentos, membros, expulsos, convidados, atualizadaEm: FieldValue.serverTimestamp() });
   return { ok: true };
 });
 
@@ -165,7 +168,7 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
 export const capitao = (db, perfil, { id, capitao: escolhido }) => db.runTransaction(async (tx) => {
   const { ref, p } = await ler(tx, db, perfil.uid, id);
   if (p.status !== 'sala' || !p.capitaes) nega('Agora não dá para escolher capitão.');
-  if (escolhido && !Object.hasOwn(CAPITAES, escolhido)) nega('Capitão desconhecido.');
+  if (escolhido && !(typeof escolhido === 'string' && Object.hasOwn(CAPITAES, escolhido))) nega('Capitão desconhecido.');
   const assentos = p.assentos.map((a) => {
     if (a.id !== perfil.uid) return a;
     const { capitao: _antigo, ...resto } = a;
@@ -212,10 +215,12 @@ function gravar(tx, db, ref, p, estado, fita) {
   }
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
   const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
-  // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios que ela enxerga.
+  // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios e o diário que ela enxerga.
+  // O diário vai como texto, igual à visão pública: as linhas têm campos opcionais que o Firestore não aceita vazios.
   for (const j of gente) {
+    const v = estado.mapa === 'nevoa' ? visao(estado, j.id) : null;
     tx.set(ref.collection('maos').doc(j.id), {
-      mao: j.mao, missao: j.missao ?? null, ...(estado.mapa === 'nevoa' ? { navios: visao(estado, j.id).navios } : {}),
+      mao: j.mao, missao: j.missao ?? null, versao: p.versao + 1, ...(v ? { navios: v.navios, diario: JSON.stringify(v.diario) } : {}),
     });
   }
   if (!estado.fim) return;

@@ -35,7 +35,8 @@ export const cor = (db, perfil, { id, cor: nova }) => naSala(db, perfil, id, fal
 /** Troca alguém de lugar com quem está logo acima. Nos modos em equipe, lugar vizinho é outra equipe. */
 export const subir = (db, perfil, { id, pessoa }) => naSala(db, perfil, id, true, (p) => {
   const i = p.assentos.findIndex((a) => a.id === pessoa);
-  if (i < 1) nega('Esse capitão já está no primeiro lugar.');
+  if (i < 0) nega('Esse capitão não está mais na sala.');
+  if (i === 0) nega('Esse capitão já está no primeiro lugar.');
   const assentos = [...p.assentos];
   [assentos[i - 1], assentos[i]] = [assentos[i], assentos[i - 1]];
   return { assentos };

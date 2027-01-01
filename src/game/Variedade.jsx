@@ -144,17 +144,17 @@ export function Bordo({ s, eu }) {
     <div className="bordo" aria-label="Variedades desta partida">
       {ev && chip(s.evento.id, ev.titulo, ev.dura ? 'quente' : '')}
       {mis && chip('missao', mis.conta ? `${mis.titulo} ${Math.min(j.missao.n, mis.alvo)}/${mis.alvo}` : mis.titulo)}
-      {s.opcoes?.missoes && !mis && chip('missao', `Missões ${feitas}/${MAX_MISSOES}`)}
+      {j && s.opcoes?.missoes && !mis && chip('missao', `Missões ${feitas}/${MAX_MISSOES}`)}
       {cap && chip(j.capitao, artigo(cap))}
       {tema && chip('mapa', tema.nome)}
       {aberto && (
         <Janela titulo="A bordo" fechar={() => setAberto(false)}>
           {tema && <><h3>Mapa: {tema.nome}</h3><p>{tema.regra}</p></>}
           {ev && <><h3>Evento da rodada: {ev.titulo}</h3><p>{ev.efeito}</p></>}
-          {s.opcoes?.missoes && (
+          {j && s.opcoes?.missoes && (
             <><h3>Sua missão secreta</h3>
               {mis ? <p><b>{mis.titulo}.</b> {mis.texto} Vale 1 Ponto de Saque.{mis.conta ? ` Feito: ${Math.min(j.missao.n, mis.alvo)} de ${mis.alvo}.` : ''}</p>
-                : <p>Você já cumpriu as {MAX_MISSOES} missões desta partida.</p>}</>
+                : <p>{feitas >= MAX_MISSOES ? `Você já cumpriu as ${MAX_MISSOES} missões desta partida.` : 'Nenhuma missão disponível agora.'}</p>}</>
           )}
           {s.opcoes?.capitaes && (
             <><h3>Capitães na mesa</h3>

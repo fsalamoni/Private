@@ -81,7 +81,8 @@ function montarFase(tx, db, ref, t, gente, fase) {
     }
     const nome = `${t.nome}: ${final ? 'final' : `fase ${fase}, mesa ${k + 1}`}`.slice(0, 60);
     const mesa = abrirMesa(tx, db, {
-      nome, publica: t.publico, modo: 'livre', vagas: g.length, meta: t.meta, minutos: 0, tempoTurno: t.tempoTurno, dono: t.dono, torneio: ref.id, ...variedade(t),
+      // Quem está no torneio assiste a todas as mesas, mesmo em torneio fechado.
+      nome, publica: t.publico, convidados: t.membros, modo: 'livre', vagas: g.length, meta: t.meta, minutos: 0, tempoTurno: t.tempoTurno, dono: t.dono, torneio: ref.id, ...variedade(t),
       membros: uids, assentos: g.map((x, i) => ({ id: x.uid, nome: x.nome, avatar: x.avatar, visual: x.visual, cor: CORES[i].id, ia: false })),
     });
     for (const u of uids) avisar(tx, db, u, 'torneio', `${ref.id}-${fase}`, `Sua mesa começou: "${nome}".`, { url: `/sala/${mesa}` });

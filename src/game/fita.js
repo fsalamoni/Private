@@ -24,6 +24,8 @@ export function gravarQuadro(s) {
   if (s.fim) guardar();
 }
 
+export function esquecerFita() { fita = []; ultimo = null; }
+
 export const fitaLocal = () => montarFita(fita.length ? fita : ler());
 
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden && fita.length) guardar(); });

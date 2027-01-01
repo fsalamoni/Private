@@ -16,8 +16,10 @@ export function Denunciar({ alvo, partida = '', fechar }) {
   const [motivo, setMotivo] = useState('');
   const [detalhe, setDetalhe] = useState('');
   const [enviada, setEnviada] = useState(false);
+  const [curto, setCurto] = useState(false);
   const enviar = (e) => {
     e.preventDefault();
+    if (motivo === 'outro' && detalhe.trim().length < 5) { setCurto(true); return; }
     fazer(async () => {
       const texto = [motivo === 'outro' ? '' : motivo, detalhe.trim()].filter(Boolean).join('. ').slice(0, 300);
       await fb.F.addDoc(fb.F.collection(fb.db, 'denuncias'), { porUid: uid, alvo: alvo.id, alvoNome: alvo.nome, partida, motivo: texto, aberta: true, em: fb.F.serverTimestamp() });
@@ -32,6 +34,7 @@ export function Denunciar({ alvo, partida = '', fechar }) {
           {[...MOTIVOS, 'outro'].map((m) => <label key={m} className="marcar"><input type="radio" name="motivo" required checked={motivo === m} onChange={() => setMotivo(m)} /> {m === 'outro' ? 'Outra coisa' : m}</label>)}</fieldset>
         <label>{motivo === 'outro' ? 'Conte o que houve' : 'Quer contar mais? (opcional)'}<textarea rows={3} maxLength={220} minLength={motivo === 'outro' ? 5 : undefined} required={motivo === 'outro'} value={detalhe} onChange={(e) => setDetalhe(e.target.value)} /></label>
         {partida && <p className="nota">A equipe poderá ler a conversa desta mesa.</p>}
+        {curto && detalhe.trim().length < 5 && <p className="aviso" role="alert">Escreva pelo menos 5 letras.</p>}
         {erro && <p className="aviso" role="alert">Não foi possível enviar. Tente de novo.</p>}
         <div className="botoes"><button type="button" onClick={fechar}>Cancelar</button><button type="submit" className="perigo" disabled={ocupado}>Enviar denúncia</button></div>
       </form>

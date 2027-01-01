@@ -164,7 +164,10 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .cinema video, .cinema img { width: min(100vw, 177.8dvh, 1120px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
 .cinema-pular { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 20px; border-radius: 99px; border: 1.5px solid var(--ouro); background: rgb(10 24 34 / .85); color: var(--ouro); font: inherit; font-weight: 700; }
 @media (orientation: portrait) { .cinema video, .cinema img { width: 100vw; aspect-ratio: 4 / 5; object-position: 55% 50%; border-radius: 0; } }
-.vista-dica { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgb(10 24 34 / .7); font-size: .75rem; white-space: nowrap; pointer-events: none; animation: sumir 1s 5s both; }
+.vista-dica { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 99px; background: rgb(10 24 34 / .7); font-size: .75rem; width: max-content; max-width: calc(100% - 12px); text-align: center; pointer-events: none; animation: sumir 1s 5s both; }
+/* com calma a dica não esmaece: some de uma vez depois do mesmo tempo (vence o "animation: none" geral) */
+html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
+@media (prefers-reduced-motion: reduce) { .vista-dica { animation: sumir 0s 6s both !important; } }
 @keyframes sumir { to { opacity: 0; visibility: hidden; } }
 .acontecimento.batalha { animation-delay: .65s; animation-fill-mode: both; }
 .acontecimento.batalha strong, .acontecimento.batalha em { animation: surgir .3s 1.55s both; }
@@ -174,7 +177,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .cubo > span { position: absolute; inset: 0; backface-visibility: hidden; } .cubo .dado { display: block; width: 100%; }
 @keyframes rolar { from { transform: translateY(-48px) rotateX(calc(var(--rx) + 540deg)) rotateY(calc(var(--ry) - 720deg)); } }
 .acontecimento.tesouro { perspective: 900px; }
-.vira { display: grid; transform-style: preserve-3d; animation: virar .75s .95s cubic-bezier(.3, 1.2, .5, 1) both; }
+.vira { display: grid; transform-style: preserve-3d; animation: virar .75s .95s cubic-bezier(.2, .8, .2, 1) both; }
 .vira > * { grid-area: 1 / 1; backface-visibility: hidden; }
 .verso { transform: rotateY(180deg); display: grid; place-items: center; border-radius: 16px; border: 6px double var(--ouro); background: repeating-linear-gradient(45deg, #11283a 0 10px, #173346 10px 20px); }
 @keyframes virar { from { transform: translateY(70px) scale(.45) rotateY(180deg); opacity: 0; } 35% { transform: scale(1) rotateY(180deg); opacity: 1; } }
@@ -184,7 +187,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 @keyframes brilho { to { translate: 60% 0; } }
 .voa { position: fixed; z-index: 40; top: 0; left: 0; width: 34px; height: 48px; border-radius: 6px; border: 2px solid #5a4520; background: #e9ddc0; box-shadow: 0 6px 14px rgb(0 0 0 / .5); pointer-events: none; }
 .voa.madeira { background: #ecd2ac; } .voa.ferro { background: #d5dfe6; } .voa.rum { background: #ecc9b8; } .voa.ouro { background: #fbe6a5; }
-.bandeira { transform-box: fill-box; transform-origin: 0 100%; animation: hastear .6s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.bandeira { transform-box: fill-box; transform-origin: 0 100%; animation: hastear .6s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes hastear { from { transform: scaleY(0); } }
 /* abertura */
 .abertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: grid; place-items: center; background: linear-gradient(#0a1822 0%, #1d3f5e 26%, #b8705a 44%, #f0b070 56%, #d98a62 70%); animation: surgir-abertura .5s both; }
@@ -210,4 +213,4 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .casco { border: .6mm solid #1a1206; border-top: 5mm solid var(--cor); border-radius: 3mm; padding: 4mm; margin-bottom: 5mm; } .casco div { display: flex; gap: 10mm; } .casco small { display: block; } .casco i { display: inline-grid; place-items: center; width: 14mm; height: 14mm; border: .4mm solid #1a1206; border-radius: 50%; margin-right: 2mm; opacity: .75; }
 .guias { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; } .guia { border: .4mm solid #6a5020; border-radius: 3mm; padding: 4mm; font-size: 8.500pt; background: #f6eedb; } .guia ol { padding-left: 4mm; margin: 2mm 0; } .guia p { display: flex; justify-content: space-between; font-size: 8.500pt; margin: 0 0 1mm; }
 .solta .regras { max-width: none; font-size: 10pt; } .solta th, .solta td { border-color: #c9b98f; }
-@media print { @page { size: A4; margin: 8mm; } :root { color-scheme: light; } html, body { background: #fff; } .topo, .nao-imprime, .faixa { display: none !important; } .folha { margin: 0; padding: 0; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .solta { overflow: visible; } }
+@media print { @page { size: A4; margin: 8mm; } :root { color-scheme: light; } html, body { background: #fff; } body { color: #1a1206; } small, .nota { color: #3a2d18; } a { color: inherit; } .topo, .nao-imprime, .faixa { display: none !important; } .folha { margin: 0; padding: 0; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .solta { overflow: visible; } }

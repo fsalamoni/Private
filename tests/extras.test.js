@@ -202,3 +202,65 @@ test('editor: o desenho é conferido com frases que apontam o problema', () => {
   assert.throws(() => novaPartida({ jogadores: gente(4), desenho: ['.1P......P1.', ...vazio.slice(1)] }), /para todos os capitães/);
   assert.equal(Object.keys(CAPITAES).length, 8);
 });
+
+test('Névoa: mover só revela navio na casa vizinha, nunca em casa distante', () => {
+  const { s, a, b } = arena({ mapa: 'nevoa' });
+  const aqui = navio(s, a).casa;
+  const longe = s.casas.findIndex((v, c) => v < 0 && !casasVistas(s, 'p0').has(c) && !s.navios.some((x) => x.casa === c));
+  navio(s, b).casa = longe;
+  const ir = (caminho) => () => aplicar(s, 'p0', { tipo: 'mover', navio: a, caminho });
+  // Mesma frase com ou sem navio na casa distante, e o caminho que salta para lá não é aceito pela metade.
+  assert.throws(ir([longe]), /não passa por aí/);
+  const perto = vizinhas(s, aqui).find((c) => s.casas[c] < 0 && !s.navios.some((n) => n.casa === c));
+  assert.throws(ir([perto, longe]), /não passa por aí/);
+  navio(s, b).casa = perto;
+  assert.throws(ir([perto]), /surgiu da névoa/);
+});
+
+test('névoa: naufrágio longe dos olhos não chega ao diário, mas quem afundou fica sabendo', () => {
+  const { s } = arena({ mapa: 'nevoa' });
+  const [eu, rival, outro] = s.jogadores;
+  const longe = s.casas.findIndex((v, c) => v < 0 && !casasVistas(s, eu.id).has(c));
+  s.diario.push({ seq: 900, tipo: 'afundou', texto: 'x', quem: rival.id, por: outro.id, casa: longe }, { seq: 901, tipo: 'afundou', texto: 'y', quem: rival.id, por: eu.id, casa: longe });
+  const seqs = visao(s, eu.id).diario.map((d) => d.seq);
+  assert.ok(!seqs.includes(900) && seqs.includes(901));
+  assert.ok(!visao(s, null).diario.some((d) => d.seq === 900));
+});
+
+test('proposta tem teto por turno', () => {
+  let { s } = arena();
+  dar(s, 'p0', { madeira: 1 });
+  const propor = () => aplicar(s, 'p0', { tipo: 'propor', para: 'p1', da: { madeira: 1 }, quer: {} });
+  for (let i = 0; i < 6; i += 1) s = aplicar(propor(), 'p1', { tipo: 'responder' });
+  assert.throws(propor, /propostas demais/);
+});
+
+test('tempo esgotado durante a escolha de ilhas diz por que a partida não acaba', () => {
+  const s = novaPartida({ jogadores: gente(3), minutos: 1 }, semente(5), 0);
+  const fim = (agora) => () => aplicar(s, 'p0', { tipo: 'tempoEsgotado' }, { agora });
+  assert.throws(fim(59000), /ainda não acabou/);
+  assert.throws(fim(61000), /depois da escolha/);
+});
+
+test('X de tesouro nunca cai no miolo de ilha desenhada no editor', () => {
+  const mar = '.'.repeat(12);
+  const ilha = '...nnnnn....';
+  const desenho = ['.1P......P1.', mar, mar, ilha, ilha, ilha, ilha, ilha, mar, mar, mar, mar];
+  for (let seed = 1; seed <= 150; seed += 1) {
+    const s = novaPartida({ jogadores: gente(2), desenho }, semente(seed), 0);
+    for (const x of s.xs) assert.ok(s.casas[x] < 0 || vizinhas(s, x).some((v) => s.casas[v] < 0), `X preso em terra (semente ${seed})`);
+  }
+});
+
+test('ilha cedida por aliado muda de dono mas não conta como ilha conquistada', () => {
+  let { s, a } = arena();
+  s.equipes = 2;
+  s.jogadores[1].equipe = s.jogadores[0].equipe;
+  const ilha = s.ilhas.find((i) => i.dono === 'p1' && i.portos.length);
+  navio(s, a).casa = ilha.portos[0];
+  s = aplicar(s, 'p0', { tipo: 'pedirIlha', ilha: ilha.id });
+  s = aplicar(s, 'p1', { tipo: 'responder', aceita: true });
+  assert.equal(s.ilhas[ilha.id].dono, 'p0');
+  assert.equal(s.diario.at(-1).tipo, 'conquista');
+  assert.ok(!s.feitos.p0?.ilhas);
+});

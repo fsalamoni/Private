@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Janela } from '../game/pecas.jsx';
-import { lembrado, lembrar } from './aparelho.js';
+import { lembrado } from './aparelho.js';
 import { useConta } from './conta.jsx';
 import { tituloDe } from './titulos.js';
 
@@ -16,6 +16,7 @@ export function ProvedorAvisos({ children }) {
   const [avisos, setAvisos] = useState([]);
   const [toque, setToque] = useState(null); // faixa que aparece por alguns segundos
   const visto = useRef(null);
+  const chegou = useRef(0); // 1 = partidas respondeu, 2 = avisos respondeu
   const aqui = useRef(pathname);
   aqui.current = pathname;
   const pronto = Boolean(fb && uid && perfil);
@@ -23,18 +24,22 @@ export function ProvedorAvisos({ children }) {
   useEffect(() => {
     if (!pronto) { setVezes([]); setAvisos([]); return undefined; }
     visto.current = null;
+    chegou.current = 0;
     const { collection, limit, onSnapshot, query, where } = fb.F;
     const a = onSnapshot(query(collection(fb.db, 'partidas'), where('membros', 'array-contains', uid), where('status', '==', 'jogando'), limit(20)), (s) => {
+      chegou.current |= 1;
       setVezes(s.docs.filter((d) => d.data().vez === uid).map((d) => ({ id: `vez-${d.id}`, url: `/sala/${d.id}`, texto: `Sua vez em "${d.data().nome}".` })));
-    }, () => {});
+    }, () => { chegou.current |= 1; setVezes((v) => [...v]); });
     const b = onSnapshot(query(collection(fb.db, 'avisos'), where('para', '==', uid), limit(30)), (s) => {
+      chegou.current |= 2;
       setAvisos(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (y.em?.toMillis() || Infinity) - (x.em?.toMillis() || Infinity)));
-    }, () => {});
+    }, () => { chegou.current |= 2; setAvisos((v) => [...v]); });
     return () => { a(); b(); };
   }, [fb, uid, pronto]);
 
   // Chama atenção só para o que é novo desde que a página abriu, e não para a mesa que já está na tela.
   useEffect(() => {
+    if (chegou.current !== 3) return; // a base só vale depois da primeira resposta das duas escutas
     const todos = [...vezes, ...avisos];
     const antes = visto.current;
     visto.current = new Set(todos.map((x) => x.id));
@@ -61,7 +66,7 @@ export function ProvedorAvisos({ children }) {
   useEffect(() => {
     const ler = () => {
       if (document.visibilityState === 'hidden') return;
-      avisos.filter((a) => a.url === pathname).forEach((a) => fb.F.deleteDoc(fb.F.doc(fb.db, 'avisos', a.id)).catch(() => {}));
+      avisos.filter((a) => a.url === pathname && !['equipe', 'denuncia'].includes(a.tipo)).forEach((a) => fb.F.deleteDoc(fb.F.doc(fb.db, 'avisos', a.id)).catch(() => {}));
     };
     ler();
     document.addEventListener('visibilitychange', ler);
@@ -127,4 +132,4 @@ export function Sino() {
 }
 
 /** Ao sair da conta, este aparelho para de receber avisos dela. */
-export const soltarAparelho = async (fb) => { if (lembrado('push')) await fb.desligarAvisos().catch(() => lembrar('push', null)); };
+export const soltarAparelho = async (fb) => { if (lembrado('push')) await fb.desligarAvisos().catch(() => {}); };

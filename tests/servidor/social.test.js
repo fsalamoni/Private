@@ -7,6 +7,7 @@ import {
   collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, setDoc, setLogLevel, updateDoc, where,
 } from 'firebase/firestore';
 import { db as raiz, partidas, social, torneios } from '../../functions/apoio-teste.js';
+import { visao } from '../../src/engine/engine.js';
 import { montarFita } from '../../src/engine/replay.js';
 import { temporadaAnterior, temporadaDe } from '../../src/engine/premios.js';
 
@@ -120,6 +121,20 @@ test('Névoa: a fita mostra todos os navios e só abre quando a partida acaba', 
   await partidas.iniciar(raiz, await ativo(lia), { id });
   const lances = () => getDocs(collection(c[rui], `partidas/${id}/lances`));
   await nega(lances());
+  // O diário de cada pessoa vai em maos/{uid}: a visão pública corta o que acontece no mar, até de quem participou.
+  for (let i = 0; i < 30 && (await ler(`partidas/${id}`)).status !== 'fim'; i += 1) {
+    await raiz.doc(`partidas/${id}`).update({ prazo: Date.now() - 1 });
+    await partidas.cobrarSistema(raiz, id);
+    const e = raiz.doc(`partidas/${id}/segredo/estado`); // sem faltas, ninguém perde o lugar para a IA
+    await e.set({ json: JSON.stringify({ ...JSON.parse((await e.get()).data().json), faltas: {} }) });
+  }
+  const p =await ler(`partidas/${id}`);
+  const estado = JSON.parse((await ler(`partidas/${id}/segredo/estado`)).json);
+  const meu = JSON.parse((await getDoc(doc(c[rui], `partidas/${id}/maos/${rui}`))).data().diario);
+  assert.deepEqual(meu, JSON.parse(JSON.stringify(visao(estado, rui).diario)), 'diário pessoal igual ao da visão da pessoa');
+  assert.ok(meu.length >= JSON.parse(p.visao).diario.length, 'nunca menos que o público');
+  await nega(getDoc(doc(c[rui], `partidas/${id}/maos/${lia}`)));
+  assert.equal((await ler(`partidas/${sala}/maos/${rui}`)).diario, undefined, 'fora da Névoa o diário público basta');
   await terminar(id);
   const partes = (await lances()).docs.flatMap((d) => d.data().partes).sort((x, y) => x.v - y.v);
   const vistas = montarFita(partes.flatMap((x) => JSON.parse(gunzipSync(x.gz.toUint8Array()).toString())));

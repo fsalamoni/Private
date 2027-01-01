@@ -82,6 +82,8 @@ function DoAparelho() {
   const ir = useNavigate();
   const [vistas] = useState(fitaLocal);
   if (!vistas.length) return <Vazio><p>A última partida jogada neste aparelho aparece aqui.</p><Link className="botao forte" to="/nova">Montar partida</Link></Vazio>;
+  // A fita da Névoa mostra a frota inteira: partida em andamento não tem replay, como no servidor.
+  if (!vistas.at(-1).fim) return <Vazio><p>O replay aparece quando a partida terminar.</p><Link className="botao forte" to="/partida">Continuar partida</Link></Vazio>;
   return <Filme vistas={vistas} voltar={() => ir('/')} />;
 }
 

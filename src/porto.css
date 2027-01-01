@@ -66,4 +66,4 @@ input[type=radio] { width: 22px; height: 22px; min-height: 0; padding: 0; accent
 html[data-texto=grande] { font-size: 112.5%; } html[data-texto=maior] { font-size: 125%; } body { font-size: 1rem; }
 html[data-texto=maior] .placar strong small { display: none; }
 html[data-contraste=true] { --noite: #03090e; --casco: #0a1a26; --casco2: #12293a; --linha: #8fb4c8; --papel: #fff; --papel2: #e6f0f4; --ouro: #ffd970; }
-html[data-calmo=true] :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
+html[data-calmo=true] *, html[data-calmo=true] *::before, html[data-calmo=true] *::after { animation: none !important; transition: none !important; }

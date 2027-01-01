@@ -34,6 +34,7 @@ export function useLocal(inicial, ritmo = 1) {
   const [s, setS] = useState(inicial);
   const atual = useRef(inicial);
   const lido = useRef(0);
+  const andando = useRef(false);
   const humanos = inicial.jogadores.filter((j) => !j.ia).map((j) => j.id);
   const [eu, setEu] = useState(() => { const q = quemDecide(inicial); return humanos.includes(q) ? q : humanos[0]; });
   const [cortina, setCortina] = useState(humanos.length > 1);
@@ -48,11 +49,15 @@ export function useLocal(inicial, ritmo = 1) {
 
   /** Aplica a ação. Movimentos saem casa a casa, para o navio contornar as ilhas na tela. */
   const agir = useCallback(async (quem, a) => {
+    if (andando.current) return; // o navio ainda está no caminho: toque no meio do trajeto não conta
     if (a.tipo !== 'mover') { por(aplicar(atual.current, quem, a)); return; }
-    for (const c of a.caminho) {
-      por(aplicar(atual.current, quem, { ...a, caminho: [c] }));
-      await new Promise((r) => { setTimeout(r, 170 * ritmo); });
-    }
+    andando.current = true;
+    try {
+      for (const c of a.caminho) {
+        por(aplicar(atual.current, quem, { ...a, caminho: [c] }));
+        await new Promise((r) => { setTimeout(r, 170 * ritmo); });
+      }
+    } finally { andando.current = false; }
   }, [por, ritmo]);
 
   const decide = quemDecide(s);

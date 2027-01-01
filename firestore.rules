@@ -28,8 +28,11 @@ service cloud.firestore {
       allow create: if eu(uid) && campos()
         && novo().keys().hasOnly(['nome', 'nomeBusca', 'avatar', 'lema', 'criadoEm'])
         && novo().criadoEm == request.time;
-      allow update: if eu(uid) && campos()
+      // Conta punida não troca nome nem lema, que são públicos.
+      allow update: if eu(uid) && podeFalar(resource.data) && campos()
         && novo().diff(resource.data).affectedKeys().hasOnly(['nome', 'nomeBusca', 'avatar', 'lema']);
+      // Motivo da punição: só a própria pessoa lê; o servidor grava.
+      match /privado/{d} { allow read: if eu(uid); }
     }
 
     match /partidas/{id} {
@@ -71,7 +74,7 @@ service cloud.firestore {
       match /capitaes/{uid} { allow read: if logado(); }
     }
     match /avisos/{a} { allow read, delete: if logado() && resource.data.para == request.auth.uid; }
-    // aparelhos/{uid}: endereços de notificação. Sem regra, então ninguém lê.
+    // aparelhos/{uid} (endereços de notificação) e banidos/{resumo do e-mail}: sem regra, então ninguém lê.
 
     match /config/global { allow read: if true; }
   }

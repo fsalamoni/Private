@@ -446,7 +446,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;
       depois(antes.seq ? 900 : 0, () => faisca(x, 12, z, { cor: cor || '#ffe27a', n: 18, forca: 20, sobe: 26, vida: 0.9, tam: 3, cresce: 0.4, peso: 50, soma: true }));
     } else if (d.tipo === 'tempestade') {
-      clarao = 1;
+      if (!querCalma()) clarao = 1; // quem pediu calma fica sem o pisca-pisca do relâmpago
     } else if (d.tipo === 'construiu' && d.casa != null) {
       const [x, z] = chao(d.casa);
       espirro(x, z);

@@ -37,15 +37,20 @@ export default function Tutorial() {
     return () => clearTimeout(t);
   }, [rival, s]);
 
+  const andando = useRef(false);
   const agir = async (a) => {
+    if (andando.current) return;
     const fim = jogarLicao(s, i, a); // confere o caminho inteiro antes de sair do lugar
     if (a.tipo !== 'mover') { setS(fim); return; }
     const navio = fim.navios.find((n) => n.id === a.navio);
-    for (const c of a.caminho.slice(0, -1)) {
-      setS({ ...s, navios: s.navios.map((n) => (n.id === navio.id ? { ...n, casa: c } : n)) });
-      await espera(170);
-    }
-    setS(fim);
+    andando.current = true;
+    try {
+      for (const c of a.caminho.slice(0, -1)) {
+        setS({ ...s, navios: s.navios.map((n) => (n.id === navio.id ? { ...n, casa: c } : n)) });
+        await espera(170);
+      }
+      setS(fim);
+    } finally { andando.current = false; }
   };
 
   const continuar = () => { const { licao, ...resto } = s; adotar(resto, configTutorial(capitao)); ir('/partida'); };

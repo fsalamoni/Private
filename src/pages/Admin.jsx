@@ -27,7 +27,11 @@ function usePainel(op, dados) {
   const [r, setR] = useState(null);
   const [erro, setErro] = useState('');
   const chave = JSON.stringify(dados);
-  const buscar = useCallback(() => fb.admin({ op, ...JSON.parse(chave || '{}') }).then((x) => { setR(x); setErro(''); }, (e) => setErro(e.message)), [fb, op, chave]);
+  const pedido = useRef(0); // resposta de busca antiga não passa por cima da nova
+  const buscar = useCallback(() => {
+    const n = ++pedido.current;
+    return fb.admin({ op, ...JSON.parse(chave || '{}') }).then((x) => { if (n === pedido.current) { setR(x); setErro(''); } }, (e) => { if (n === pedido.current) setErro(e.message); });
+  }, [fb, op, chave]);
   useEffect(() => { const t = setTimeout(buscar, 250); return () => clearTimeout(t); }, [buscar]);
   const fazer = async (d) => { await fb.admin(d); await buscar(); };
   return { r, erro, fazer };
@@ -98,6 +102,7 @@ function Ficha({ uid, fechar, mudou }) {
   const { r, erro, fazer } = usePainel('pessoa', { uid });
   const { uid: eu } = useConta();
   const [alvo, setAlvo] = useState(null);
+  const [falha, setFalha] = useState('');
   const agir = async (d) => { await fazer({ uid, ...d }); mudou?.(); };
   const s = SANCOES[alvo];
   return (
@@ -108,9 +113,10 @@ function Ficha({ uid, fechar, mudou }) {
           <div className="capitao-ficha"><Rosto n={r.avatar} t={56} /><div>{r.lema && <p>“{r.lema}”</p>}<small>Entrou em {quando(r.criadoEm)}. {r.partidas || 0} partidas, {r.vitorias || 0} vitórias.{r.administrador && ' Faz parte da equipe.'}</small></div></div>
           {fechada(r) && <p className="aviso">Conta {r.situacao}{r.situacaoAte ? ` até ${quando(r.situacaoAte)}` : ''}. Motivo: {r.situacaoMotivo}</p>}
           {uid !== eu && <div className="fileira">
-            {fechada(r) && <button type="button" className="forte" onClick={() => agir({ op: 'situacao', situacao: 'ativa' })}>Reativar conta</button>}
+            {fechada(r) && <button type="button" className="forte" onClick={() => { setFalha(''); agir({ op: 'situacao', situacao: 'ativa' }).catch((e) => setFalha(e.message)); }}>Reativar conta</button>}
             {Object.entries(SANCOES).filter(([k]) => r.situacao !== k || !fechada(r)).map(([k, x]) => <button key={k} type="button" onClick={() => setAlvo(k)}>{x.botao}</button>)}
           </div>}
+          {falha && <p className="aviso" role="alert">{falha}</p>}
           <h3>Denúncias recebidas</h3>
           {r.denuncias.length ? <ul className="salas">{r.denuncias.map((d) => <li key={d.id}><div>{d.motivo}<small>{quando(d.em)}. {d.aberta ? 'Esperando análise' : `Resolvida: ${d.nota}`}</small></div></li>)}</ul> : <p>Nenhuma.</p>}
           <h3>O que a equipe já fez</h3>
@@ -169,7 +175,7 @@ function Conversa({ d, fechar }) {
   const [alvo, setAlvo] = useState(null);
   return (
     <Janela titulo="Conversa da mesa" fechar={fechar} className="larga">
-      <p>Os recados de {d.alvoNome} estão em destaque.</p>
+      <p>Os recados de {d.nomeAtual} estão em destaque.</p>
       <Estado r={r} erro={erro} vazio={r && !r.lista.length && 'Ninguém escreveu nessa mesa, ou ela já foi apagada.'} />
       <ol className="salas conversa-lida">{r?.lista.map((x) => <li key={x.id} className={x.uid === d.alvo ? 'alvo' : ''}><div><b>{x.nome}</b> {x.texto}<small>{quando(x.em)}</small></div><button type="button" onClick={() => setAlvo(x)}>Apagar</button></li>)}</ol>
       {alvo && <Motivo titulo="Apagar recado" texto={`"${alvo.texto}" some da conversa. O texto fica na auditoria.`} prontos={PRONTOS.slice(0, 1)} fechar={() => setAlvo(null)} confirmar={(x) => fazer({ op: 'apagarRecado', id: d.partida, recado: alvo.id, ...x })} />}
@@ -189,7 +195,7 @@ function Denuncias() {
       <div className="abas" role="group" aria-label="Situação"><button type="button" aria-pressed={!resolvidas} onClick={() => setResolvidas(false)}>Esperando</button><button type="button" aria-pressed={resolvidas} onClick={() => setResolvidas(true)}>Resolvidas</button></div>
       <Estado r={r} erro={erro} vazio={r && !r.lista.length && (resolvidas ? 'Nenhuma denúncia resolvida ainda.' : 'Tudo em dia. Nenhuma denúncia esperando.')} />
       <ul className="salas denuncias">{r?.lista.map((d) => (
-        <li key={d.id}><div><b>{revisao(d) ? `${d.alvoNome} pede revisão da punição` : d.alvoNome}</b><small>{quando(d.em)}, {espera(d.em)}</small><p>{d.motivo}</p>{d.nota && <p><b>Decisão:</b> {d.nota}</p>}</div>
+        <li key={d.id}><div><b>{revisao(d) ? `${d.nomeAtual} pede revisão da punição` : d.nomeAtual}</b><small>{quando(d.em)}, {espera(d.em)}{!revisao(d) && d.alvoNome !== d.nomeAtual && `. Denunciado como ${d.alvoNome}`}</small><p>{d.motivo}</p>{d.nota && <p><b>Decisão:</b> {d.nota}</p>}</div>
           <span className="fileira">{d.partida && <button type="button" onClick={abrir('conversa', d)}>Ver conversa</button>}<button type="button" onClick={abrir('ficha', d)}>Abrir ficha</button>{d.aberta && <button type="button" className="forte" onClick={abrir('resolver', d)}>Resolver</button>}</span></li>
       ))}</ul>
       {aberto?.tipo === 'conversa' && <Conversa d={aberto.d} fechar={fechar} />}
@@ -203,12 +209,14 @@ function Denuncias() {
 
 function Config() {
   const { config, fb } = useConta();
-  const [c, setC] = useState({ manutencao: false, aviso: '', tempoTurno: 120, ...config });
+  // Só o que a pessoa mexeu fica aqui; o resto acompanha o servidor, para não gravar valor velho por cima.
+  const [mudou, setMudou] = useState({});
+  const c = { manutencao: false, aviso: '', tempoTurno: 120, ...config, ...mudou };
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
-  const muda = (x) => { setC({ ...c, ...x }); setMsg(''); };
+  const muda = (x) => { setMudou({ ...mudou, ...x }); setMsg(''); };
   return (
-    <form onSubmit={async (e) => { e.preventDefault(); setErro(''); try { await fb.admin({ op: 'config', ...c }); setMsg('Configurações salvas.'); } catch (x) { setErro(x.message); } }}>
+    <form onSubmit={async (e) => { e.preventDefault(); setErro(''); try { await fb.admin({ op: 'config', ...c }); setMudou({}); setMsg('Configurações salvas.'); } catch (x) { setErro(x.message); } }}>
       <label className="marcar"><input type="checkbox" checked={c.manutencao} onChange={(e) => muda({ manutencao: e.target.checked })} /> Manutenção: ninguém cria sala nova</label>
       <p className="nota">Quem já está jogando termina a partida. Contra a IA e em turma no aparelho continua tudo funcionando.</p>
       <label>Aviso no topo do site<input maxLength={200} value={c.aviso} placeholder="Vazio não mostra nada" onChange={(e) => muda({ aviso: e.target.value })} /></label>
@@ -240,8 +248,8 @@ function Equipe() {
       <ul className="salas">{ativos.map((a) => <li key={a.uid}><div><b>{a.email}</b></div>{r.podeNomear && <button type="button" onClick={() => setSai(a)}>Remover</button>}</li>)}</ul>
       {r.podeNomear && <form onSubmit={(e) => { e.preventDefault(); tentar({ op: 'nomear', email }, `${email} agora é administrador.`); }}><label>E-mail de quem já entrou no jogo<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><button type="submit">Nomear administrador</button></form>}
       {falhou && <p className="aviso" role="alert">{falhou}</p>}{msg && <p role="status">{msg}</p>}
-      {sai && <Janela titulo="Remover administrador" fechar={() => setSai(null)}><p>{sai.email} perde o acesso ao painel na hora. Dá para nomear de novo depois.</p>
-        <div className="botoes"><button type="button" onClick={() => setSai(null)}>Cancelar</button><button type="button" className="perigo" onClick={() => tentar({ op: 'remover', email: sai.email }, `${sai.email} saiu da equipe.`)}>Remover administrador</button></div></Janela>}
+      {sai && <Motivo titulo="Remover administrador" texto={`${sai.email} perde o acesso ao painel na hora. Dá para nomear de novo depois.`} fechar={() => setSai(null)}
+        confirmar={async (x) => { setFalhou(''); await fazer({ op: 'remover', uid: sai.uid, ...x }); setMsg(`${sai.email} saiu da equipe.`); }} />}
     </>
   );
 }

@@ -404,7 +404,7 @@ export function novaPartida({
   }
   if (tema === 'vulcao') {
     const meio = (c) => Math.abs(Math.floor(c / s.colunas) - (LINHAS - 1) / 2) + Math.abs((c % s.colunas) - (s.colunas - 1) / 2);
-    const v = s.ilhas.filter((i) => i.caveiras >= 2).sort((a, b) => b.caveiras - a.caveiras || meio(a.casas[0]) - meio(b.casas[0]))[0];
+    const v = s.ilhas.filter((i) => i.caveiras >= 2).sort((a, b) => meio(a.casas[0]) - meio(b.casas[0]))[0]; // a mais central
     if (v) { s.vulcao = v.id; v.nome = 'Ilha do Vulcão'; }
   }
   if (missoes) for (const j of s.jogadores) novaMissao(s, j, rand);

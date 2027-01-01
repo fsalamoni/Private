@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  AdditiveBlending, AmbientLight, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
+  AdditiveBlending, AmbientLight, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
 } from 'three';
 import { TESOUROS } from '../engine/data.js';
@@ -44,7 +44,10 @@ function criarCena(canvas, aoMata, aoCasa) {
   cena.add(new HemisphereLight('#dff3ff', '#274a5e', 1.5), new AmbientLight('#ffffff', 0.35));
   const sol = new DirectionalLight('#fff1d0', 2.2);
   sol.position.set(-60, 120, 90);
-  cena.add(sol);
+  sol.name = 'sol'; // a vista livre acha o sol pelo nome para ligar as sombras
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = BasicShadowMap; // ponytail: borda dura; a sombra filtrada some em navegador sem placa de vídeo
+  cena.add(sol, sol.target);
   const contra = new DirectionalLight('#8fd0ff', 0.9); // contraluz fria: recorta velas e casco contra o mar
   contra.position.set(90, 60, -80);
   cena.add(contra);

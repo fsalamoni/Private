@@ -1,0 +1,146 @@
+/** Torneios: lista, criação e a chave de cada um. */
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { compartilhar, useAcao } from '../core/amigos.jsx';
+import { Exige, useConta } from '../core/conta.jsx';
+import { Icone, Janela, Rosto } from '../game/pecas.jsx';
+import { Bandeira } from '../game/visuais.jsx';
+
+const ESTADO = { inscricoes: 'Inscrições abertas', jogando: 'Em andamento', fim: 'Encerrado' };
+const TEMPO = { 60: '1 minuto', 120: '2 minutos', 300: '5 minutos', 86400: '1 dia' };
+const ausente = { nome: 'Capitão ausente', avatar: 0 };
+
+function Lista() {
+  const { fb, uid, config } = useConta();
+  const ir = useNavigate();
+  const { ocupado, erro, fazer } = useAcao();
+  const [meus, setMeus] = useState(null);
+  const [publicos, setPublicos] = useState(null);
+  const [codigo, setCodigo] = useState('');
+  const [novo, setNovo] = useState(null);
+  useEffect(() => {
+    const { collection, limit, onSnapshot, orderBy, query, where } = fb.F;
+    const c = collection(fb.db, 'torneios');
+    const ler = (set) => (s) => set(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+    const a = onSnapshot(query(c, where('membros', 'array-contains', uid), limit(20)), ler(setMeus), () => setMeus([]));
+    const b = onSnapshot(query(c, where('publico', '==', true), orderBy('criadoEm', 'desc'), limit(30)), ler(setPublicos), () => setPublicos([]));
+    return () => { a(); b(); };
+  }, [fb, uid]);
+  const abrir = (r) => r && ir(`/torneio/${r.id}`);
+  const linha = (t) => (
+    <li key={t.id}><div><b>{t.nome}</b><small>{ESTADO[t.status]}, {t.inscritos.length} de {t.vagas} capitães, mesas de até {t.porMesa}</small></div>
+      <Link className="botao" to={`/torneio/${t.id}`}>{t.status === 'inscricoes' && !t.membros.includes(uid) ? 'Ver e entrar' : 'Abrir'}</Link></li>
+  );
+  const outros = publicos?.filter((t) => !t.membros.includes(uid) && t.status !== 'fim') || [];
+  const ordem = { jogando: 0, inscricoes: 1, fim: 2 };
+  return (
+    <main className="pagina">
+      <h1>Torneios</h1>
+      <p>Mata-mata: os capitães são sorteados em mesas e quem vence passa de fase. O campeão ganha a vela Dourada.</p>
+      <div className="barra-salas">
+        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNovo({ nome: '', vagas: 8, porMesa: 2, meta: 10, tempoTurno: 86400, publico: true })}>Criar torneio</button>
+        <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'entrarTorneio', codigo })).then(abrir); }}>
+          <label className="sr" htmlFor="codigo-t">Código do torneio</label>
+          <input id="codigo-t" placeholder="Código do torneio" value={codigo} maxLength={6} autoCapitalize="characters" onChange={(e) => setCodigo(e.target.value.toUpperCase())} />
+          <button type="submit" disabled={ocupado || codigo.length !== 6}>Entrar com código</button>
+        </form>
+      </div>
+      {erro && !novo && <p className="aviso" role="alert">{erro}</p>}
+      {meus?.length > 0 && <><h2>Seus torneios</h2><ul className="salas">{[...meus].sort((a, b) => ordem[a.status] - ordem[b.status]).map(linha)}</ul></>}
+      <h2>Torneios abertos</h2>
+      {!publicos ? <p>Procurando torneios…</p> : outros.length ? <ul className="salas">{outros.map(linha)}</ul> : <p>Nenhum torneio aberto agora. Crie o seu e chame a turma.</p>}
+      {novo && (
+        <Janela titulo="Criar torneio" fechar={() => setNovo(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'criarTorneio', ...novo })).then(abrir); }}>
+            <label>Nome do torneio<input value={novo.nome} maxLength={40} placeholder="Deixe vazio para usar seu nome" onChange={(e) => setNovo({ ...novo, nome: e.target.value })} /></label>
+            <div className="campos">
+              <label>Vagas<input type="number" min="3" max="32" required value={novo.vagas} onChange={(e) => setNovo({ ...novo, vagas: Number(e.target.value) })} /></label>
+              <label>Capitães por mesa<select value={novo.porMesa} onChange={(e) => setNovo({ ...novo, porMesa: Number(e.target.value) })}><option value="2">2 (duelos)</option><option value="3">Até 3</option><option value="4">Até 4</option></select></label>
+              <label>Pontos para vencer<input type="number" min="5" max="25" required value={novo.meta} onChange={(e) => setNovo({ ...novo, meta: Number(e.target.value) })} /></label>
+              <label>Tempo por jogada<select value={novo.tempoTurno} onChange={(e) => setNovo({ ...novo, tempoTurno: Number(e.target.value) })}>{Object.entries(TEMPO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+            </div>
+            <p className="nota">Quem estoura o tempo tem a jogada feita pela IA. Na terceira vez seguida, perde o lugar.</p>
+            <label className="marcar"><input type="checkbox" checked={novo.publico} onChange={(e) => setNovo({ ...novo, publico: e.target.checked })} /> Mostrar na lista e deixar qualquer pessoa assistir</label>
+            {erro && <p className="aviso" role="alert">{erro}</p>}
+            <button type="submit" className="forte" disabled={ocupado}>Criar torneio</button>
+          </form>
+        </Janela>
+      )}
+    </main>
+  );
+}
+
+function Chave({ t, uid }) {
+  const quem = (id) => t.inscritos.find((x) => x.uid === id) || ausente;
+  const fases = Array.from({ length: t.fase }, (_, i) => t.mesas.filter((m) => m.fase === i + 1));
+  return (
+    <div className="chave">
+      {fases.map((mesas, i) => (
+        <section key={i} aria-label={`Fase ${i + 1}`}>
+          <h3>{mesas.length === 1 ? 'Final' : `Fase ${i + 1}`}</h3>
+          {mesas.map((m, k) => {
+            const minha = m.uids.includes(uid);
+            return (
+              <article key={k} className={minha ? 'minha' : ''}>
+                {m.uids.map((id) => <div key={id} className={m.fechada && m.vencedor !== id ? 'fora' : ''}><Rosto n={quem(id).avatar} t={26} /><span>{quem(id).nome}</span>{m.vencedor === id && <><Icone nome="ouro" t={18} /><span className="sr">venceu</span></>}</div>)}
+                {m.partida && <Link to={m.fechada ? `/replay/${m.partida}` : `/sala/${m.partida}`}>{m.fechada ? 'Ver replay' : minha ? 'Jogar' : 'Assistir'}</Link>}
+                {!m.partida && <small>Passou direto</small>}
+              </article>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Torneio({ id }) {
+  const { fb, uid } = useConta();
+  const ir = useNavigate();
+  const [t, setT] = useState(undefined);
+  const [copiou, setCopiou] = useState(false);
+  const [cancelar, setCancelar] = useState(false);
+  const { ocupado, erro, fazer } = useAcao();
+  useEffect(() => fb.F.onSnapshot(fb.F.doc(fb.db, 'torneios', id), (d) => setT(d.data() || null), () => setT(null)), [fb, id]);
+  if (t === undefined) return <main className="pagina"><p>Abrindo o torneio…</p></main>;
+  if (!t) return <main className="pagina estreita"><h1>Torneio não encontrado</h1><p>Ele foi cancelado ou é fechado. Para torneio fechado, use o código.</p><Link to="/torneios">Ver torneios</Link></main>;
+  const op = (nome) => fazer(() => fb.partida({ op: nome, id }));
+  const dentro = t.membros.includes(uid);
+  const dono = t.dono === uid;
+  const campeao = t.campeao && (t.inscritos.find((x) => x.uid === t.campeao) || ausente);
+  const sair = () => op('sairTorneio').then((r) => r && ir('/torneios'));
+  return (
+    <main className="pagina">
+      <h1>{t.nome}</h1>
+      <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {t.meta} pontos para vencer, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada.</p>
+      {erro && <p className="aviso" role="alert">{erro}</p>}
+      {campeao && <div className="campeao"><Rosto n={campeao.avatar} t={72} /><div><h2>{campeao.nome}</h2><p>Campeão do torneio</p></div><Bandeira visual={campeao.visual} t={56} /></div>}
+      {t.status === 'fim' && !campeao && <p>Terminou sem campeão: todos abandonaram as mesas.</p>}
+      {t.status === 'inscricoes' && (
+        <>
+          <div className="codigo"><span>Código</span><b>{t.codigo}</b><button type="button" onClick={async () => setCopiou(await compartilhar(`Entre no torneio "${t.nome}" do Maré de Saque. Código: ${t.codigo}`, `${window.location.origin}${t.publico ? `/torneio/${id}` : '/torneios'}`))}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>
+          <div className="botoes">
+            {!dentro && <button type="button" className="forte" disabled={ocupado || t.inscritos.length >= t.vagas} onClick={() => op('entrarTorneio')}>{t.inscritos.length >= t.vagas ? 'Torneio cheio' : 'Entrar no torneio'}</button>}
+            {dono && <button type="button" className="forte" disabled={ocupado || t.inscritos.length < 3} onClick={() => op('iniciarTorneio')}>Começar com {t.inscritos.length} capitães</button>}
+            {dentro && <button type="button" disabled={ocupado} onClick={dono ? () => setCancelar(true) : sair}>{dono ? 'Cancelar torneio' : 'Desistir da vaga'}</button>}
+          </div>
+          {dono && t.inscritos.length < 3 && <p className="nota">São precisos pelo menos 3 capitães. Não precisa encher todas as vagas.</p>}
+          {dentro && !dono && <p className="nota">Quem criou o torneio decide a hora de começar. Você recebe um aviso.</p>}
+          <h2>{t.inscritos.length} de {t.vagas} capitães</h2>
+          <ul className="inscritos">{t.inscritos.map((x) => <li key={x.uid}><Rosto n={x.avatar} t={40} /><b>{x.nome}</b><Bandeira visual={x.visual} t={24} /></li>)}</ul>
+        </>
+      )}
+      {t.mesas.length > 0 && <Chave t={t} uid={uid} />}
+      <p><Link to="/torneios">Ver todos os torneios</Link></p>
+      {cancelar && (
+        <Janela titulo="Cancelar torneio?" fechar={() => setCancelar(false)}><p>As inscrições somem para todos.</p>
+          <div className="botoes"><button type="button" onClick={() => setCancelar(false)}>Manter torneio</button><button type="button" className="perigo" disabled={ocupado} onClick={sair}>Cancelar torneio</button></div></Janela>
+      )}
+    </main>
+  );
+}
+
+export default function Torneios() {
+  const { id } = useParams();
+  return <Exige>{id ? <Torneio key={id} id={id} /> : <Lista />}</Exige>;
+}

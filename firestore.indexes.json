@@ -2,9 +2,13 @@
   "indexes": [
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "membros", "arrayConfig": "CONTAINS" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "codigo", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
-    { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publica", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] }
+    { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publica", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
+    { "collectionGroup": "torneios", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "dono", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
+    { "collectionGroup": "torneios", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publico", "order": "ASCENDING" }, { "fieldPath": "criadoEm", "order": "DESCENDING" }] },
+    { "collectionGroup": "amizades", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "de", "order": "ASCENDING" }, { "fieldPath": "estado", "order": "ASCENDING" }] }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "capitaes", "fieldPath": "uid", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] },
     { "collectionGroup": "recados", "fieldPath": "uid", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }] }
   ]
 }

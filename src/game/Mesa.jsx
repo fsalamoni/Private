@@ -65,7 +65,7 @@ function useSons(s, eu) {
   useEffect(() => {
     const novos = s.diario.filter((d) => d.seq > ouvido.current);
     ouvido.current = s.seq;
-    novos.forEach((d) => SOM_DE[d.tipo]?.(d, eu, s));
+    novos.slice(-4).forEach((d) => SOM_DE[d.tipo]?.(d, eu, s));
   }, [s, eu]);
   useEffect(() => { musica(true); return () => musica(false); }, []);
 }
@@ -110,6 +110,7 @@ function useAcontecimentos(s) {
   const [fila, setFila] = useState([]);
   useEffect(() => {
     const novos = s.diario.filter((d) => d.seq > visto.current && GRANDES.includes(d.tipo));
+    if (s.seq < visto.current) setFila([]); // o replay voltou no tempo
     visto.current = s.seq;
     if (novos.length) setFila((f) => [...f, ...novos].slice(-3));
   }, [s]);
@@ -322,12 +323,17 @@ function Naufrago({ s, eu, agir }) {
 
 // ------------------------------------------------------------ mesa
 
-export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar, conversa, aoSair, rodape, erroExterno }) {
+/** Quem assiste não tem mão nem vez. */
+const PLATEIA = { id: null, mao: null, saque: 0 };
+
+/** Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar. */
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, aoSair, rodape, erroExterno, fimExtra, guia }) {
   const emPe = useEmPe();
-  const eu = jogador(s, euId);
+  const assistindo = euId == null;
+  const eu = jogador(s, euId) || PLATEIA;
   const cores = useMemo(() => Object.fromEntries(s.jogadores.map((j) => [j.id, COR[j.cor]])), [s.jogadores]);
   const decide = quemDecide(s);
-  const minha = decide === euId && !ocupado;
+  const minha = !assistindo && decide === euId && !ocupado;
   const meuTurno = s.turno.jogador === euId && minha && !s.pendente;
   const [sel, setSel] = useState(null);
   const [modo, setModo] = useState(null); // 'navio' = escolhendo onde lançar
@@ -388,14 +394,14 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
   };
 
   // No celular com zoom, leva a vista até o navio escolhido.
-  const foco = escolhendo ? (ilhaInicial != null ? s.ilhas[ilhaInicial]?.portos[0] : null) : null;
+  const foco = (escolhendo && s.ilhas[ilhaInicial]?.portos[0]) || (guia ?? null);
   useEffect(() => {
     const el = palco.current;
     if (!el || zoom === 1 || !navio) return;
     el.querySelector(`[data-casa="${navio.casa}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
   }, [zoom, navio?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const tempoAcabou = s.terminaEm && !s.fim && agora >= s.terminaEm;
+  const tempoAcabou = !assistindo && s.terminaEm && !s.fim && agora >= s.terminaEm;
   useEffect(() => { if (tempoAcabou) agir({ tipo: 'tempoEsgotado' }); }, [tempoAcabou]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const podeConstruir = meuTurno && ['antes', 'livre'].includes(s.fase);
@@ -414,7 +420,7 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
   const ilhaAliada = meuTurno && navio && s.fase === 'livre' && s.ilhas.find((i) => i.dono && i.dono !== euId && aliados(s, i.dono, euId) && i.portos.includes(navio.casa));
 
   const dica = () => {
-    if (s.fim) return null;
+    if (s.fim) return assistindo ? <b>{s.diario.at(-1)?.texto}</b> : null;
     const quem = jogador(s, decide);
     if (escolhendo) return <><b>Escolha onde começar.</b> Toque em uma ilha de 1 caveira. Perto de outras ilhas e longe da Tempestade é melhor.</>;
     if (!minha) return <><b>{s.pendente ? `${quem.nome} está respondendo` : s.fase === 'escolha' ? `${quem.nome} escolhe uma ilha` : `Vez de ${quem.nome}`}.</b> {s.diario.at(-1)?.texto}</>;
@@ -457,16 +463,16 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
         <button type="button" onClick={() => setAba('ajustes')}>Ajustes</button>
         {s.terminaEm && !s.fim && <span className="tempo">Fim em {relogio(s.terminaEm - agora)}</span>}
         {prazo && !s.fim && (agora < prazo ? <span className="tempo">Jogada: {relogio(prazo - agora)}</span>
-          : decide !== euId && <button type="button" className="forte" onClick={cobrar}>Seguir sem esperar</button>)}
+          : cobrar && decide !== euId && <button type="button" className="forte" onClick={cobrar}>Seguir sem esperar</button>)}
         <button type="button" onClick={aoSair}>Sair</button>
       </div>
 
       {acont && <Acontecimento d={acont} s={s} dispensar={dispensar} />}
 
-      <section className="convés" aria-label="Suas ações">
-        <div className="mao" aria-label="Suas cartas">
+      <section className="convés" aria-label={assistindo ? 'O que está acontecendo' : 'Suas ações'}>
+        {!assistindo && <div className="mao" aria-label="Suas cartas">
           {Object.keys(ZERO).map((r) => <span key={r} className={r}><Icone nome={r} t={24} /><b>{eu.mao?.[r] ?? 0}</b><small>{NOME_RECURSO[r]}</small></span>)}
-        </div>
+        </div>}
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
         {s.fase === 'naufrago' && meuTurno ? <Naufrago s={s} eu={eu} agir={agir} /> : <p className="dica" aria-live="polite">{dica()}</p>}
 
@@ -520,10 +526,11 @@ export default function Mesa({ s, eu: euId, agir: enviar, ocupado, prazo, cobrar
           <p className="nota">Se o jogo ficar lento no seu aparelho, desligue o 3D: o mapa volta ao desenho simples.</p>
         </Janela>
       )}
-      {s.fim && !acont && (
+      {s.fim && !acont && !assistindo && (
         <Janela titulo={s.fim.vencedores.includes(euId) ? 'Vitória!' : 'Fim de partida'}>
           <p>{s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>
           <ol className="final">{[...s.fim.placar].sort((a, b) => b.pontos - a.pontos).map((x) => { const j = jogador(s, x.id); return <li key={x.id}><Rosto n={j.avatar} cor={COR[j.cor]} />{j.nome}<b>{x.pontos}</b></li>; })}</ol>
+          {fimExtra}
           <button type="button" className="forte" onClick={aoSair}>Voltar ao porto</button>
         </Janela>
       )}

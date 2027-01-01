@@ -71,13 +71,14 @@ function geometrias() {
 
 const panos = new Map();
 /** Textura da vela: pano com listra na cor do dono e rasgos conforme o dano. */
-function pano(cor, faixa, dano) {
-  const chave = `${cor}|${faixa}|${dano}`;
+function pano(cor, faixa, dano, cru) {
+  const chave = `${cor}|${faixa}|${dano}|${cru}`;
   if (panos.has(chave)) return panos.get(chave);
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const x = c.getContext('2d');
   x.fillStyle = cor; x.fillRect(0, 0, 64, 64);
+  if (cru) { x.fillStyle = 'rgb(70 55 30 / .2)'; x.fillRect(0, 0, 64, 64); } // sem mastro comprado: o mesmo pano, mais encardido
   if (faixa) { x.fillStyle = faixa; x.fillRect(0, 20, 64, 9); x.fillRect(0, 38, 64, 5); }
   x.strokeStyle = 'rgb(60 40 20 / .22)';
   for (let i = 1; i < 4; i += 1) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16, 64); x.stroke(); }
@@ -135,7 +136,7 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }) {
     mutavel.clear();
     bandeiras.length = 0;
     const dano = 3 - Math.max(1, Math.min(3, vidas));
-    tecido.map = pano(mastros ? corPano : '#cfc7b4', faixa, dano);
+    tecido.map = pano(corPano, faixa, dano, !mastros);
     tecido.needsUpdate = true;
     const xs = mastros >= 2 ? [L * 0.2, -L * 0.14] : [L * 0.04];
     xs.forEach((x, i) => {

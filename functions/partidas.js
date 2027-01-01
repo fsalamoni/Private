@@ -4,18 +4,22 @@
  * visão pública no documento da partida e a mão de cada um em maos/{uid}.
  */
 import { randomInt, randomUUID } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES, MODOS } from './engine/data.js';
 import { aplicar, jogador, novaPartida, pontos, quemDecide, visao } from './engine/engine.js';
 import { decidir } from './engine/ai.js';
+import { feitosDaPartida, pontosDeTemporada, temporadaDe, visualValido } from './engine/premios.js';
+import { quadro } from './engine/replay.js';
+import { avisar } from './social.js';
 
 export const rand = () => randomInt(0, 2 ** 32) / 2 ** 32;
 const nega = (msg, codigo = 'failed-precondition') => { throw new HttpsError(codigo, msg); };
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const novoCodigo = () => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
+export const novoCodigo =() => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
 const NOMES_IA = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto', 'Lua Ferrugem'];
-const inteiro = (v, min, max, padrao) => (Number.isInteger(v) && v >= min && v <= max ? v : padrao);
+export const inteiro =(v, min, max, padrao) => (Number.isInteger(v) && v >= min && v <= max ? v : padrao);
 
 /** Perfil ativo de quem chama. Conta suspensa ou bloqueada não joga. */
 export async function perfilAtivo(db, uid) {
@@ -28,30 +32,61 @@ export async function perfilAtivo(db, uid) {
   return { ...p, uid, config: cfg.data() || {} };
 }
 
-const assentoDe = (p, cor) => ({ id: p.uid, nome: p.nome, avatar: p.avatar || 0, cor, ia: false });
+export const assentoDe = (p, cor) => ({ id: p.uid, nome: p.nome, avatar: p.avatar || 0, visual: visualValido(p.visual, p.feitos), cor, ia: false });
 const corLivre = (assentos) => CORES.find((c) => !assentos.some((a) => a.cor === c.id)).id;
 
-export async function criar(db, perfil, d) {
+/** O que toda sala recém-aberta tem, venha de "Criar sala" ou de uma revanche. */
+const salaVazia = (perfil) => ({
+  codigo: novoCodigo(), status: 'sala', dono: perfil.uid, membros: [perfil.uid], convidados: [], assentos: [assentoDe(perfil, CORES[0].id)],
+  visao: null, prazo: null, versao: 0, vencedores: [], criadaEm: FieldValue.serverTimestamp(), atualizadaEm: FieldValue.serverTimestamp(),
+});
+
+async function conferirLimite(db, perfil) {
   if (perfil.config.manutencao) nega('As salas estão em manutenção. O modo contra IA continua funcionando.');
+  const abertas = await db.collection('partidas').where('membros', 'array-contains', perfil.uid)
+    .where('status', 'in', ['sala', 'jogando']).limit(20).get();
+  // Mesa de torneio não conta: a pessoa não escolhe quando ela começa.
+  if (abertas.docs.filter((x) => !x.data().torneio).length >= 3) nega('Você já está em 3 partidas abertas. Termine ou saia de uma delas.');
+}
+
+export async function criar(db, perfil, d) {
+  await conferirLimite(db, perfil);
   const modo = Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
   const vagas = MODOS[modo].jogadores.includes(d.vagas) ? d.vagas : MODOS[modo].jogadores[0];
-  const abertas = await db.collection('partidas').where('membros', 'array-contains', perfil.uid)
-    .where('status', 'in', ['sala', 'jogando']).limit(3).get();
-  if (abertas.size >= 3) nega('Você já está em 3 partidas abertas. Termine ou saia de uma delas.');
   const ref = db.collection('partidas').doc();
   await ref.set({
-    codigo: novoCodigo(),
+    ...salaVazia(perfil),
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
     modo, vagas,
     meta: inteiro(d.meta, 5, 25, MODOS[modo].meta),
     minutos: inteiro(d.minutos, 0, 180, 0),
     tempoTurno: inteiro(d.tempoTurno, 30, 86400, perfil.config.tempoTurno || 120),
-    status: 'sala', dono: perfil.uid, membros: [perfil.uid], assentos: [assentoDe(perfil, CORES[0].id)],
-    visao: null, prazo: null, versao: 0, vencedores: [],
-    criadaEm: FieldValue.serverTimestamp(), atualizadaEm: FieldValue.serverTimestamp(),
   });
   return { id: ref.id };
+}
+
+/** Mesma mesa de novo. Quem pede primeiro abre a sala e chama os outros; os demais entram nela. */
+export async function revanche(db, perfil, { id }) {
+  const aberta = (await db.doc(`partidas/${String(id || '-')}`).get()).data()?.revanche;
+  if (!aberta) await conferirLimite(db, perfil);
+  const r = await db.runTransaction(async (tx) => {
+    const { ref, p } = await ler(tx, db, perfil.uid, id);
+    if (p.status !== 'fim') nega('A partida ainda não acabou.');
+    if (p.torneio) nega('Mesa de torneio não tem revanche.');
+    if (p.revanche && (await tx.get(db.doc(`partidas/${p.revanche}`))).exists) return { id: p.revanche, entrar: true };
+    const nova = db.collection('partidas').doc();
+    const {
+      vez: _vez, revanche: _velha, membros, assentos, ...config // nome, modo, meta, mapa e o que mais a sala tiver
+    } = p;
+    const outros = membros.filter((m) => m !== perfil.uid);
+    const eu = { ...assentos.find((a) => a.id === perfil.uid), ...assentoDe(perfil, assentos.find((a) => a.id === perfil.uid).cor) };
+    tx.set(nova, { ...config, ...salaVazia(perfil), convidados: outros, assentos: [eu, ...assentos.filter((a) => a.ia)] });
+    tx.update(ref, { revanche: nova.id });
+    for (const m of outros) avisar(tx, db, m, 'revanche', id, `${perfil.nome} quer revanche em "${p.nome}".`, { url: `/sala/${nova.id}` });
+    return { id: nova.id };
+  });
+  return r.entrar ? entrar(db, perfil, { id: r.id }) : r;
 }
 
 export async function entrar(db, perfil, { id, codigo }) {
@@ -65,7 +100,7 @@ export async function entrar(db, perfil, { id, codigo }) {
   return db.runTransaction(async (tx) => {
     const p = (await tx.get(ref)).data() || nega('Sala não encontrada.', 'not-found');
     if (p.membros.includes(perfil.uid)) return { id: ref.id };
-    if (id && !p.publica) nega('Esta sala é privada. Entre com o código.', 'permission-denied');
+    if (id && !p.publica && !p.convidados?.includes(perfil.uid)) nega('Esta sala é privada. Entre com o código.', 'permission-denied');
     if (p.status !== 'sala') nega('A partida já começou.');
     if (p.assentos.length >= p.vagas) nega('A sala está cheia.');
     tx.update(ref, {
@@ -76,11 +111,13 @@ export async function entrar(db, perfil, { id, codigo }) {
   });
 }
 
+const SISTEMA = Symbol('relógio do servidor');
+
 /** Lê a sala dentro da transação e confere se quem chama participa. */
 async function ler(tx, db, uid, id) {
   const ref = db.doc(`partidas/${String(id || '-')}`);
   const p = (await tx.get(ref)).data() || nega('Sala não encontrada.', 'not-found');
-  if (!p.membros.includes(uid)) nega('Você não participa desta partida.', 'permission-denied');
+  if (uid !== SISTEMA && !p.membros.includes(uid)) nega('Você não participa desta partida.', 'permission-denied');
   return { ref, p };
 }
 
@@ -101,40 +138,79 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
   return { ok: true };
 });
 
+/** Aplica uma ação e guarda o quadro dela na fita do replay. */
+function passo(fita, s, id, acao) {
+  const e = aplicar(s, id, acao, { rand });
+  fita.push(quadro(s, e));
+  return e;
+}
+
 /** Joga por todas as IAs até um humano precisar decidir. */
-function rodarIAs(s) {
+function rodarIAs(s, fita) {
   let e = s;
   for (let i = 0; i < 600 && !e.fim; i += 1) {
     const id = quemDecide(e);
     if (!jogador(e, id).ia) break;
-    e = aplicar(e, id, decidir(visao(e, id), id, rand), { rand });
+    e = passo(fita, e, id, decidir(visao(e, id), id, rand));
   }
   return e;
 }
 
-function gravar(tx, db, ref, p, estado) {
+/** Quantas gravações cabem em cada documento de lances: menos leituras no replay, longe do limite de 1 MB. */
+const LANCES_POR_DOC = 10;
+
+function gravar(tx, db, ref, p, estado, fita) {
+  const prazo = estado.fim ? null : Date.now() + p.tempoTurno * 1000;
   const dados = {
     visao: JSON.stringify(visao(estado, null)), versao: p.versao + 1, atualizadaEm: FieldValue.serverTimestamp(),
-    vez: quemDecide(estado), prazo: estado.fim ? null : Date.now() + p.tempoTurno * 1000,
+    vez: quemDecide(estado), prazo, ...(p.torneio ? { prazoTorneio: prazo, humanos: estado.jogadores.filter((j) => !j.ia).length } : {}),
     status: estado.fim ? 'fim' : 'jogando', vencedores: estado.fim?.vencedores || [],
   };
   tx.update(ref, dados);
+  if (fita.length) {
+    const n = Math.floor(p.versao / LANCES_POR_DOC);
+    tx.set(ref.collection('lances').doc(String(n).padStart(5, '0')), {
+      partes: FieldValue.arrayUnion({ v: p.versao, gz: gzipSync(JSON.stringify(fita)) }),
+    }, { merge: true });
+  }
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
   const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
   for (const j of gente) tx.set(ref.collection('maos').doc(j.id), { mao: j.mao });
   if (!estado.fim) return;
   // Ranking só conta partida com pelo menos duas pessoas até o fim, para ninguém subir jogando só contra IA.
+  // Conquistas e temporada seguem a mesma regra.
   const pessoas = gente.filter((j) => !j.ia);
+  const mais = FieldValue.increment;
   for (const j of pessoas) {
     const venceu = estado.fim.vencedores.includes(j.id);
+    const disputada = pessoas.length > 1;
     tx.set(db.doc(`perfis/${j.id}`), {
-      partidas: FieldValue.increment(1),
-      ...(pessoas.length > 1 ? {
-        disputadas: FieldValue.increment(1), vitorias: FieldValue.increment(venceu ? 1 : 0),
-        pontosSaque: FieldValue.increment(pontos(estado, j.id)),
+      partidas: mais(1),
+      ...(disputada ? {
+        disputadas: mais(1), vitorias: mais(venceu ? 1 : 0), pontosSaque: mais(pontos(estado, j.id)),
+        feitos: Object.fromEntries(Object.entries(feitosDaPartida(estado, j.id)).map(([k, n]) => [k, mais(n)])),
       } : {}),
     }, { merge: true });
+    if (disputada) {
+      tx.set(db.doc(`temporadas/${temporadaDe(Date.now())}/capitaes/${j.id}`), {
+        uid: j.id, nome: j.nome, avatar: j.avatar, visual: j.visual || null,
+        pontos: mais(pontosDeTemporada(venceu)), vitorias: mais(venceu ? 1 : 0), partidas: mais(1),
+      }, { merge: true });
+    }
   }
+}
+
+/** Cria uma partida que já começa jogando (torneio) e devolve o id. */
+export function abrirMesa(tx, db, d) {
+  const ref = db.collection('partidas').doc();
+  const p = {
+    codigo: novoCodigo(), convidados: [], versao: 0, criadaEm: FieldValue.serverTimestamp(), ...d,
+  };
+  tx.set(ref, p);
+  const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
+  const fita = [quadro(null, s)];
+  gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
+  return ref.id;
 }
 
 export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
@@ -143,7 +219,8 @@ export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
   if (p.status !== 'sala') nega('A partida já começou.');
   if (!MODOS[p.modo].jogadores.includes(p.assentos.length)) nega('Complete os lugares deste modo antes de começar.');
   const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
-  gravar(tx, db, ref, p, rodarIAs(s));
+  const fita = [quadro(null, s)];
+  gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return { ok: true };
 });
 
@@ -152,16 +229,17 @@ async function comEstado(db, uid, id, fazer) {
     const { ref, p } = await ler(tx, db, uid, id);
     if (p.status !== 'jogando') nega('Esta partida não está em andamento.');
     const s = JSON.parse((await tx.get(ref.collection('segredo').doc('estado'))).data().json);
-    const novo = fazer(s, p);
-    if (novo) gravar(tx, db, ref, p, rodarIAs(novo));
+    const fita = [];
+    const novo = fazer(s, p, fita);
+    if (novo) gravar(tx, db, ref, p, rodarIAs(novo, fita), fita);
     return { ok: true };
   });
 }
 
-export const agir = (db, perfil, { id, acao, versao }) => comEstado(db, perfil.uid, id, (s, p) => {
+export const agir = (db, perfil, { id, acao, versao }) => comEstado(db, perfil.uid, id, (s, p, fita) => {
   if (Number.isInteger(versao) && versao !== p.versao) nega('A mesa mudou. Confira e jogue de novo.', 'aborted');
   try {
-    const e = aplicar(s, perfil.uid, acao, { rand });
+    const e = passo(fita, s, perfil.uid, acao);
     e.faltas = { ...e.faltas, [perfil.uid]: 0 };
     return e;
   } catch (err) {
@@ -170,13 +248,17 @@ export const agir = (db, perfil, { id, acao, versao }) => comEstado(db, perfil.u
 });
 
 /** Prazo estourado: qualquer participante pode pedir, e a IA decide pelo ausente. Três faltas seguidas e ela assume. */
-export const cobrar = (db, perfil, { id }) => comEstado(db, perfil.uid, id, (s, p) => {
+export const cobrar = (db, perfil, { id }) => cobrarPor(db, perfil.uid, id);
+/** O mesmo, pedido pelo relógio do servidor nas mesas de torneio. */
+export const cobrarSistema = (db, id) => cobrarPor(db, SISTEMA, id);
+
+const cobrarPor = (db, uid, id) => comEstado(db, uid, id, (s, p, fita) => {
   if (!p.prazo || Date.now() < p.prazo) nega('O prazo ainda não acabou.');
   const id0 = quemDecide(s);
   const vez = s.turno.jogador;
   let e = s;
   for (let i = 0; i < 80 && !e.fim && quemDecide(e) === id0; i += 1) {
-    e = aplicar(e, id0, decidir(visao(e, id0), id0, rand), { rand });
+    e = passo(fita, e, id0, decidir(visao(e, id0), id0, rand));
     if (id0 !== vez) break; // era só uma resposta pendente
   }
   e.faltas = { ...e.faltas, [id0]: (e.faltas?.[id0] || 0) + 1 };
@@ -197,8 +279,9 @@ export const sair = (db, uid, { id }) => db.runTransaction(async (tx) => {
   } else if (p.status === 'jogando') {
     const s = JSON.parse((await tx.get(ref.collection('segredo').doc('estado'))).data().json);
     jogador(s, uid).ia = true;
-    if (!membros.length) tx.update(ref, { membros, status: 'fim', prazo: null });
-    else gravar(tx, db, ref, { ...p, membros }, rodarIAs(s));
+    const fita = [];
+    if (!membros.length) tx.update(ref, { membros, status: 'fim', prazo: null, ...(p.torneio ? { prazoTorneio: null } : {}) });
+    else gravar(tx, db, ref, { ...p, membros }, rodarIAs(s, fita), fita);
     if (membros.length) tx.update(ref, { membros, dono: p.dono === uid ? membros[0] : p.dono });
   } else tx.update(ref, { membros });
   return { ok: true };

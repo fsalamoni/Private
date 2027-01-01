@@ -11,14 +11,15 @@ import {
 import { TESOUROS } from '../engine/data.js';
 import { criarNavio } from './navio3d.js';
 import { projetar, U } from './Tabuleiro.jsx';
+import { velaDe } from './visuais.jsx';
 
 const ELEV = (52 * Math.PI) / 180; // inclinação da câmera: de cima, mas vendo o costado
 const SEN = Math.sin(ELEV);
 const COS = Math.cos(ELEV);
 const ESCALA = 1.3; // miniatura um pouco maior que a casa, para ler bem no celular
 
-/** Cores do navio de um jogador. Ponto único para ligar visuais de vela no futuro. */
-const visualDe = (jogador, cor) => ({ cor, pano: jogador?.visual?.pano, faixa: jogador?.visual?.faixa });
+/** Cores do navio de um jogador: a vela que ele escolheu e, sem listra própria, a listra na cor do dono. */
+const visualDe = (jogador, cor) => { const v = velaDe(jogador?.visual); return { cor, pano: v.cor, faixa: v.faixa || cor }; };
 
 const TONS = { bom: ['#ffd65a', '#fff3b0'], rival: ['#7fe3d0', '#d9fff6'], ruim: ['#8b6bb0', '#3a2a4a'] };
 
@@ -249,6 +250,7 @@ function criarCena(canvas) {
       presentes.add(n.id);
       const [x, z] = chao(n.casa);
       let o = navios.get(n.id);
+      if (o?.afunda != null) { cena.remove(o.modelo.raiz); o.modelo.descartar(); navios.delete(n.id); o = null; } // o replay voltou: o navio reaparece
       if (!o) {
         const cor = cores[n.dono];
         const modelo = criarNavio(visualDe(s.jogadores.find((j) => j.id === n.dono), cor));
@@ -268,9 +270,9 @@ function criarCena(canvas) {
     navios.forEach((o, id) => {
       if (presentes.has(id) || o.afunda != null) return;
       o.afunda = -1; // marcado; começa a contar quando os tiros chegarem
-      depois(houveBatalha ? 1000 : 0, () => { o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); depois(600, () => anel(p.x, p.z, { raio: 30, vida: 1.3 })); });
+      depois(houveBatalha ? 1000 : 0, () => { if (navios.get(id) !== o) return; o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); depois(600, () => anel(p.x, p.z, { raio: 30, vida: 1.3 })); });
     });
-    novos.forEach((d) => acontecer(d, antes, s));
+    novos.slice(-4).forEach((d) => acontecer(d, antes, s)); // pular no replay não solta tudo de uma vez
   }
 
   // ---------------------------------------------------------------- quadro a quadro

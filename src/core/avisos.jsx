@@ -57,11 +57,22 @@ export function ProvedorAvisos({ children }) {
     for (const a of avisos) if (a.url === pathname && ['convite', 'sala', 'revanche'].includes(a.tipo)) fb.F.deleteDoc(fb.F.doc(fb.db, 'avisos', a.id)).catch(() => {});
   }, [avisos, pathname, fb]);
 
+  // Quem já está na tela de que o aviso fala não precisa mais dele.
+  useEffect(() => {
+    const ler = () => {
+      if (document.visibilityState === 'hidden') return;
+      avisos.filter((a) => a.url === pathname).forEach((a) => fb.F.deleteDoc(fb.F.doc(fb.db, 'avisos', a.id)).catch(() => {}));
+    };
+    ler();
+    document.addEventListener('visibilitychange', ler);
+    return () => document.removeEventListener('visibilitychange', ler);
+  }, [fb, avisos, pathname]);
+
   const valor = useMemo(() => ({ vezes, avisos }), [vezes, avisos]);
   return (
     <Ctx.Provider value={valor}>
       {children}
-      {toque && toque.url !== pathname && (
+      {toque && toque.url !== pathname && [...vezes, ...avisos].some((x) => x.id === toque.id) && (
         <div className="toque-aviso" role="status"><span>{toque.texto}</span><Link className="botao forte" to={toque.url} onClick={() => setToque(null)}>Ir</Link><button type="button" className="mini" aria-label="Fechar aviso" onClick={() => setToque(null)}>×</button></div>
       )}
     </Ctx.Provider>
@@ -105,7 +116,7 @@ export function Sino() {
         <Janela titulo="Avisos" fechar={() => setAberto(false)}>
           <NoAparelho />
           {!n && <p>Nada novo no horizonte.</p>}
-          <ul className="salas">
+          <ul className="salas avisos">
             {vezes.map((v) => <li key={v.id}><div><b>{v.texto}</b></div><Link className="botao forte" to={v.url} onClick={() => setAberto(false)}>Jogar</Link></li>)}
             {avisos.map((a) => <li key={a.id}><div>{a.texto}</div><Link className="botao" to={a.url} onClick={() => { apagar(a); setAberto(false); }}>Abrir</Link><button type="button" className="mini" aria-label="Apagar aviso" onClick={() => apagar(a)}>×</button></li>)}
           </ul>

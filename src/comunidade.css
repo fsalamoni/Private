@@ -9,7 +9,8 @@
 .sino { position: relative; padding: 0; width: 44px; background: none; border-color: transparent; }
 .sino b { position: absolute; top: 2px; right: 0; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--sangue); color: #fff; font-size: .75rem; line-height: 20px; }
 .toque-aviso { position: fixed; z-index: 8; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(460px, 100vw - 24px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border: 1px solid var(--ouro); border-radius: 14px; background: var(--casco); box-shadow: 0 10px 40px rgb(0 0 0 / .6); animation: subir .25s ease-out; }
-.toque-aviso span { flex: 1; } @keyframes subir { from { transform: translateY(24px); opacity: 0; } }
+.toque-aviso span { flex: 1; } body:has(dialog[open]) .toque-aviso { display: none; }
+.avisos li { flex-wrap: nowrap; gap: 8px; } .avisos li > div { flex: 1 1 0; } .avisos :is(.botao, .mini) { flex: none; } @keyframes subir { from { transform: translateY(24px); opacity: 0; } }
 
 /* conquistas e visual do navio */
 .estaleiro-visual { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; } .estaleiro-visual > svg { width: 100%; height: auto; border-radius: 20px; background: radial-gradient(circle at 50% 60%, #1f5a73, var(--casco) 75%); } .estaleiro-visual h2 { margin-top: 0; }
@@ -21,13 +22,13 @@
 .conquistas .feita { background: #40350f; } .conquistas .feita b { color: var(--ouro); } .conquistas .feita span { color: var(--papel); }
 progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--noite); } progress::-webkit-progress-bar { background: var(--noite); } progress::-webkit-progress-value { background: var(--ouro); border-radius: 4px; } progress::-moz-progress-bar { background: var(--ouro); }
 .novas { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; } .novas li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #40350f; } .novas small { display: block; }
-.janela .botoes + .forte { width: 100%; margin-top: 10px; }
+.janela .botoes + button { width: 100%; margin-top: 10px; }
 
 /* torneios */
 .inscritos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 4px 20px; } .inscritos li { display: flex; align-items: center; gap: 12px; padding: 8px 0; } .inscritos b { flex: 1; }
 .campeao { display: flex; align-items: center; gap: 18px; padding: 18px; margin-bottom: 20px; border-radius: 18px; background: #40350f; } .campeao div { flex: 1; } .campeao :is(h2, p) { margin: 0; }
-.chave { display: flex; gap: 22px; overflow-x: auto; margin: 20px 0; padding-bottom: 8px; scroll-snap-type: x proximity; } .chave section { flex: 0 0 min(270px, 76vw); display: flex; flex-direction: column; justify-content: space-around; gap: 12px; scroll-snap-align: start; } .chave h3 { margin: 0; flex: none; }
-.chave article { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--casco); } .chave .minha { outline: 2px solid var(--ouro); outline-offset: -2px; } .chave article > div { display: flex; align-items: center; gap: 8px; } .chave .fora { opacity: .6; } .chave article a { min-height: 32px; display: inline-flex; align-items: center; }
+.chave { display: flex; gap: 22px; overflow-x: auto; margin: 20px 0; padding-bottom: 8px; scroll-snap-type: x proximity; } .chave section { flex: 0 0 min(270px, 76vw); display: flex; flex-direction: column; gap: 12px; scroll-snap-align: start; } .chave h2 { margin: 0; flex: none; font-size: 1.05rem; }
+.chave article { margin-block: auto; display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--casco); } .chave .minha { outline: 2px solid var(--ouro); outline-offset: -2px; } .chave article > div { display: flex; align-items: center; gap: 8px; } .chave .fora { opacity: .6; } .chave article a { min-height: 32px; display: inline-flex; align-items: center; }
 
 /* tutorial: a lição em cima, a mesa de verdade embaixo */
 .com-guia { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .com-guia .mesa { height: 100%; }

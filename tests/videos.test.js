@@ -7,7 +7,7 @@ const arquivos = readdirSync(pasta);
 const videos = arquivos.filter((a) => a.endsWith('.mp4'));
 
 test('cada vídeo tem a imagem final e cabe no celular', () => {
-  for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
+  for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade', 'canhoes', 'avaria', 'naufragio', 'tesouro', 'conquista']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
   assert.deepEqual(arquivos.filter((a) => a.endsWith('.webp')).map((a) => a.slice(0, -5)), videos.map((a) => a.slice(0, -4)));
   for (const a of videos) {
     const mp4 = readFileSync(new URL(a, pasta));

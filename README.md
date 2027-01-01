@@ -100,6 +100,11 @@ O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o
 | `derrota` | O navio afunda no pôr do sol, e ficam o mastro e a bandeira |
 | `abordagem` | Dois navios lado a lado, com ganchos e piratas saltando |
 | `tempestade` | Tromba d'água e raios quando a tempestade muda de lugar |
+| `canhoes` | O costado dispara em sequência, e a fumaça cobre o navio |
+| `avaria` | Os tiros acertam o navio: rombos, tábuas no ar e fogo |
+| `naufragio` | Noite de lua: o navio afunda, e a tripulação escapa no bote |
+| `tesouro` | Dois piratas cavam no X, e o baú sobe da areia e se abre |
+| `conquista` | A tripulação iça a bandeira no alto da ilha |
 
 As cenas ficam em `scripts/videos/cenas.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
 

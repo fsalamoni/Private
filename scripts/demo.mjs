@@ -20,6 +20,7 @@ await mkdir('dist-demo');
 // os vídeos vão ao lado do arquivo, não dentro dele: a demonstração só baixa o clipe que for passar
 await cp('public/videos', 'dist-demo/videos', { recursive: true });
 await cp('public/personagens', 'dist-demo/personagens', { recursive: true });
+await cp('public/modelos/personagens', 'dist-demo/modelos/personagens', { recursive: true });
 await writeFile('dist-demo/index.html', `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Maré de Saque</title>
 <meta name="claude:search" content="Jogo de tabuleiro pirata em português para 2 a 6 capitães, contra a IA ou em turma no mesmo aparelho. A pessoa escolhe uma ilha, navega em um mapa de 18 por 12 casas, conquista ilhas, afunda navios, cava tesouros e negocia cartas até somar 10 pontos. Visual de carta náutica à noite, com mapa azul, ilhas verdes e detalhes dourados. Estratégia naval, piratas, board game.">

@@ -12,11 +12,15 @@ const baixados = new Map(); // arquivo → Promise
 const nos = new Map(); // nome → nós que formam a miniatura
 
 /** Lê os bytes de um arquivo. Alguns servidores já entregam o .gz aberto, por isso a conferência. */
-export async function abrir(arquivo, bytes) {
+export async function lerGlb(bytes) {
   const b = new Uint8Array(bytes);
   const glb = b[0] === 0x1f && b[1] === 0x8b
     ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b.buffer;
-  const { scene } = await new GLTFLoader().parseAsync(glb, '');
+  return new GLTFLoader().parseAsync(glb, '');
+}
+
+export async function abrir(arquivo, bytes) {
+  const { scene } = await lerGlb(bytes);
   if (arquivo.startsWith('navio')) { nos.set(arquivo, scene.children); return; }
   // "forte_bandeira" e "bau_tampa" acompanham "forte" e "bau"
   const nomes = scene.children.map((o) => o.name);
@@ -24,6 +28,26 @@ export async function abrir(arquivo, bytes) {
     const dono = nomes.find((n) => o.name.startsWith(`${n}_`)) || o.name;
     nos.set(dono, [...(nos.get(dono) || []), o]);
   });
+}
+
+const gente = new Map(); // arquivo → Promise do GLB
+/** Personagem com esqueleto e animações (public/modelos/personagens), baixado só quando entra em cena. `leve` é a malha de celular simples. */
+export function pessoa(nome, leve) {
+  const arq = `modelos/personagens/${nome}${leve ? '.leve' : ''}.glb.gz`;
+  if (!gente.has(arq)) {
+    const p = fetch(`${globalThis.VIDEOS ? '' : '/'}${arq}`) // a demonstração leva a pasta ao lado dela
+      .then((r) => { if (!r.ok) throw new Error(`Modelo ${arq}: ${r.status}`); return r.arrayBuffer(); }).then(lerGlb).then((glb) => {
+        // a pintura da figura já traz luz e sombra: metade dela brilha por conta própria, para o pirata não escurecer na cena
+        glb.scene.traverse((o) => {
+          const m = o.material;
+          if (m?.map) { m.metalness = 0; m.roughness = 1; m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = 0.5; }
+        });
+        return glb;
+      });
+    p.catch(() => gente.delete(arq)); // deixa tentar de novo
+    gente.set(arq, p);
+  }
+  return gente.get(arq);
 }
 
 /** Baixa os arquivos que faltam: 'navio' (abertura), 'navio-mapa', 'ilhas' e 'pecas'. Rejeita se algum falhar. */

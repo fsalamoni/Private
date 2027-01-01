@@ -5,7 +5,7 @@
  * e estendido sobre o relevo, então nada de informação se perde ao trocar de vista.
  */
 import {
-  AdditiveBlending, BackSide, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  AdditiveBlending, BackSide, DodecahedronGeometry, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { LINHAS } from '../engine/engine.js';
@@ -227,8 +227,16 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       }
       const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       // acima de 0,5 é ilha e sobe; abaixo é o fundo do mar, que desce devagar a partir da praia
+      // morros: um desenho largo de cristas e vales faz cada ilha ter o seu pico; a praia não muda
+      const morro = (i, j) => 0.55 + 0.5 * Math.sin(i * 0.21 + 1.3) * Math.cos(j * 0.25 + 0.7) + 0.45 * (0.5 + 0.5 * Math.sin((i + j) * 0.11 + 2.1));
+      // no meio de cada casa o morro vira um platô, para a ficha de caveira não deitar na encosta
+      const pico = (i, j) => {
+        const ci = (Math.floor(i / R) + 0.5) * R; const cj = (Math.floor(j / R) + 0.5) * R;
+        const perto = 1 - suave(0.22, 0.46, Math.hypot(i - ci, j - cj) / R);
+        return morro(i, j) * (1 - perto) + morro(ci, cj) * perto;
+      };
       const h = f.map((v, k) => (v >= 0.5
-        ? suave(0.5, 1, v) * ALTO * (0.78 + 0.22 * acaso(k * 0.013))
+        ? suave(0.5, 0.8, v) * ALTO * (0.3 + 0.7 * pico(k % nx, Math.floor(k / nx)) * suave(0.56, 0.8, v)) * (0.9 + 0.1 * acaso(k * 0.013))
         : -(1 - suave(0.05, 0.5, v)) * FUNDO));
       campo = { nx, ny, h };
 
@@ -246,6 +254,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       // chão de verdade: areia no fundo e na praia, mata no alto, rocha onde é íngreme
       const tinta = paleta(s.mapa);
       const [areia, mata, rocha, lodo] = [tinta.areia, tinta.mata, s.mapa === 'gelo' ? '#9db7c6' : '#857d70', tinta.mar[2]].map((c) => new Color(c));
+      const mataAlta = mata.clone().multiplyScalar(0.8);
       const cores = new Float32Array(pos.count * 3);
       const tom = new Color();
       for (let k = 0; k < pos.count; k += 1) {
@@ -256,9 +265,12 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         const grao = acaso(k * 0.71);
         if (y < 0) tom.copy(areia).lerp(lodo, Math.min(1, -y / FUNDO) * 0.85).multiplyScalar(0.92 + grao * 0.08);
         else {
-          tom.copy(areia).lerp(mata, suave(1.2, 3.4, y + grao * 0.8));
-          tom.multiplyScalar(0.86 + grao * 0.2 + (y / ALTO) * 0.08);
-          tom.lerp(rocha, suave(3.2, 5.2, queda) * 0.8);
+          // areia molhada na beira, seca logo acima, capim, mata fechada no alto e rocha no íngreme
+          tom.copy(areia).multiplyScalar(0.8 + 0.2 * suave(0.2, 1, y));
+          tom.lerp(mata, suave(1.4, 3.6, y + grao * 0.9));
+          tom.lerp(mataAlta, suave(6, 12, y + grao * 2));
+          tom.multiplyScalar(0.88 + grao * 0.2);
+          tom.lerp(rocha, suave(7, 11, queda) * 0.8);
         }
         cores[k * 3] = tom.r; cores[k * 3 + 1] = tom.g; cores[k * 3 + 2] = tom.b;
       }
@@ -287,6 +299,29 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       parede.position.set(W / 2, -FUNDO / 2 - 1.2, H / 2);
       marMapa?.descartar();
       marMapa = criarMarDoMapa({ terra: f, nx, ny, larg: W, alt: H, fundo: tinta.mar[1], raso: tinta.raso, ceu: (CLIMA[s.mapa] || {}).nevoa || '#9fd3e6' });
+      // miudezas na orla de cada ilha: pedras e moitas, longe do meio da casa, onde ficam as fichas
+      const pedras = []; const moitas = [];
+      for (let k = 0; k < h.length; k += 1) {
+        const v = f[k]; const i = k % nx; const j = Math.floor(k / nx);
+        const meio = Math.hypot(((i / R) % 1) - 0.5, ((j / R) % 1) - 0.5);
+        if (v < 0.5 || v > 0.86 || meio < 0.34 || acaso(k * 1.37) > (leve ? 0.04 : 0.1)) continue;
+        (acaso(k * 2.9) < 0.45 ? pedras : moitas).push(k);
+      }
+      const semear = (lista, forma, cor, base) => {
+        if (!lista.length) return;
+        const grupo = new InstancedMesh(forma, new MeshStandardMaterial({ color: cor, flatShading: true, roughness: 0.9 }), lista.length);
+        const peca = new Object3D();
+        lista.forEach((k, n) => {
+          const t = base * (0.6 + acaso(k * 3.3) * 0.9);
+          peca.position.set((k % nx) * (U / R) + (acaso(k * 5.1) - 0.5) * 3, h[k] + t * 0.35, Math.floor(k / nx) * (U / R) + (acaso(k * 6.7) - 0.5) * 3);
+          peca.rotation.set(acaso(k * 7.9) * 3, acaso(k * 9.1) * 6, acaso(k * 4.3) * 3);
+          peca.scale.set(t, t * (0.6 + acaso(k * 8.3) * 0.5), t);
+          peca.updateMatrix(); grupo.setMatrixAt(n, peca.matrix);
+        });
+        terreno.add(grupo);
+      };
+      semear(pedras, new DodecahedronGeometry(1, 0), rocha, 1.5);
+      semear(moitas, new IcosahedronGeometry(1, 0), s.mapa === 'gelo' ? '#eaf4fa' : mataAlta, 1.7);
       terreno.add(solo, parede, margem, marMapa.malha, regua, folha);
 
       // moldura de madeira em volta, como mesa de navegação

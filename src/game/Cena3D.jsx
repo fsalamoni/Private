@@ -5,12 +5,13 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  AdditiveBlending, AmbientLight, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
+  AdditiveBlending, AmbientLight, AnimationMixer, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LoopOnce, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three';
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
-import { carregar, copia } from './modelos.js';
+import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { querCalma, useAjustes } from './som.js';
 import { projetar, U } from './Tabuleiro.jsx';
@@ -213,9 +214,9 @@ function criarCena(canvas, aoMata, aoCasa) {
   geoCorda.rotateX(Math.PI / 2); // o comprimento corre no eixo Z, para o lookAt esticar a corda
   const matCorda = new MeshStandardMaterial({ color: '#cbb083', roughness: 1 });
   const focar = (...a) => { if (!semCena) vista.focar(...a); };
-  // Tripulação: as figuras de public/personagens como cartazes virados para a câmera.
-  // ponytail: cartaz plano; trocar por modelo 3D com esqueleto quando os GLB dos personagens chegarem
+  // Tripulação: os 16 personagens em 3D, com esqueleto. Enquanto o modelo baixa (ou se falhar), vale a figura plana dele.
   const texPirata = new Map();
+  const ALTO = 14; // altura do pirata na cena; o modelo tem altura 1
   const pirata = (n) => {
     const nome = PERSONAGENS[n % PERSONAGENS.length];
     if (!texPirata.has(nome)) {
@@ -223,26 +224,56 @@ function criarCena(canvas, aoMata, aoCasa) {
       t.colorSpace = SRGBColorSpace;
       texPirata.set(nome, t);
     }
-    const p = new Sprite(new SpriteMaterial({ map: texPirata.get(nome), transparent: true, depthWrite: false, depthTest: false }));
-    p.renderOrder = 6; // por cima das velas: é a tripulação que se quer ver
-    p.scale.set(9, 14.1, 1);
-    p.center.set(0.5, 0); // os pés no ponto
+    const p = new Group();
+    const cartaz = new Sprite(new SpriteMaterial({ map: texPirata.get(nome), transparent: true, depthWrite: false, depthTest: false }));
+    cartaz.renderOrder = 6; // por cima das velas: é a tripulação que se quer ver
+    cartaz.scale.set(9, ALTO, 1);
+    cartaz.center.set(0.5, 0); // os pés no ponto
+    p.add(cartaz);
+    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false;
+    // ponytail: malha leve no aparelho simples e detalhada nos outros; trocar pela distância da câmera se pesar
+    pessoa(nome, qualidade < 1).then((glb) => {
+      if (fora) return;
+      const corpo = clonarEsqueleto(glb.scene);
+      corpo.scale.setScalar(ALTO);
+      p.remove(cartaz); cartaz.material.dispose();
+      p.add(corpo);
+      mixer = new AnimationMixer(corpo);
+      acoes = Object.fromEntries(glb.animations.map((a) => [a.name, mixer.clipAction(a)]));
+      p.posar(pose, passo);
+    }, () => {});
+    /** Troca a animação: 'pular' e 'cair' tocam uma vez e param no fim; as outras repetem. */
+    p.posar = (qual, ritmo = 1) => {
+      pose = qual; passo = ritmo;
+      const a = acoes[qual];
+      if (!a) return;
+      mixer.stopAllAction();
+      if (qual === 'pular' || qual === 'cair') { a.setLoop(LoopOnce); a.clampWhenFinished = true; }
+      a.timeScale = ritmo;
+      a.reset().play();
+    };
+    /** Um quadro: anda a animação; `vulto` de 0 a 1 faz aparecer e sumir; `tomba` inclina a figura plana. */
+    p.viver = (dt, vulto, tomba = 0) => {
+      const v = Math.max(0.01, Math.min(1, vulto));
+      if (mixer) { mixer.update(dt); p.scale.setScalar(v); } else { cartaz.material.opacity = v; cartaz.material.rotation = tomba; }
+    };
+    p.sair = () => { fora = true; cena.remove(p); mixer?.stopAllAction(); if (!mixer) cartaz.material.dispose(); };
     return p;
   };
-  /** Pirata que aparece numa casa, comemora aos pulinhos por `seg` segundos e some. */
+  /** Pirata que aparece numa casa, comemora por `seg` segundos e some. */
   function figurante(x, z, n, seg = 2.6) {
     if (parada()) return;
     const p = pirata(n);
     p.position.set(x, 3, z);
+    p.rotation.y = (Math.random() - 0.5) * 0.8;
+    p.posar('comemorar');
     cena.add(p);
     let t = 0; const fase = Math.random() * 3;
     vivos.push((dt) => {
       t += dt;
-      p.position.y = 3 + Math.abs(Math.sin((t + fase) * 7)) * 2.4;
-      p.material.rotation = Math.sin((t + fase) * 7) * 0.12;
-      p.material.opacity = Math.min(1, t * 5, (seg - t) * 4);
+      p.viver(dt, Math.min(t * 5, (seg - t) * 4), Math.sin((t + fase) * 7) * 0.12);
       if (t < seg) return true;
-      cena.remove(p); p.material.dispose();
+      p.sair();
       return false;
     });
   }
@@ -278,20 +309,22 @@ function criarCena(canvas, aoMata, aoCasa) {
       const p = pirata(turma + i * 3);
       cena.add(p);
       const [lx, lz] = lado(); const ao = (Math.random() - 0.5) * 12; const cai = (Math.random() - 0.5) * 10;
-      let t = 0; let golpe = 0;
+      let t = 0; let golpe = 0; let chegou = false;
+      p.rotation.y = Math.atan2(pb.x - pa.x, pb.z - pa.z); // de frente para o navio abordado
+      p.posar('pular', 1 / 0.62);
       vivos.push((dt) => {
         t += dt / 0.62;
         const k = Math.min(1, t);
         const luta = Math.max(0, t - 1); // depois de cair: golpes de espada, com o corpo indo e voltando
-        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 7 + Math.sin(Math.PI * k) * 13 + b.modelo.corpo.position.y * k + Math.abs(Math.sin(luta * 9)) * 1.2, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
-        p.material.rotation = k < 1 ? Math.sin(k * Math.PI) * -0.5 : Math.sin(luta * 9) * 0.22;
-        p.material.opacity = Math.min(1, t * 6, (2.6 - luta) * 4);
+        if (luta > 0 && !chegou) { chegou = true; p.posar('lutar'); }
+        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 7 + Math.sin(Math.PI * k) * 13 + b.modelo.corpo.position.y * k, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
+        p.viver(dt, Math.min(t * 6, (2.6 - luta) * 4), k < 1 ? Math.sin(k * Math.PI) * -0.5 : Math.sin(luta * 9) * 0.22);
         if (luta > golpe * 0.7 + 0.05) {
           golpe += 1;
           faisca(p.position.x, p.position.y + 6, p.position.z, { cor: '#fff8c8', n: 5, forca: 9, sobe: 6, vida: 0.25, tam: 2, cresce: 0.2, soma: true }); // espadas
         }
         if (luta < 2.6 && vivo()) return true;
-        cena.remove(p); p.material.dispose();
+        p.sair();
         return false;
       });
     });

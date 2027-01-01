@@ -233,18 +233,26 @@ def estai(m, a, b, fino):
     m.tubo([a, b], 0.06 if fino > 1 else 0.1, CORDA, lados=3, tampa=False)
 
 
+def portinhola(m, p, s):
+    m.caixa((p.x, p.y, p.z), (2.1, 0.3, 1.9), ESCURA)
+    m.caixa((p.x, p.y + s * 0.08, p.z), (1.6, 0.3, 1.4), '#120b07')
+    m.caixa((p.x, p.y + s * 0.75, p.z + 1.35), (2.0, 1.5, 0.2), '#a8332b', giro=(s * 0.35, 0, 0))
+
+
+def cano(m, g, lados):
+    m.torno([(0, 0), (0.62, 0), (0.58, 1.2), (0.68, 1.25), (0.68, 1.5), (0.5, 1.55), (0.46, 2.7), (0.64, 2.8), (0.64, 3.15), (0.4, 3.15), (0.36, 2.6), (0, 2.6)],
+            [FERRO, '#3a424b', OURO, OURO, OURO, '#3a424b', FERRO, '#4a545e', FERRO, '#08090b', '#08090b'], lados=lados, m=g)
+
+
 def canhoes(n, fino):
     m = Malha(f'canhoes_{n}')
     for i in range(n):
         x = (i - (n - 1) / 2) * 6.2 + 0.6
         for s in (-1, 1):
             p = ponto(convem(x), 0.66, s, 0.1)
-            m.caixa((p.x, p.y, p.z), (2.1, 0.3, 1.9), ESCURA)
-            m.caixa((p.x, p.y + s * 0.08, p.z), (1.6, 0.3, 1.4), '#120b07')
-            m.caixa((p.x, p.y + s * 0.75, p.z + 1.35), (2.0, 1.5, 0.2), '#a8332b', giro=(s * 0.35, 0, 0))
+            portinhola(m, p, s)
             g = Matrix.Translation((p.x, p.y - s * 0.5, p.z)) @ Matrix.Rotation(-s * math.pi / 2, 4, 'X')
-            m.torno([(0, 0), (0.62, 0), (0.58, 1.2), (0.68, 1.25), (0.68, 1.5), (0.5, 1.55), (0.46, 2.7), (0.64, 2.8), (0.64, 3.15), (0.4, 3.15), (0.36, 2.6), (0, 2.6)],
-                    [FERRO, '#3a424b', OURO, OURO, OURO, '#3a424b', FERRO, '#4a545e', FERRO, '#08090b', '#08090b'], lados=10 if fino > 1 else 8, m=g)
+            cano(m, g, 10 if fino > 1 else 8)
     return m
 
 

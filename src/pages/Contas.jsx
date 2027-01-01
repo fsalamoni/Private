@@ -5,6 +5,7 @@ import { soltarAparelho } from '../core/avisos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
 import { QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
+import { SorteiaNome } from '../game/Variedade.jsx';
 import { Numeros } from './Capitao.jsx';
 
 /** Por que a conta foi pedida, conforme a página de onde a pessoa veio. */
@@ -131,7 +132,7 @@ function Perfil() {
       {!perfil && <p>É só isso para começar. Dá para mudar quando quiser.</p>}
       <form onSubmit={salvar}>
         <div className="escolhas rostinhos" role="radiogroup" aria-label="Rosto">{Array.from({ length: QTD_ROSTOS }, (_, i) => <button key={i} type="button" role="radio" aria-checked={f.avatar === i} aria-label={`Rosto ${i + 1}`} onClick={() => setF({ ...f, avatar: i })}><Rosto n={i} t={52} /></button>)}</div>
-        <label>Nome de capitão<input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></label>
+        <label>Nome de capitão<span className="com-dado"><input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /><SorteiaNome de="você" mudar={(nome) => setF({ ...f, nome })} /></span></label>
         <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
         {fechada && <p className="nota">Conta suspensa ou bloqueada não troca nome, rosto nem lema.</p>}

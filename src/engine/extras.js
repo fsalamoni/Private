@@ -73,3 +73,27 @@ export const MISSOES = {
   trovao: { titulo: 'Sem medo de trovão', texto: 'Cruze a borda da Tempestade 2 vezes.', conta: 'cruzou', alvo: 2 },
 };
 export const MAX_MISSOES = 2;
+
+/**
+ * Tamanhos de mapa, em placas de 6 × 6 casas. `capitaes` é a faixa em que o mapa fica bom de jogar; `metaExtra`, os pontos a mais que a tela sugere, porque mapa maior tem mais ilhas.
+ * Sem escolher tamanho, o jogo usa o do manual: pequeno no duelo e médio nos demais.
+ */
+export const TAMANHOS = {
+  pequeno: { nome: 'Pequeno', placas: [2, 2], capitaes: [2, 3], xs: 2, metaExtra: 0 },
+  medio: { nome: 'Médio', placas: [3, 2], capitaes: [2, 4], xs: 3, metaExtra: 0 },
+  grande: { nome: 'Grande', placas: [3, 3], capitaes: [3, 5], xs: 4, metaExtra: 2 },
+  enorme: { nome: 'Enorme', placas: [4, 3], capitaes: [4, 6], xs: 5, metaExtra: 4 },
+  gigantesco: { nome: 'Gigantesco', placas: [5, 3], capitaes: [5, 6], xs: 6, metaExtra: 6 },
+};
+/** Tamanho que melhor serve a uma mesa de `n` capitães. */
+export const tamanhoPara = (n) => (n <= 2 ? 'pequeno' : n <= 4 ? 'medio' : n === 5 ? 'grande' : 'enorme');
+
+/** Nomes para as ilhas que passam da lista do manual nos mapas maiores. */
+export const NOMES_ILHAS_EXTRA = [
+  'Ilha do Albatroz', 'Baixio da Viúva', 'Ilha do Canhão Mudo', 'Pontal do Enforcado', 'Ilha da Âncora', 'Saco do Tubarão',
+  'Ilha do Rum Velho', 'Restinga Amarga', 'Ilha do Timoneiro', 'Angra dos Afogados', 'Ilha da Bússola', 'Laje do Mosquete',
+  'Ilha do Caranguejo', 'Canal do Medo', 'Ilha da Lanterna', 'Coroa Vermelha', 'Ilha do Corsário', 'Furna da Maré',
+  'Ilha das Gaivotas', 'Pedra do Sal', 'Ilha do Naufrágio', 'Boqueirão Fundo', 'Ilha da Carranca', 'Mangue Seco',
+  'Ilha do Arpão', 'Ponta da Neblina', 'Ilha do Velame', 'Toca da Garoupa', 'Ilha da Caveira Rindo', 'Parcel Quieto',
+  'Ilha do Mastro Partido', 'Baía do Eco', 'Ilha da Maré Morta', 'Cabo do Último Gole', 'Ilha do Gancho', 'Praia do Motim',
+];

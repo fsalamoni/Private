@@ -12,12 +12,14 @@
 import {
   RECURSOS, CARTAS_RECURSO, PILHA_ABERTA, CUSTOS, LIMITES, MODOS, PLACAS, NOMES_ILHAS, TESOUROS,
 } from './data.js';
-import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from './extras.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, NOMES_ILHAS_EXTRA, TAMANHOS } from './extras.js';
 import { contarFeito } from './premios.js';
 
 const LADO = 6;
 export const LINHAS = 12;
-const LETRAS = 'ABCDEFGHIJKL';
+/** Linhas do mapa desta partida: 12 no manual, 18 nos tamanhos de três placas de altura. */
+export const linhasDe = (s) => s.linhas ?? LINHAS;
+const LETRAS = 'ABCDEFGHIJKLMNOPQR';
 
 const erro = (msg) => { throw new Error(msg); };
 const soma = (m) => RECURSOS.reduce((t, r) => t + (m?.[r] || 0), 0);
@@ -96,8 +98,8 @@ function lerGrade(g, pos, casas, ilhas) {
   }
 }
 
-export function montarMapa(disposicao, colunas, placas = PLACAS) {
-  const casas = Array(LINHAS * colunas).fill(-1);
+export function montarMapa(disposicao, colunas, placas = PLACAS, linhas = LINHAS) {
+  const casas = Array(linhas * colunas).fill(-1);
   const ilhas = [];
   const muros = [];
   const porTile = colunas / LADO;
@@ -109,7 +111,7 @@ export function montarMapa(disposicao, colunas, placas = PLACAS) {
     lerGrade(g, pos, casas, ilhas);
     for (const [a, b] of m) muros.push(muroId(pos(...a), pos(...b)));
   });
-  return { colunas, casas, ilhas, muros };
+  return { colunas, ...(linhas !== LINHAS && { linhas }), casas, ilhas, muros };
 }
 
 function mapaNavegavel(m) {
@@ -117,13 +119,14 @@ function mapaNavegavel(m) {
   return mar.length > 0 && alcance({ ...m, navios: [] }, mar[0], {}).size === mar.length;
 }
 
-function sortearMapa(duelo, rand, placas) {
-  const colunas = duelo ? 12 : 18;
+function sortearMapa([largura, altura], rand, placas) {
+  const n = largura * altura;
   for (let t = 0; t < 500; t += 1) {
-    const usadas = duelo ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+    // No pequeno ficam de fora as placas das Ilhas Mercantes; nos maiores as seis placas se repetem, com outra face e outro giro.
+    const usadas = n === 4 ? [0, 1, 2, 3] : Array.from({ length: n }, (_, i) => i % 6);
     const disposicao = embaralhar(usadas, rand)
       .map((placa) => ({ placa, face: rand() < 0.5 ? 'a' : 'b', giro: sorteio(rand, 4) }));
-    const m = montarMapa(disposicao, colunas, placas);
+    const m = montarMapa(disposicao, largura * LADO, placas, altura * LADO);
     if (mapaNavegavel(m)) return { ...m, disposicao };
   }
   return erro('Não foi possível montar o mapa.');
@@ -178,7 +181,7 @@ export function vizinhas(s, casa) {
   const c = casa % s.colunas;
   const out = [];
   if (r > 0) out.push(casa - s.colunas);
-  if (r < LINHAS - 1) out.push(casa + s.colunas);
+  if (r < linhasDe(s) - 1) out.push(casa + s.colunas);
   if (c > 0) out.push(casa - 1);
   if (c < s.colunas - 1) out.push(casa + 1);
   return out;
@@ -221,7 +224,7 @@ export function casasVistas(s, id) {
   for (const f of fontes) {
     const r0 = Math.floor(f / s.colunas);
     const c0 = f % s.colunas;
-    for (let r = Math.max(0, r0 - VISTA); r <= Math.min(LINHAS - 1, r0 + VISTA); r += 1) {
+    for (let r = Math.max(0, r0 - VISTA); r <= Math.min(linhasDe(s) - 1, r0 + VISTA); r += 1) {
       for (let c = Math.max(0, c0 - VISTA); c <= Math.min(s.colunas - 1, c0 + VISTA); c += 1) vistas.add(r * s.colunas + c);
     }
   }
@@ -349,16 +352,19 @@ export function quemDecide(s) {
  * por um mapa do editor, e `capitaes`, `eventos` e `missoes` ligam cada variedade.
  */
 export function novaPartida({
-  modo = 'livre', jogadores, meta, minutos = 0, mapa, desenho, capitaes, eventos, missoes,
+  modo = 'livre', jogadores, meta, minutos = 0, mapa, desenho, tamanho, capitaes, eventos, missoes,
 }, rand = Math.random, agora = Date.now()) {
   const m = MODOS[modo] || erro('Modo de jogo inválido.');
   if (!m.jogadores.includes(jogadores?.length)) erro('Número de jogadores inválido para este modo.');
   const tema = mapa || 'classico';
   if (!Object.hasOwn(MAPAS, tema)) erro('Mapa desconhecido.');
   const duelo = jogadores.length === 2;
-  const { vagas, ...terreno } = desenho ? validarDesenho(desenho) : sortearMapa(duelo, rand, MAPAS[tema].placas);
-  if (terreno.ilhas.filter((i) => i.caveiras === 1).length < jogadores.length) erro('Este mapa não tem ilha de 1 caveira para todos os capitães.');
+  if (tamanho && !Object.hasOwn(TAMANHOS, tamanho)) erro('Tamanho de mapa desconhecido.');
+  const porte = TAMANHOS[tamanho || (duelo ? 'pequeno' : 'medio')];
+  const { vagas, ...terreno } = desenho ? validarDesenho(desenho) : sortearMapa(porte.placas, rand, MAPAS[tema].placas);
+  if (terreno.ilhas.filter((i) => i.caveiras === 1).length < jogadores.length) erro('Este mapa não tem ilha de 1 caveira para todos os capitães. Escolha um tamanho maior.');
   const nomes = embaralhar(NOMES_ILHAS, rand);
+  if (terreno.ilhas.length > nomes.length) nomes.push(...NOMES_ILHAS_EXTRA);
   terreno.ilhas.forEach((i) => { i.nome = nomes[i.id % nomes.length]; });
   const capitaesLivres = capitaes ? embaralhar(Object.keys(CAPITAES).filter((c) => !jogadores.some((j) => j.capitao === c)), rand) : [];
 
@@ -384,7 +390,7 @@ export function novaPartida({
     pendente: null, diario: [], seq: 0, feitos: {}, fim: null,
   };
 
-  const nx = (duelo ? 2 : jogadores.length >= 5 ? 4 : 3) + (MAPAS[tema].xExtra || 0);
+  const nx = (tamanho && !desenho ? porte.xs : duelo ? 2 : jogadores.length >= 5 ? 4 : 3) + (MAPAS[tema].xExtra || 0);
   for (let i = 0; i < nx; i += 1) s.xs.push(roletaX(s, rand));
   const portos1 = s.ilhas.filter((i) => i.caveiras === 1).flatMap((i) => i.portos);
   // Em mapa apertado pode não haver canto sem porto inicial: depois de 300 tentativas, fica onde caiu.
@@ -403,7 +409,7 @@ export function novaPartida({
     }
   }
   if (tema === 'vulcao') {
-    const meio = (c) => Math.abs(Math.floor(c / s.colunas) - (LINHAS - 1) / 2) + Math.abs((c % s.colunas) - (s.colunas - 1) / 2);
+    const meio = (c) => Math.abs(Math.floor(c / s.colunas) - (linhasDe(s) - 1) / 2) + Math.abs((c % s.colunas) - (s.colunas - 1) / 2);
     const v = s.ilhas.filter((i) => i.caveiras >= 2).sort((a, b) => meio(a.casas[0]) - meio(b.casas[0]))[0]; // a mais central
     if (v) { s.vulcao = v.id; v.nome = 'Ilha do Vulcão'; }
   }
@@ -422,7 +428,7 @@ export function novaPartida({
   return s;
 }
 
-const roleta = (s, rand) => sorteio(rand, LINHAS * s.colunas);
+const roleta = (s, rand) => sorteio(rand, s.casas.length);
 /** Casa para um X: mar, ou terra com mar encostado. Miolo de ilha (só em mapa do editor) ninguém alcança para cavar. */
 function roletaX(s, rand) {
   let c;

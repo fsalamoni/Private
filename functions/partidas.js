@@ -9,7 +9,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES, MODOS } from './engine/data.js';
 import { aplicar, jogador, novaPartida, pontos, quemDecide, validarDesenho, visao } from './engine/engine.js';
-import { CAPITAES, MAPAS } from './engine/extras.js';
+import { CAPITAES, MAPAS, TAMANHOS } from './engine/extras.js';
+import { nomesPiratas } from './engine/nomes.js';
 import { decidir } from './engine/ai.js';
 import { feitosDaPartida, pontosDeTemporada, temporadaDe, visualValido } from './engine/premios.js';
 import { quadro } from './engine/replay.js';
@@ -19,7 +20,6 @@ export const rand = () => randomInt(0, 2 ** 32) / 2 ** 32;
 const nega = (msg, codigo = 'failed-precondition') => { throw new HttpsError(codigo, msg); };
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const novoCodigo =() => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
-const NOMES_IA = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto', 'Lua Ferrugem'];
 export const inteiro =(v, min, max, padrao) => (Number.isInteger(v) && v >= min && v <= max ? v : padrao);
 
 /** Perfil ativo de quem chama. Conta suspensa ou bloqueada não joga. */
@@ -52,12 +52,13 @@ async function conferirLimite(db, perfil) {
 
 /** Mapa e variedades pedidos pelo cliente, só com o que existe. Mapa desenhado é conferido à parte, em `criar`. */
 export const variedade = (d) => ({
-  mapa: typeof d.mapa === 'string' && Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+  mapa: typeof d.mapa === 'string' && Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico',
+  tamanho: typeof d.tamanho === 'string' && Object.hasOwn(TAMANHOS, d.tamanho) ? d.tamanho : null, capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
 });
 
 const montar = (p) => novaPartida({
   modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
-  mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+  mapa: p.mapa, desenho: p.desenho || undefined, tamanho: p.tamanho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
 }, rand);
 
 /** As regras da sala, conferidas. Servem para criar e para mudar depois. */
@@ -157,7 +158,7 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
     convidados = convidados.filter((m) => m !== remover); // senão quem criou a sala não consegue convidar de novo
   } else {
     if (assentos.length >= p.vagas) nega('A sala está cheia.');
-    const nome = NOMES_IA.find((n) => !assentos.some((a) => a.nome === n));
+    const [nome] = nomesPiratas(1, rand, assentos.map((a) => a.nome));
     assentos = [...assentos, { id: `ia-${randomUUID().slice(0, 8)}`, nome, avatar: 0, cor: corLivre(assentos), ia: true, nivel: inteiro(nivel, 1, 3, 2) }];
   }
   tx.update(ref, { assentos, membros, expulsos, convidados, atualizadaEm: FieldValue.serverTimestamp() });

@@ -1,8 +1,10 @@
 /** Tudo o que as variedades mostram na tela: escolha de mapa e capitão, e o painel "A bordo" da mesa. */
 import { useState } from 'react';
 import { CORES } from '../engine/data.js';
-import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from '../engine/extras.js';
+import { MODOS } from '../engine/data.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
+import { nomePirata } from '../engine/nomes.js';
 import { Janela, Rosto } from './pecas.jsx';
 import { paleta } from './Tema.jsx';
 import '../extras.css';
@@ -93,14 +95,42 @@ export function OpcoesVariedade({ v, mudar, fixos }) {
         ))}
       </div>
       <p className="nota">{meu ? `Mapa desenhado por você, com as regras de ${MAPAS[tema].nome}.` : MAPAS[tema].regra || MAPAS[tema].resumo}</p>
+      {!meu && (
+        <>
+          <b id="rotulo-tamanho">Tamanho do mar</b>
+          <div className="tamanhos" role="radiogroup" aria-labelledby="rotulo-tamanho">
+            {Object.entries(TAMANHOS).map(([k, t]) => {
+              const [de, ate] = t.capitaes;
+              const bom = v.vagas >= de && v.vagas <= ate;
+              return (
+                <button key={k} type="button" role="radio" data-tamanho={k} aria-checked={(v.tamanho || (v.vagas === 2 ? 'pequeno' : 'medio')) === k}
+                  onClick={() => set({ tamanho: k, meta: (MODOS[v.modo]?.meta ?? 10) + t.metaExtra })}>
+                  <svg viewBox={`0 0 ${t.placas[0] * 8 + 2} 26`} width={t.placas[0] * 8 + 2} height="26" aria-hidden="true">
+                    {Array.from({ length: t.placas[0] * t.placas[1] }, (_, i) => <rect key={i} x={1 + (i % t.placas[0]) * 8} y={13 - t.placas[1] * 4 + Math.floor(i / t.placas[0]) * 8} width="7" height="7" rx="1.5" fill="currentColor" />)}
+                  </svg>
+                  <b>{t.nome}</b><small>{de} a {ate} capitães{bom ? '' : v.vagas < de ? ', sobra mar' : ', fica apertado'}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p className="nota">Mapa maior tem mais ilhas e mais tesouros, e a partida pede mais pontos. No celular, use Ampliar para ver de perto.</p>
+        </>
+      )}
       {LIGAS.map(([k, nome, texto]) => (
         <label key={k} className="marcar"><input type="checkbox" checked={Boolean(v[k])} onChange={(e) => set({ [k]: e.target.checked })} /><span><b>{nome}</b><small>{texto}</small></span></label>
       ))}
-      <button type="button" className="surpresa" onClick={() => { const ks = Object.keys(MAPAS); set({ meu: null, desenho: null, mapa: ks[Math.floor(Math.random() * ks.length)], capitaes: true, eventos: true, missoes: true }); }}>
+      <button type="button" className="surpresa" onClick={() => { const ks = Object.keys(MAPAS); set({ meu: null, desenho: null, tamanho: undefined, mapa: ks[Math.floor(Math.random() * ks.length)], capitaes: true, eventos: true, missoes: true }); }}>
         <Emblema id="ventos" t={20} /> Sortear o mar e ligar tudo</button>
     </fieldset>
   );
 }
+
+/** Botão de dado que troca o nome por um nome pirata sorteado. */
+export const SorteiaNome = ({ mudar, de = 'o capitão' }) => (
+  <button type="button" aria-label={`Sortear um nome pirata para ${de}`} title="Sortear um nome pirata" onClick={() => mudar(nomePirata())}>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="2" />{[[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.7" fill="currentColor" />)}</svg>
+  </button>
+);
 
 export function EscolhaCapitao({ valor, mudar, de, ...resto }) {
   return (
@@ -119,6 +149,7 @@ export const FichaCapitao = ({ id }) => {
 /** Resumo em uma linha do que a partida tem de diferente. */
 export function resumoVariedade(p) {
   const partes = [p.desenho ? 'mapa desenhado' : p.mapa && p.mapa !== 'classico' ? MAPAS[p.mapa]?.nome : null,
+    !p.desenho && TAMANHOS[p.tamanho] && `mar ${TAMANHOS[p.tamanho].nome.toLowerCase()}`,
     p.capitaes && 'capitães', p.eventos && 'eventos', p.missoes && 'missões'].filter(Boolean);
   return partes.join(', ');
 }

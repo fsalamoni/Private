@@ -62,7 +62,7 @@ export const Ancora = ({ x, y, k = 1 }) => (
 );
 
 /** Terra, portos e barreiras. Não muda durante a partida, por isso é memo. */
-export const Terra = memo(({ s, deitado }) => {
+export const Terra = memo(({ s, deitado, semMata }) => {
   const p = (c) => projetar(s, c, deitado);
   const cor = paleta(s.mapa);
   const terra = s.casas.flatMap((v, i) => (v >= 0 ? [i] : []));
@@ -95,7 +95,7 @@ export const Terra = memo(({ s, deitado }) => {
           </g>
         );
       })}
-      {terra.map((c) => {
+      {!semMata && terra.map((c) => {
         const [x, y] = p(c);
         const ilha = s.ilhas[s.casas[c]];
         const k = ilha.casas.indexOf(c);
@@ -163,6 +163,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
   const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
   const { tresD } = useAjustes();
   const [pronto, setPronto] = useState(false);
+  const [mata, setMata] = useState(false); // as árvores 3D já estão no mapa: as desenhadas saem
   const vb = { x: -M, y: -M, w: W + 2 * M, h: H + 2 * M };
 
   return (
@@ -180,7 +181,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
       )))}
       <path d={[...Array(Math.round(W / U) - 1).keys()].map((i) => `M${(i + 1) * U} 0V${H}`).join('') + [...Array(Math.round(H / U) - 1).keys()].map((i) => `M0 ${(i + 1) * U}H${W}`).join('')}
         stroke="#d5f1f5" strokeOpacity=".1" fill="none" />
-      <Terra s={s} deitado={deitado} />
+      <Terra s={s} deitado={deitado} semMata={tresD && mata} />
       <Tema s={s} eu={eu} p={p} u={U} />
 
       {s.ilhas.filter((i) => i.tipo === 'recurso').map((i) => {
@@ -242,7 +243,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         );
       })}
     </svg>
-    {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} /></Suspense>}
+    {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} /></Suspense>}
     </div>
   );
 }

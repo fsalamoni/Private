@@ -1,0 +1,51 @@
+/* Variedades: escolha de mapa e capitão, painel "A bordo", campanha, editor e animações dos mapas. */
+.emblema { color: var(--ouro); flex: none; }
+.variedade { border: 1px solid var(--linha); border-radius: 14px; padding: 4px 16px 10px; margin: 6px 0 18px; }
+.variedade legend { font: 800 1.05rem var(--titulo); padding: 0 8px; }
+.variedade .marcar span { display: grid; line-height: 1.3; } .variedade .nota { margin-bottom: 10px; }
+.lugares select.capitao, .lugares span.capitao { grid-column: 1 / -1; width: 100%; }
+.ficha-capitao { display: inline-flex; align-items: center; gap: 8px; text-align: left; } .ficha-capitao span { display: grid; line-height: 1.3; }
+
+/* mesa */
+.bordo { display: flex; gap: 6px; overflow-x: auto; flex: none; scrollbar-width: none; }
+.chip { flex: none; min-height: 36px; padding: 2px 12px 2px 8px; gap: 6px; border-radius: 999px; background: var(--casco); font-size: .8125rem; font-weight: 500; white-space: nowrap; }
+.chip.quente { border-color: var(--coral); }
+.capitaes-mesa { list-style: none; padding: 0; margin: 0; } .capitaes-mesa li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--casco2); }
+.capitaes-mesa li > span:nth-child(2) { display: grid; line-height: 1.3; } .capitaes-mesa .ficha-capitao { grid-column: 2; }
+.acontecimento.evento { background: none; border: 0; box-shadow: none; padding: 0; } .acontecimento.erupcao { border-color: #ff7a2e; } .acontecimento.missao { border-color: #6fd6a4; }
+.carta-tesouro.evento { background: #d6e4ec; border-color: #1d4466; } .carta-tesouro .emblema { color: #1d4466; }
+
+/* mapas */
+.brasa { animation: brasa 2.4s ease-in-out infinite alternate; } .lava { animation: brasa 1.3s ease-in-out infinite alternate; }
+.fumaca circle { animation: fumaca 4.5s linear infinite; } .fumaca circle:nth-child(2) { animation-delay: -1.5s; } .fumaca circle:nth-child(3) { animation-delay: -3s; }
+.fiapos { animation: deriva 16s ease-in-out infinite alternate; }
+@keyframes brasa { from { opacity: .55; } } @keyframes fumaca { from { opacity: .75; } to { opacity: 0; transform: translate(6px, -16px); } } @keyframes deriva { to { transform: translateX(22px); } }
+
+/* campanha */
+.rota { list-style: none; padding: 0; margin: 24px 0; }
+.rota > li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0 16px; padding-bottom: 28px; }
+.rota > li::before { content: ''; position: absolute; left: 23px; top: 52px; bottom: 4px; border-left: 2px dashed var(--linha); }
+.rota > li:last-child::before { display: none; } .rota > li.vencido::before { border-color: var(--ouro); }
+.marco { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ouro); background: var(--casco); font: 800 1.3rem var(--titulo); color: var(--ouro); }
+.vencido .marco { background: var(--ouro); color: #2a1a02; } .trancado { opacity: .55; } .trancado .marco { border-color: var(--linha); } .trancado .emblema { color: var(--papel2); }
+.rota h2 { margin: 2px 0 8px; } .rota h2 small { display: block; font: 500 .8125rem var(--texto); }
+.rivais { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; } .rivais li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .rivais .ficha-capitao { flex-basis: 100%; }
+.campanha select.capitao { margin-bottom: 12px; }
+.lenda { display: flex; align-items: center; gap: 12px; background: #40350f; border: 1px solid var(--ouro); border-radius: 12px; padding: 12px 16px; font-weight: 700; }
+
+/* editor */
+.pinceis { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; } .pinceis button { padding: 6px 12px 6px 8px; font-size: .875rem; font-weight: 500; }
+.pinceis i { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font: 800 .9rem var(--texto); color: #fff7e2; border: 1px solid rgb(255 255 255 / .35); }
+.pinceis [aria-checked=true] { border-color: var(--ouro); background: #40350f; }
+.tela-editor { max-width: 920px; margin: 0 auto 12px; cursor: crosshair; } .tela-editor .toque:hover { fill: rgb(255 255 255 / .25); }
+.pronto { background: #12402f; border-radius: 10px; padding: 10px 14px; color: #d9ffe9; }
+.editor [aria-pressed=true] { border-color: var(--ouro); }
+
+/* escolha de mapa em cartões */
+.mapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.mapas button { display: grid; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; align-content: start; border-radius: 12px; font-weight: 500; }
+.mapas svg { width: 100%; aspect-ratio: 96 / 56; display: block; margin-bottom: 4px; }
+.mapas b, .mapas small { padding: 0 10px; line-height: 1.25; } .mapas small { color: var(--papel2); }
+.mapas [aria-checked=true] { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); }
+.surpresa { margin-top: 10px; font-size: .875rem; }
+.carta .emblema { color: #8a2a1c; }

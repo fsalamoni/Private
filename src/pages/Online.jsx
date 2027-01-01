@@ -52,7 +52,7 @@ function Salas() {
       {config.manutencao && <p className="aviso">As salas estão em manutenção. O jogo contra a IA continua funcionando.</p>}
       <div className="barra-salas">
         <button type="button" className="forte" disabled={config.manutencao || ocupado} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then(abrir)}>Partida rápida</button>
-        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: 120 })}>Criar sala</button>
+        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button>
         <form onSubmit={(e) => { e.preventDefault(); entrar(codigo); }}>
           <label className="sr" htmlFor="codigo">Código da sala</label>
           <input id="codigo" placeholder="Código da sala" value={codigo} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
@@ -109,7 +109,7 @@ function Sala({ id }) {
   const [antes] = useState(() => conquistasDe(perfil.feitos)); // para mostrar só as que vierem desta mesa
   const ir = useNavigate();
   const [p, setP] = useState(undefined);
-  const [mao, setMao] = useState(null);
+  const [meu, setMeu] = useState(null); // maos/{uid}: mão, missão e, na Névoa, os navios que esta pessoa vê
   const [saindo, setSaindo] = useState(false);
   const { ocupado, erro, fazer } = useAcao();
   const cobrando = useRef(false);
@@ -117,17 +117,18 @@ function Sala({ id }) {
   useEffect(() => {
     const { doc, onSnapshot } = fb.F;
     const a = onSnapshot(doc(fb.db, 'partidas', id), (d) => setP(d.data() || null), () => setP(null));
-    const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMao(d.data()?.mao || null), () => {});
+    const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMeu(d.data() || null), () => {});
     return () => { a(); b(); };
   }, [fb, id, uid]);
   const s = useMemo(() => {
     if (!p?.visao) return null;
     const v = JSON.parse(p.visao);
     if (!p.membros.includes(uid)) return v; // plateia
-    if (!mao) return null;
-    v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao } : j));
+    if (!meu?.mao) return null;
+    v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao: meu.mao, missao: meu.missao ?? null } : j));
+    if (meu.navios) v.navios = meu.navios;
     return v;
-  }, [p?.visao, p?.membros, mao, uid]);
+  }, [p?.visao, p?.membros, meu, uid]);
 
   if (p === undefined) return <main className="pagina"><p>Abrindo a sala…</p></main>;
   if (!p) return <main className="pagina estreita"><h1>Sala não encontrada</h1><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link to="/salas">Ver salas</Link></main>;

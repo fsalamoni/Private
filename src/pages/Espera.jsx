@@ -6,6 +6,7 @@ import { lembrado, lembrar } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
 import { Icone, Janela, Rosto } from '../game/pecas.jsx';
+import { EscolhaCapitao, FichaCapitao, resumoVariedade } from '../game/Variedade.jsx';
 import { Bandeira } from '../game/visuais.jsx';
 import { Denunciar } from './Capitao.jsx';
 import { NIVEIS, Opcoes } from './Local.jsx';
@@ -14,8 +15,8 @@ const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
 const PRONTAS = ['Boa sorte a todos!', 'Bom jogo!', 'Aceita uma troca?', 'Trégua?', 'Já volto.', 'Que azar!'];
 const ritmo = (p) => (p.tempoTurno >= 86400 ? 'por turnos, 1 dia por jogada' : `${Math.round(p.tempoTurno / 60) || 1} min por jogada`);
 
-/** As regras da sala em uma linha, iguais na lista e na espera. `extra` recebe as variedades. */
-export const regrasDaSala = (p, extra = '') => `${MODOS[p.modo].nome}, até ${p.meta} pontos, ${ritmo(p)}${p.minutos ? `, partida de ${p.minutos} minutos` : ''}${extra && `, com ${extra}`}`;
+/** As regras da sala em uma linha, iguais na lista e na espera. */
+export const regrasDaSala = (p) => `${MODOS[p.modo].nome}, até ${p.meta} pontos, ${ritmo(p)}${p.minutos ? `, partida de ${p.minutos} minutos` : ''}${resumoVariedade(p) && `, com ${resumoVariedade(p)}`}`;
 
 // ------------------------------------------------------------ conversa
 
@@ -118,11 +119,7 @@ function OpcoesDe({ a, p, id, dono, op, ocupado, fechar }) {
   );
 }
 
-/**
- * `extra`: resumo das variedades; `porLugar(a, op, ocupado)`: o que mais aparece em cada lugar.
- * Assim a espera não precisa conhecer mapas nem capitães.
- */
-export function Espera({ p, id, recados, extra = '', porLugar }) {
+export function Espera({ p, id, recados }) {
   const { fb, uid } = useConta();
   const ir = useNavigate();
   const { ocupado, erro, fazer } = useAcao();
@@ -141,7 +138,7 @@ export function Espera({ p, id, recados, extra = '', porLugar }) {
   return (
     <main className="pagina estreita com-acao">
       <h1>{p.nome}</h1>
-      <p>{regrasDaSala(p, extra)}. {p.publica ? 'Sala aberta a todos.' : 'Sala privada, só com código ou convite.'} {dono && <button type="button" className="limpo link" onClick={() => setAberta('regras')}>Mudar regras</button>}</p>
+      <p>{regrasDaSala(p)}. {p.publica ? 'Sala aberta a todos.' : 'Sala privada, só com código ou convite.'} {dono && <button type="button" className="limpo link" onClick={() => setAberta('regras')}>Mudar regras</button>}</p>
       <div className="codigo"><span>Código</span><b>{p.codigo}</b><button type="button" onClick={copiar}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>
       <ol className="lugares sala">
         {p.assentos.map((a, i) => (
@@ -153,7 +150,8 @@ export function Espera({ p, id, recados, extra = '', porLugar }) {
                 : a.id !== uid && <button type="button" className="mini" aria-label={`Opções de ${a.nome}`} onClick={() => setAberta(a)}>⋯</button>}
             </span>
             {a.id === uid && <div className="cores" role="radiogroup" aria-label="Cor do seu navio">{CORES.map((c) => { const de = p.assentos.find((x) => x.cor === c.id && x.id !== uid); return <button key={c.id} type="button" role="radio" aria-checked={minha === c.id} aria-label={de ? `${c.nome}, com ${de.nome}` : c.nome} title={c.nome} disabled={ocupado || Boolean(de)} style={{ '--cor': c.hex }} onClick={() => minha !== c.id && op('cor', { cor: c.id })} />; })}</div>}
-            {porLugar?.(a, op, ocupado)}</li>
+            {p.capitaes && (a.id === uid ? <EscolhaCapitao de="você" valor={a.capitao} disabled={ocupado} mudar={(capitao) => op('capitao', { capitao })} />
+              : <span className="capitao">{a.capitao ? <FichaCapitao id={a.capitao} /> : <small>Capitão sorteado na largada</small>}</span>)}</li>
         ))}
         {Array.from({ length: falta }, (_, i) => <li key={`v${i}`} className="vago"><Icone nome="navio" t={40} /><span>Lugar vago</span>
           {dono && i === 0 && <span className="fileira">{Object.entries(NIVEIS).map(([n, t]) => <button key={n} type="button" disabled={ocupado} onClick={() => op('robo', { nivel: Number(n) })}>IA {t}</button>)}</span>}</li>)}

@@ -53,7 +53,7 @@ export default function Inicio() {
   const ir = useNavigate();
   const { perfil } = useConta();
   const salva = partidaSalva();
-  const novato = !salva && !lembrado('tutorial') && !perfil?.disputadas;
+  const novato = !salva && !lembrado('tutorial') && !lembrado('config') && !perfil?.disputadas;
   const [abertura, setAbertura] = useState(primeiraVez);
   const fechar = () => { try { sessionStorage.setItem(VISTA, '1'); } catch { /* sem armazenamento */ } setAbertura(false); };
   const ja = () => { jogarJa(perfil); ir('/partida'); };
@@ -74,9 +74,11 @@ export default function Inicio() {
       </section>
       <section className="modos pagina">
         <article><h2>Contra a IA</h2><p>De 1 a 5 rivais do computador, em três níveis. Não precisa de conta.</p><Link to="/nova">Montar partida</Link></article>
+        <article><h2>Campanha</h2><p>Oito capítulos contra a IA, com mares de gelo, vulcão e névoa, capitães com poderes e missões secretas.</p><Link to="/campanha">Seguir a rota</Link></article>
         <article><h2>Com a turma, no mesmo aparelho</h2><p>Cada um joga na sua vez e passa o celular. As cartas ficam escondidas na troca.</p><Link to="/nova?turma=1">Reunir a turma</Link></article>
         <article><h2>Online</h2><p>Abra uma sala, mande o código e complete os lugares vazios com IA.</p><Link to="/salas">Ver salas</Link></article>
         <article><h2>No tabuleiro de verdade</h2><p>Imprima placas, cartas, navios e roletas em papel A4.</p><Link to="/imprimir">Imprimir o jogo</Link></article>
+        <article><h2>No seu próprio mar</h2><p>Desenhe um mapa casa por casa e jogue nele contra a IA ou online.</p><Link to="/editor">Abrir o editor</Link></article>
       </section>
       <section className="pagina como">
         <h2>Como se ganha</h2>

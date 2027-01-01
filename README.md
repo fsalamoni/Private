@@ -33,6 +33,17 @@ Sem Firebase configurado, tudo o que é local funciona e as telas online avisam 
 
 O emulador não entrega notificação. Depois de publicar, ligue os avisos em um aparelho e confira se chegam com o jogo fechado.
 
+## O que cada pessoa encontra
+
+- **Visitante**: joga sem conta, com "Jogar já" em um toque. O link de uma sala privada (`/salas?codigo=ABC123`) passa pelo cadastro e cai dentro da sala.
+- **Jogador com conta**: o início mostra o que espera por ele. Há partida rápida, perfil público (`/capitao/:id`), histórico com replay, cópia dos próprios dados e pedido de revisão de punição.
+- **Quem cria a sala**: muda as regras sem refazer a sala, troca as equipes, completa com IA, passa o comando e tira alguém. Quem foi tirado só volta com convite (`functions/salas.js`).
+- **Quem precisa de outra leitura**: em `/ajustes`, letra maior, mais contraste, menos movimento e número em cada navio e ilha, para não depender da cor.
+- **Administrador**: fila de denúncias com a conversa da mesa, ficha de cada conta, aviso sem punição, troca de nome impróprio e auditoria que sai em planilha.
+- **Admin master**: tudo isso e mais nomear, remover e punir administradores.
+
+A navegação fica em `src/core/navegacao.jsx`: menu no topo em tela larga, barra embaixo no celular.
+
 ## Ligar o modo online
 
 1. Crie um projeto no Firebase com plano Blaze e ative Authentication (Google e e-mail/senha) e Firestore em `southamerica-east1`.
@@ -48,9 +59,9 @@ Para publicar pelo GitHub, configure os segredos listados em `.github/workflows/
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/engine` | Regras, dados do jogo e IA. Sem tela e sem rede |
-| `src/game` | Mesa, tabuleiro e partida local |
-| `src/pages` | Páginas do site e painel |
+| `src/engine` | Regras, dados do jogo e IA. Sem tela e sem rede. As variedades (mapas, capitães, eventos e missões) ficam em `extras.js` e só valem quando ligadas |
+| `src/game` | Mesa, tabuleiro, partida local, visual dos mapas (`Tema.jsx`) e capítulos da campanha (`campanha.js`) |
+| `src/pages` | Páginas do site, campanha, editor de mapas e painel |
 | `src/core` | Firebase, conta, perfil, amigos, avisos e o que fica guardado no aparelho |
 | `functions` | Servidor: partidas, amigos, torneios, avisos, painel, exclusão de conta e faxina |
 | `firestore.rules` | O que cada pessoa pode ler e gravar |

@@ -19,6 +19,8 @@ const Conquistas = lazy(() => import('./pages/Conquistas.jsx'));
 const Replay = lazy(() => import('./pages/Replay.jsx'));
 const Tutorial = lazy(() => import('./pages/Tutorial.jsx'));
 const Imprimir = lazy(() => import('./pages/Imprimir.jsx'));
+const Campanha = lazy(() => import('./pages/Campanha.jsx'));
+const Editor = lazy(() => import('./pages/Editor.jsx'));
 
 function Paginas({ children }) {
   const { pathname } = useLocation();
@@ -39,6 +41,8 @@ export default function App() {
               <Route path="/" element={<Inicio />} />
               <Route path="/nova" element={<Nova />} />
               <Route path="/partida" element={<Local />} />
+              <Route path="/campanha" element={<Campanha />} />
+              <Route path="/editor" element={<Editor />} />
               <Route path="/regras" element={<Regras />} />
               <Route path="/imprimir" element={<Imprimir />} />
               <Route path="/salas" element={<Online />} />

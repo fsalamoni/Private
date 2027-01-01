@@ -18,12 +18,12 @@ const region = 'southamerica-east1';
 /** E-mail do admin master. Fica fora do código: o deploy pergunta e guarda em functions/.env. */
 const DONO_EMAIL = defineString('DONO_EMAIL');
 
-const { criar, entrar, robo, iniciar, agir, cobrar, revanche } = partidas;
+const { criar, entrar, robo, capitao, iniciar, agir, cobrar, revanche } = partidas;
 const { ajustar, cor, subir, passarComando, lembrarDono, rapida } = salas;
 const { amizade, convidar, visual, aparelho } = social;
 const { criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio } = torneios;
 const OPS = {
-  criar, entrar, robo, iniciar, agir, cobrar, revanche, ajustar, cor, subir, passarComando, lembrarDono, rapida, amizade, convidar, visual, aparelho, criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio,
+  criar, entrar, robo, capitao, iniciar, agir, cobrar, revanche, ajustar, cor, subir, passarComando, lembrarDono, rapida, amizade, convidar, visual, aparelho, criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio,
 };
 
 export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data }) => {

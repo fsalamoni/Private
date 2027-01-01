@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import {
   AdditiveBlending, AmbientLight, BoxGeometry, CanvasTexture, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
+  MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
 } from 'three';
 import { TESOUROS } from '../engine/data.js';
 import { criarNavio } from './navio3d.js';
@@ -40,6 +40,10 @@ function criarCena(canvas) {
   const sol = new DirectionalLight('#fff1d0', 2.2);
   sol.position.set(-60, 120, 90);
   cena.add(sol);
+  const contra = new DirectionalLight('#8fd0ff', 0.9); // contraluz fria: recorta velas e casco contra o mar
+  contra.position.set(90, 60, -80);
+  cena.add(contra);
+  let qualidade = 1; // cai para 0.5 se o aparelho não mantiver o ritmo
 
   const navios = new Map(); // id → { modelo, alvo, yaw, fase, dono, vidas, afunda }
   const agenda = []; // [quando, fn]
@@ -58,7 +62,7 @@ function criarCena(canvas) {
   const textura = bolha();
   const reserva = [];
   function faisca(x, y, z, { cor = '#fff', n = 8, forca = 14, sobe = 10, vida = 0.8, tam = 5, cresce = 2, peso = 0, soma = false } = {}) {
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < Math.ceil(n * qualidade); i += 1) {
       const s = reserva.pop() || new Sprite(new SpriteMaterial({ map: textura, transparent: true, depthWrite: false }));
       s.material.color.set(cor);
       s.material.blending = soma ? AdditiveBlending : 1;
@@ -83,8 +87,39 @@ function criarCena(canvas) {
     }
   }
   const fumaca = (x, y, z, n = 6) => faisca(x, y, z, { cor: '#d9d4cc', n, forca: 5, sobe: 9, vida: 1.1, tam: 5, cresce: 2.5 });
-  const fogo = (x, y, z) => { faisca(x, y, z, { cor: '#ffb43a', n: 10, forca: 12, sobe: 12, vida: 0.45, tam: 6, soma: true }); fumaca(x, y + 2, z, 8); };
-  const espirro = (x, z) => faisca(x, 0, z, { cor: '#e8fbff', n: 12, forca: 9, sobe: 22, vida: 0.7, tam: 3.5, cresce: 0.6, peso: 60 });
+  // Anel que se abre na água: onda de choque do tiro, da queda e do naufrágio.
+  const geoAnel = new RingGeometry(0.82, 1, 28);
+  geoAnel.rotateX(-Math.PI / 2);
+  function anel(x, z, { cor = '#e8fbff', raio = 16, vida = 0.8 } = {}) {
+    const m = new Mesh(geoAnel, new MeshBasicMaterial({ color: cor, transparent: true, depthWrite: false }));
+    m.position.set(x, 0.5, z);
+    cena.add(m);
+    let t = 0;
+    vivos.push((dt) => {
+      t += dt / vida;
+      m.scale.setScalar(2 + raio * (1 - (1 - t) ** 2));
+      m.material.opacity = 0.8 * (1 - t);
+      if (t < 1) return true;
+      cena.remove(m); m.material.dispose();
+      return false;
+    });
+  }
+  const fogo = (x, y, z) => {
+    faisca(x, y, z, { cor: '#ffb43a', n: 10, forca: 12, sobe: 12, vida: 0.45, tam: 6, soma: true });
+    faisca(x, y, z, { cor: '#fff6d0', n: 1, forca: 0, sobe: 0, vida: 0.18, tam: 16, cresce: 0.6, soma: true }); // clarão
+    faisca(x, y, z, { cor: '#3a2412', n: 6, forca: 18, sobe: 20, vida: 0.8, tam: 1.6, cresce: 0, peso: 70 }); // lascas
+    fumaca(x, y + 2, z, 8);
+  };
+  const espirro = (x, z) => { faisca(x, 0, z, { cor: '#e8fbff', n: 12, forca: 9, sobe: 22, vida: 0.7, tam: 3.5, cresce: 0.6, peso: 60 }); anel(x, z); };
+
+  // Sombras de nuvem passando devagar: dão profundidade ao mapa sem custar quase nada.
+  const nuvens = [0, 1, 2].map((i) => {
+    const s = new Sprite(new SpriteMaterial({ map: textura, color: '#020b12', transparent: true, opacity: 0.16, depthWrite: false, depthTest: false }));
+    s.renderOrder = -1; // por baixo dos navios
+    s.userData = { fase: i * 0.37, faixa: 0.2 + i * 0.3, vel: 0.012 + i * 0.004 };
+    cena.add(s);
+    return s;
+  });
 
   // ---------------------------------------------------------------- tiros
   const geoBala = new SphereGeometry(1.1, 8, 6);
@@ -105,7 +140,7 @@ function criarCena(canvas) {
           bala.position.set(ax + (bx - ax) * t, 6 + Math.sin(Math.PI * t) * 16 - 6 * t, az + (bz - az) * t);
           if (t < 1) return true;
           cena.remove(bala);
-          if (acerta) fogo(bx, 5, bz); else espirro(bx, bz);
+          if (acerta) { fogo(bx, 5, bz); anel(bx, bz, { cor: '#ffd9a0', raio: 22, vida: 0.5 }); } else espirro(bx, bz);
           return false;
         });
       });
@@ -151,6 +186,7 @@ function criarCena(canvas) {
       feixe.material.opacity = abre * 0.42 * (1 - some);
       if (abre > 0.3 && !abriu) {
         abriu = true;
+        anel(x, z, { cor: brilho, raio: 26, vida: 0.9 });
         faisca(x, 8, z, { cor: brilho, n: 22, forca: 16, sobe: 34, vida: 1.1, tam: 2.8, cresce: 0.3, peso: 70, soma: tom !== 'ruim' });
         faisca(x, 9, z, { cor: claro, n: 8, forca: 6, sobe: 12, vida: 1.2, tam: 6, cresce: 2, soma: tom !== 'ruim' });
       }
@@ -232,14 +268,17 @@ function criarCena(canvas) {
     navios.forEach((o, id) => {
       if (presentes.has(id) || o.afunda != null) return;
       o.afunda = -1; // marcado; começa a contar quando os tiros chegarem
-      depois(houveBatalha ? 1000 : 0, () => { o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); });
+      depois(houveBatalha ? 1000 : 0, () => { o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); depois(600, () => anel(p.x, p.z, { raio: 30, vida: 1.3 })); });
     });
     novos.forEach((d) => acontecer(d, antes, s));
   }
 
   // ---------------------------------------------------------------- quadro a quadro
+  let parado = true;
+  let pula = false;
   function quadro(dt) {
     agora += dt;
+    parado = true;
     for (let i = agenda.length - 1; i >= 0; i -= 1) if (agenda[i][0] <= agora) agenda.splice(i, 1)[0][1]();
     for (let i = vivos.length - 1; i >= 0; i -= 1) if (!vivos[i](dt)) vivos.splice(i, 1);
     navios.forEach((o, id) => {
@@ -249,6 +288,11 @@ function criarCena(canvas) {
       const anda = Math.hypot(dx, dz) > 1.2;
       const k = 1 - Math.exp(-dt * 9);
       r.position.x += dx * k; r.position.z += dz * k;
+      if (anda) {
+        parado = false;
+        // esteira de espuma saindo da popa
+        if (Math.random() < dt * 26) faisca(r.position.x - Math.cos(r.rotation.y) * 15, 0.5, r.position.z + Math.sin(r.rotation.y) * 15, { cor: '#eafcff', n: 1, forca: 3, sobe: 0, vida: 0.9, tam: 3, cresce: 1.6 });
+      }
       if (r.scale.x < ESCALA && o.afunda == null) r.scale.setScalar(Math.min(ESCALA, r.scale.x + dt * 3));
       const rumo = o.mira ?? (anda ? Math.atan2(-dz, dx) : o.yaw);
       if (anda && o.mira == null) o.yaw = rumo;
@@ -267,8 +311,21 @@ function criarCena(canvas) {
         if (o.afunda > 1.8) { cena.remove(r); o.modelo.descartar(); navios.delete(id); }
       }
     });
+    // reflexos do sol piscando em casas de mar
+    if (estado && Math.random() < dt * 5 * qualidade) {
+      const c = Math.floor(Math.random() * estado.casas.length);
+      if (estado.casas[c] < 0) { const [x, z] = chao(c); faisca(x + (Math.random() - 0.5) * 30, 0.3, z + (Math.random() - 0.5) * 30, { cor: '#dff8ff', n: 1, forca: 0, sobe: 0, vida: 1.1, tam: 1.6, cresce: 1.2, soma: true }); }
+    }
+    nuvens.forEach((n) => {
+      const u = (agora * n.userData.vel + n.userData.fase) % 1;
+      n.position.set(caixa.x + (u * 1.6 - 0.3) * caixa.w, 0, (caixa.y + n.userData.faixa * caixa.h) / SEN);
+      n.scale.set(caixa.w * 0.45, caixa.h * 0.5, 1);
+    });
     clarao = Math.max(0, clarao - dt * 2.2);
     sol.intensity = 2.2 + clarao * 6 * (Math.sin(agora * 40) > 0 ? 1 : 0.3);
+    // mar calmo e nada acontecendo: meia taxa de quadros poupa bateria
+    pula = !pula;
+    if (parado && !agenda.length && vivos.length < 4 && pula) return;
     render.render(cena, camera);
   }
 
@@ -276,8 +333,9 @@ function criarCena(canvas) {
   function ajustar(larg, alt, vb) {
     if (!larg || !alt) return;
     caixa = vb;
+    medida = [larg, alt, vb];
     // teto de pixels: com zoom, o canvas cresce e um celular simples não dá conta
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.2e6 / (larg * alt)));
+    const dpr = Math.min(window.devicePixelRatio || 1, qualidade < 1 ? 1 : 2,Math.sqrt(2.2e6 / (larg * alt)));
     render.setPixelRatio(dpr);
     render.setSize(larg, alt, false);
     const e = Math.min(larg / vb.w, alt / vb.h);
@@ -291,7 +349,17 @@ function criarCena(canvas) {
 
   let ultimo = 0;
   let laco = 0;
-  const girar = (ms) => { laco = requestAnimationFrame(girar); quadro(Math.min(0.05, (ms - ultimo) / 1000 || 0)); ultimo = ms; };
+  let media = 0.016; // média móvel do tempo por quadro
+  let medida = null; // último tamanho pedido, para refazer com menos pixels
+  const girar = (ms) => {
+    laco = requestAnimationFrame(girar);
+    const dt = (ms - ultimo) / 1000 || 0;
+    ultimo = ms;
+    if (dt < 0.25) media += (dt - media) * 0.03; // pausas longas (aba escondida) não contam
+    // abaixo de uns 28 quadros por segundo: metade das partículas e um pixel por ponto, de vez
+    if (qualidade === 1 && agora > 4 && media > 0.036) { qualidade = 0.5; if (medida) ajustar(...medida); }
+    quadro(Math.min(0.05, dt));
+  };
   laco = requestAnimationFrame(girar);
 
   return {
@@ -301,6 +369,7 @@ function criarCena(canvas) {
       cancelAnimationFrame(laco);
       navios.forEach((o) => o.modelo.descartar());
       textura.dispose();
+      geoAnel.dispose();
       render.dispose();
       render.forceContextLoss();
     },

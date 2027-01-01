@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
 import { visualLocal } from '../core/aparelho.js';
-import { capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { capituloEmJogo, comecar, IAS, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
@@ -12,7 +12,6 @@ import { concluir } from '../game/campanha.js';
 import { EscolhaCapitao, meusMapas, OpcoesVariedade } from '../game/Variedade.jsx';
 import { useConta } from '../core/conta.jsx';
 
-const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto'];
 export const NIVEIS = { 1: 'Grumete', 2: 'Contramestre', 3: 'Capitão' };
 
 /** Opções comuns às partidas locais e às salas online. */
@@ -50,6 +49,7 @@ export function Nova() {
     ...IAS.map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
   ]);
   const [erro, setErro] = useState('');
+  const [salva] = useState(partidaSalva);
   const muda = (i, x) => setLugares(lugares.map((l, k) => (k === i ? { ...l, ...x } : l)));
   const jogar = (e) => {
     e.preventDefault();
@@ -63,6 +63,7 @@ export function Nova() {
   return (
     <main className="pagina estreita">
       <h1>Montar partida</h1>
+      {salva && <p className="destaque-linha">Você tem uma partida pela metade. Começar outra apaga essa. <Link to="/partida">Continuar a partida</Link></p>}
       <form onSubmit={jogar}>
         <Opcoes v={v} mudar={setV} />
         <h2>Tripulação</h2>

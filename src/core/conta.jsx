@@ -75,9 +75,9 @@ export function Exige({ children, admin }) {
         <Link className="botao forte" to="/nova">Jogar agora</Link></main>
     );
   }
-  if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname }} replace />;
+  if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname + local.search }} replace />;
   if (perfil === undefined) return <main className="pagina"><p>Buscando seu perfil…</p></main>;
-  if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname }} replace />;
+  if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname + local.search }} replace />;
   if (admin && !nivel) return <main className="pagina estreita"><h1>Área restrita</h1><p>Só administradores entram aqui.</p><Link to="/">Voltar ao início</Link></main>;
   return children;
 }

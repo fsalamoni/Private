@@ -23,7 +23,7 @@ export function quadro(antes, depois) {
 export function montarFita(quadros) {
   const out = [];
   for (const q of quadros) {
-    const a = out.at(-1);
+    const a = q.casas ? null : out.at(-1); // quadro inteiro (início ou emenda) recomeça do zero
     out.push({ ...a, ...q, diario: [...(a?.diario || []), ...q.diario].slice(-80) });
   }
   return out;

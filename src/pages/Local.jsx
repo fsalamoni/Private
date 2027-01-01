@@ -1,9 +1,11 @@
 /** Montar e jogar uma partida no próprio aparelho. */
 import { useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
-import { comecar, partidaSalva, useLocal } from '../game/local.js';
+import { visualLocal } from '../core/aparelho.js';
+import { comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
 import { useConta } from '../core/conta.jsx';
@@ -41,7 +43,7 @@ export function Nova() {
   const jogar = (e) => {
     e.preventDefault();
     const js = lugares.slice(0, v.vagas).map((l, i) => ({
-      id: `j${i}`, nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2,
+      id: `j${i}`, ...(i === 0 && l.tipo === 'gente' && { visual: visualLocal() }), nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2,
     }));
     if (js.every((j) => j.ia)) { setErro('Deixe pelo menos um lugar para uma pessoa.'); return; }
     try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
@@ -71,10 +73,10 @@ export function Nova() {
   );
 }
 
-function Partida({ inicial }) {
+function Partida({ inicial, outra }) {
   const ir = useNavigate();
   const [ritmo, setRitmo] = useState(1);
-  const { s, eu, agir, cortina, abrir } = useLocal(inicial, ritmo);
+  const { s, eu, agir, cortina, abrir, novas } = useLocal(inicial, ritmo);
   if (cortina) {
     return (
       <Janela titulo={`Passe o aparelho para ${jogador(s, eu).nome}`}><p>As cartas aparecem quando você tocar no botão.</p>
@@ -83,12 +85,13 @@ function Partida({ inicial }) {
   }
   return (
     <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir('/')}
+      fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );
 }
 
 export function Local() {
-  const [inicial] = useState(partidaSalva);
+  const [{ inicial, n }, setMesa] = useState(() => ({ inicial: partidaSalva(), n: 0 }));
   if (!inicial) return <Navigate to="/nova" replace />;
-  return <Partida inicial={inicial} />;
+  return <Partida key={n} inicial={inicial} outra={(nova) => setMesa({ inicial: nova, n: n + 1 })} />;
 }

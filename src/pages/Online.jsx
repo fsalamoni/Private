@@ -1,24 +1,16 @@
-/** Salas, sala de espera, partida online e ranking. */
+/** Salas, sala de espera e partida online, de dentro ou da plateia. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { compartilhar, useAcao, useAmigos } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
+import { conquistasDe } from '../engine/premios.js';
 import Mesa from '../game/Mesa.jsx';
 import { Icone, Janela, Rosto } from '../game/pecas.jsx';
+import { Bandeira, NovasConquistas } from '../game/visuais.jsx';
 import { NIVEIS, Opcoes } from './Local.jsx';
 
 const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
-
-/** Executa uma chamada ao servidor guardando "ocupado" e o erro. */
-function useAcao() {
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState('');
-  const fazer = async (f) => {
-    setOcupado(true); setErro('');
-    try { return await f(); } catch (e) { setErro(e.message); return null; } finally { setOcupado(false); }
-  };
-  return { ocupado, erro, fazer };
-}
 
 function Salas() {
   const { fb, uid, config } = useConta();
@@ -26,6 +18,7 @@ function Salas() {
   const { ocupado, erro, fazer } = useAcao();
   const [minhas, setMinhas] = useState(null);
   const [publicas, setPublicas] = useState(null);
+  const [aoVivo, setAoVivo] = useState([]);
   const [codigo, setCodigo] = useState('');
   const [nova, setNova] = useState(null);
   useEffect(() => {
@@ -34,7 +27,8 @@ function Salas() {
     const ler = (set) => (s) => set(s.docs.map((d) => ({ id: d.id, ...d.data() })));
     const a = onSnapshot(query(p, where('membros', 'array-contains', uid), limit(20)), ler(setMinhas), () => setMinhas([]));
     const b = onSnapshot(query(p, where('publica', '==', true), where('status', '==', 'sala'), limit(30)), ler(setPublicas), () => setPublicas([]));
-    return () => { a(); b(); };
+    const c = onSnapshot(query(p, where('publica', '==', true), where('status', '==', 'jogando'), limit(12)), ler(setAoVivo), () => {});
+    return () => { a(); b(); c(); };
   }, [fb, uid]);
   const abrir = (r) => r && ir(`/sala/${r.id}`);
   const linha = (p, botao) => (
@@ -63,12 +57,14 @@ function Salas() {
       {!publicas ? <p>Procurando salas…</p> : publicas.filter((p) => !p.membros.includes(uid)).length === 0
         ? <p>Nenhuma sala esperando gente agora. Crie a sua e mande o código para a turma.</p>
         : <ul className="salas">{publicas.filter((p) => !p.membros.includes(uid)).map((p) => linha(p, <button type="button" disabled={ocupado || p.assentos.length >= p.vagas} onClick={() => fazer(() => fb.partida({ op: 'entrar', id: p.id })).then(abrir)}>Entrar</button>))}</ul>}
+      {aoVivo.some((p) => !p.membros.includes(uid)) && <><h2>Ao vivo agora</h2><ul className="salas">{aoVivo.filter((p) => !p.membros.includes(uid)).map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>Assistir</Link>))}</ul></>}
+      <p className="nota">Prefere campeonato? <Link to="/torneios">Veja os torneios</Link>.</p>
       {nova && (
         <Janela titulo="Criar sala" fechar={() => setNova(null)}>
           <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'criar', ...nova })).then(abrir); }}>
             <label>Nome da sala<input value={nova.nome} maxLength={40} placeholder="Deixe vazio para usar seu nome" onChange={(e) => setNova({ ...nova, nome: e.target.value })} /></label>
             <Opcoes v={nova} mudar={setNova} turno />
-            <label className="marcar"><input type="checkbox" checked={nova.publica} onChange={(e) => setNova({ ...nova, publica: e.target.checked })} /> Mostrar na lista de salas abertas</label>
+            <label className="marcar"><input type="checkbox" checked={nova.publica} onChange={(e) => setNova({ ...nova, publica: e.target.checked })} /> Mostrar na lista e deixar qualquer pessoa entrar ou assistir</label>
             {erro && <p className="aviso" role="alert">{erro}</p>}
             <button type="submit" className="forte" disabled={ocupado}>Criar sala</button>
           </form>
@@ -115,6 +111,26 @@ function Conversa({ id, assentos }) {
   );
 }
 
+/** Amigos que ainda não estão na sala, com um toque para chamar. */
+function Chamar({ p, id }) {
+  const { fb } = useConta();
+  const { ocupado, erro, fazer } = useAcao();
+  const livres = useAmigos()?.filter((a) => a.estado === 'amigos' && !p.membros.includes(a.uid));
+  if (!livres) return null;
+  return (
+    <>
+      <h2>Chamar amigos</h2>
+      {erro && <p className="aviso" role="alert">{erro}</p>}
+      {livres.length ? (
+        <ul className="salas">{livres.map((a) => (
+          <li key={a.uid}><Rosto n={a.perfil.avatar} t={36} /><div><b>{a.perfil.nome}</b></div><Bandeira visual={a.perfil.visual} t={24} />
+            {p.convidados?.includes(a.uid) ? <small>Convite enviado</small> : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'convidar', id, uid: a.uid }))}>Chamar</button>}</li>
+        ))}</ul>
+      ) : <p>Nenhum amigo livre para chamar. <Link to="/amigos">Adicione amigos</Link> e eles aparecem aqui.</p>}
+    </>
+  );
+}
+
 function Espera({ p, id }) {
   const { fb, uid } = useConta();
   const ir = useNavigate();
@@ -124,11 +140,7 @@ function Espera({ p, id }) {
   const op = (nome, x) => fazer(() => fb.partida({ op: nome, id, ...x }));
   const falta = p.vagas - p.assentos.length;
   const podeComecar = MODOS[p.modo].jogadores.includes(p.assentos.length);
-  const copiar = async () => {
-    const link = `${window.location.origin}/sala/${id}`;
-    const texto = `Vem jogar Maré de Saque! Código da sala: ${p.codigo} ${window.location.origin}/salas`;
-    try { if (navigator.share) await navigator.share({ title: 'Maré de Saque', text: texto }); else { await navigator.clipboard.writeText(p.publica ? `${texto} ${link}` : texto); setCopiou(true); } } catch { /* a pessoa fechou o compartilhamento */ }
-  };
+  const copiar = async () => setCopiou(await compartilhar(`Vem jogar Maré de Saque! Código da sala: ${p.codigo}`, `${window.location.origin}${p.publica ? `/sala/${id}` : '/salas'}`));
   return (
     <main className="pagina estreita">
       <h1>{p.nome}</h1>
@@ -147,14 +159,36 @@ function Espera({ p, id }) {
         <button type="button" disabled={ocupado} onClick={() => op('sair').then((r) => r && ir('/salas'))}>Sair da sala</button>
         {dono ? <button type="button" className="forte" disabled={ocupado || !podeComecar} onClick={() => op('iniciar')}>Zarpar</button> : <p>Esperando quem criou a sala começar.</p>}
       </div>
+      {falta > 0 && <Chamar p={p} id={id} />}
       <h2>Conversa</h2><Conversa id={id} assentos={p.assentos} />
     </main>
   );
 }
 
-function Sala() {
-  const { id } = useParams();
+/** Na janela de fim: revanche, replay, conquistas e convite de amizade para quem jogou junto. */
+function Depois({ p, id, novas }) {
   const { fb, uid } = useConta();
+  const ir = useNavigate();
+  const { ocupado, erro, fazer } = useAcao();
+  const amigos = useAmigos();
+  const novosRostos = amigos ? p.assentos.filter((a) => !a.ia && a.id !== uid && !amigos.some((x) => x.uid === a.id)) : [];
+  return (
+    <>
+      <NovasConquistas lista={novas} />
+      {erro && <p className="aviso" role="alert">{erro}</p>}
+      <div className="botoes">
+        {novosRostos.map((a) => <button key={a.id} type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'amizade', uid: a.id, acao: 'pedir' }))}>Adicionar {a.nome}</button>)}
+        <Link className="botao" to={`/replay/${id}`}>Ver replay</Link>
+        {p.torneio ? <Link className="botao" to={`/torneio/${p.torneio}`}>Ver torneio</Link>
+          : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'revanche', id })).then((r) => r && ir(`/sala/${r.id}`))}>{p.revanche ? 'Entrar na revanche' : 'Revanche'}</button>}
+      </div>
+    </>
+  );
+}
+
+function Sala({ id }) {
+  const { fb, uid, perfil } = useConta();
+  const [antes] = useState(() => conquistasDe(perfil.feitos)); // para mostrar só as que vierem desta mesa
   const ir = useNavigate();
   const [p, setP] = useState(undefined);
   const [mao, setMao] = useState(null);
@@ -168,19 +202,28 @@ function Sala() {
     return () => { a(); b(); };
   }, [fb, id, uid]);
   const s = useMemo(() => {
-    if (!p?.visao || !mao) return null;
+    if (!p?.visao) return null;
     const v = JSON.parse(p.visao);
+    if (!p.membros.includes(uid)) return v; // plateia
+    if (!mao) return null;
     v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao } : j));
     return v;
-  }, [p?.visao, mao, uid]);
+  }, [p?.visao, p?.membros, mao, uid]);
 
   if (p === undefined) return <main className="pagina"><p>Abrindo a sala…</p></main>;
   if (!p) return <main className="pagina estreita"><h1>Sala não encontrada</h1><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link to="/salas">Ver salas</Link></main>;
-  if (!p.membros.includes(uid)) {
+  const dentro = p.membros.includes(uid);
+  if (!dentro && s) {
     return (
-      <main className="pagina estreita"><h1>{p.nome}</h1><p>{p.status === 'sala' ? `Há ${p.vagas - p.assentos.length} lugares livres.` : 'Esta partida já começou.'}</p>
+      <Mesa s={s} prazo={p.prazo} aoSair={() => ir(p.torneio ? `/torneio/${p.torneio}` : '/salas')}
+        rodape={p.status === 'fim' ? <Link className="botao" to={`/replay/${id}`}>Ver replay</Link> : <p className="nota">Você está assistindo. As cartas de cada um continuam escondidas.</p>} />
+    );
+  }
+  if (!dentro) {
+    return (
+      <main className="pagina estreita"><h1>{p.nome}</h1><p>{p.status !== 'sala' ? 'Esta partida foi encerrada.' : p.assentos.length < p.vagas ? `${p.assentos.length} de ${p.vagas} lugares ocupados.` : 'A sala está cheia. Quando começar, dá para assistir por aqui.'}</p>
         {erro && <p className="aviso" role="alert">{erro}</p>}
-        {p.status === 'sala' && <button type="button" className="forte" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'entrar', id }))}>Entrar na sala</button>}</main>
+        {p.status === 'sala' && <button type="button" className="forte" disabled={ocupado || p.assentos.length >= p.vagas} onClick={() => fazer(() => fb.partida({ op: 'entrar', id }))}>Entrar na sala</button>}</main>
     );
   }
   if (p.status === 'sala') return <Espera p={p} id={id} />;
@@ -190,6 +233,7 @@ function Sala() {
     <>
       <Mesa s={s} eu={uid} ocupado={ocupado} prazo={p.prazo} cobrar={cobrar} erroExterno={erro}
         agir={(acao) => fazer(() => fb.partida({ op: 'agir', id, acao, versao: p.versao }))}
+        fimExtra={s.fim && <Depois p={p} id={id} novas={conquistasDe(perfil.feitos).filter((c) => !antes.includes(c))} />}
         conversa={<Conversa id={id} assentos={p.assentos} />} aoSair={() => (s.fim ? ir('/salas') : setSaindo(true))} />
       {saindo && (
         <Janela titulo="Sair da mesa" fechar={() => setSaindo(false)}>
@@ -202,29 +246,7 @@ function Sala() {
   );
 }
 
-function Ranking() {
-  const { fb, uid } = useConta();
-  const [lista, setLista] = useState(null);
-  useEffect(() => {
-    const { collection, getDocs, limit, orderBy, query } = fb.F;
-    getDocs(query(collection(fb.db, 'perfis'), orderBy('vitorias', 'desc'), limit(50)))
-      .then((s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setLista([]));
-  }, [fb]);
-  return (
-    <main className="pagina estreita"><h1>Ranking</h1>
-      <p>Conta vitórias em partidas online com pelo menos duas pessoas.</p>
-      {!lista ? <p>Carregando…</p> : !lista.length ? <p>Ninguém pontuou ainda. A primeira vitória online abre o ranking.</p> : (
-        <ol className="ranking">{lista.map((p, i) => (
-          <li key={p.id} className={p.id === uid ? 'eu' : ''}><b>{i + 1}</b><Rosto n={p.avatar} t={40} /><span>{p.nome}{p.lema && <small>{p.lema}</small>}</span>
-            <strong>{p.vitorias}<small>{p.vitorias === 1 ? 'vitória' : 'vitórias'} em {p.disputadas}</small></strong></li>
-        ))}</ol>
-      )}
-    </main>
-  );
-}
-
-const TELAS = { salas: Salas, sala: Sala, ranking: Ranking };
-export default function Online({ tela }) {
-  const T = TELAS[tela];
-  return <Exige><T /></Exige>;
+export default function Online() {
+  const { id } = useParams();
+  return <Exige>{id ? <Sala key={id} id={id} /> : <Salas />}</Exige>;
 }

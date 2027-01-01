@@ -2,14 +2,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aplicar, jogador, novaPartida, quemDecide, visao } from '../engine/engine.js';
 import { decidir } from '../engine/ai.js';
+import { lembrado, lembrar, registrarPartida } from '../core/aparelho.js';
+import { gravarQuadro, iniciarFita, retomarFita } from './fita.js';
 
 const CHAVE = 'mare:partida:v1';
 let naMemoria = null; // sem localStorage (janela anônima, por exemplo) a partida vive só aqui
 const guardar = (s) => { naMemoria = s.fim ? null : s; try { if (!s.fim) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: joga sem salvar */ } };
 export const partidaSalva = () => { try { return naMemoria || JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } };
-export function comecar(config) { const s = novaPartida(config); guardar(s); return s; }
+export function comecar(config) { const s = novaPartida(config); lembrar('config', config); guardar(s); iniciarFita(s); return s; }
+/** Passa a jogar um estado pronto, como o que sobra do tutorial. */
+export function adotar(s, config) { lembrar('config', config); guardar(s); iniciarFita(s); }
+/** Mesma mesa, mapa novo. */
+export const revancheLocal = () => comecar(lembrado('config'));
 
-const PAUSA = { batalha: 1900, tesouro: 2800, tempestade: 1800, sorte: 1800, dado: 700, turno: 500 };
+export const PAUSA = { batalha: 1900, tesouro: 2800, tempestade: 1800, sorte: 1800, dado: 700, turno: 500 };
 
 export function useLocal(inicial, ritmo = 1) {
   const [s, setS] = useState(inicial);
@@ -19,7 +25,13 @@ export function useLocal(inicial, ritmo = 1) {
   const [eu, setEu] = useState(() => { const q = quemDecide(inicial); return humanos.includes(q) ? q : humanos[0]; });
   const [cortina, setCortina] = useState(humanos.length > 1);
 
-  const por = useCallback((n) => { atual.current = n; guardar(n); setS(n); }, []);
+  const [novas, setNovas] = useState([]); // conquistas ganhas nesta partida
+  useEffect(() => retomarFita(inicial), [inicial]);
+
+  const por = useCallback((n) => {
+    atual.current = n; guardar(n); gravarQuadro(n); setS(n);
+    if (n.fim) setNovas(registrarPartida(n));
+  }, []);
 
   /** Aplica a ação. Movimentos saem casa a casa, para o navio contornar as ilhas na tela. */
   const agir = useCallback(async (quem, a) => {
@@ -55,5 +67,5 @@ export function useLocal(inicial, ritmo = 1) {
     if (decide && humanos.includes(decide) && decide !== eu) { setEu(decide); setCortina(true); }
   }, [decide]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { s: visao(s, eu), eu, agir: (a) => agir(eu, a), cortina: cortina && !s.fim, abrir: () => setCortina(false) };
+  return { s: visao(s, eu), eu, novas, agir: (a) => agir(eu, a), cortina: cortina && !s.fim, abrir: () => setCortina(false) };
 }

@@ -146,6 +146,18 @@ const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }
   </g>
 ));
 
+/** Número de cada capitão sobre navios e ilhas, para não depender da cor. Fica por cima do 3D. */
+const Marcas = ({ s, cores, p, vb }) => {
+  const n = (id) => s.jogadores.findIndex((j) => j.id === id) + 1;
+  const marca = (chave, x, y, dono) => <g key={chave} transform={`translate(${x} ${y})`}><circle r="8" fill="#0a1822" stroke={cores[dono]} strokeWidth="2" /><text y="4">{n(dono)}</text></g>;
+  return (
+    <svg className="marcas" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} aria-hidden="true">
+      {s.ilhas.filter((i) => i.dono).map((i) => { const [x, y] = p(i.casas[0]); return marca(`i${i.id}`, x + 6, y + 30, i.dono); })}
+      {s.navios.filter((v) => v.casa != null).map((v) => { const [x, y] = p(v.casa); return marca(v.id, x + 34, y + 6, v.dono); })}
+    </svg>
+  );
+};
+
 export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
   const W = (deitado ? LINHAS : s.colunas) * U;
   const H = (deitado ? s.colunas : LINHAS) * U;
@@ -161,7 +173,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
     return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}` : ''}${n ? `, navio de ${dono}` : ''}`;
   };
   const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
-  const { tresD } = useAjustes();
+  const { tresD, marcas } = useAjustes();
   const [pronto, setPronto] = useState(false);
   const vb = { x: -M, y: -M, w: W + 2 * M, h: H + 2 * M };
 
@@ -243,6 +255,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
       })}
     </svg>
     {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} /></Suspense>}
+    {marcas && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </div>
   );
 }

@@ -195,9 +195,39 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   let marcasX = new Group();
   mundo.add(terreno, marcasX);
   let chaveX = '';
+  let marcas = new Group(); let chaveM = ''; let tromba = null; let tintas = {};
+  // formas e tintas das marcas: feitas uma vez e divididas entre todas as cópias
+  const FORMA = {
+    caixa: new BoxGeometry(1, 1, 1), estaca: new CylinderGeometry(1.5, 1.8, 7, 6), pano: new PlaneGeometry(14, 9),
+    cranio: new SphereGeometry(3.7, 8, 6), olho: new SphereGeometry(1, 6, 5), moita: new IcosahedronGeometry(1, 1),
+    funil: new CylinderGeometry(9, 2, 48, 12, 12, true), jorro: new TorusGeometry(5, 1.7, 6, 14),
+    raio: new ShapeGeometry(new Shape().moveTo(2, 22).lineTo(-5, 2).lineTo(0, 2).lineTo(-4, -22).lineTo(6, -3).lineTo(1, -3).lineTo(5, 22)),
+  };
+  { // o funil torce e serpenteia
+    const p = FORMA.funil.attributes.position;
+    for (let i = 0; i < p.count; i += 1) {
+      const y = p.getY(i); const a = y * 0.09; const x = p.getX(i); const z = p.getZ(i);
+      p.setXYZ(i, x * Math.cos(a) - z * Math.sin(a) + Math.sin(y * 0.13) * 2.2, y, x * Math.sin(a) + z * Math.cos(a));
+    }
+    FORMA.funil.computeVertexNormals();
+  }
+  const potes = new Map();
+  const tinta3 = (cor, dupla = false) => {
+    const k = `${cor}${dupla}`;
+    if (!potes.has(k)) potes.set(k, new MeshStandardMaterial({ color: cor, flatShading: true, roughness: 0.8, side: dupla ? DoubleSide : undefined }));
+    return potes.get(k);
+  };
+  const caveira3 = () => { // crânio com o rosto virado para cima e para a frente, para contar de qualquer ângulo
+    const g = new Group();
+    const queixo = new Mesh(FORMA.caixa, tinta3('#f1e6cc')); queixo.scale.set(3.6, 2.2, 3); queixo.position.set(0, -2.9, 1.4);
+    g.add(new Mesh(FORMA.cranio, tinta3('#f1e6cc')), queixo);
+    [-1.4, 1.4].forEach((x) => { const o = new Mesh(FORMA.olho, tinta3('#1b1410')); o.position.set(x, 0.2, 3.1); g.add(o); });
+    g.rotation.x = -0.75;
+    return g;
+  };
 
-  function montar(s, emPe, caixa, prontas) {
-    estado = s; deitado = emPe; vb = caixa; pecas = prontas;
+  function montar(s, emPe, caixa, prontas, cores) {
+    estado = s; deitado = emPe; vb = caixa; pecas = prontas; tintas = cores ?? tintas;
     const chave = `${cen}|${leve}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
     if (chave !== feito) {
       feito = chave;
@@ -534,6 +564,65 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       });
       mundo.add(marcasX);
     }
+
+    // fichas de caveira, barreiras e a tromba d'água da tempestade, em volume
+    const meio = (c) => { const r = Math.floor(c / s.colunas); const k = c % s.colunas; return [(emPe ? r : k) * U + U / 2, (emPe ? k : r) * U + U / 2]; };
+    const km = `${feito}|${s.muros}|${s.tempestade != null}|${s.ilhas.map((i) => (i.tipo === 'recurso' ? `${tintas[i.dono] ?? ''}${i.caveiras}` : '')).join(',')}`;
+    if (km !== chaveM) {
+      chaveM = km;
+      mundo.remove(marcas);
+      marcas = new Group(); tromba = null;
+      s.ilhas.filter((i) => i.tipo === 'recurso').forEach((i) => {
+        const [x, z] = meio(i.casas[0]);
+        const cor = tintas[i.dono];
+        const larg = 8 + i.caveiras * 10;
+        const ficha = new Group();
+        const aro = new Mesh(FORMA.caixa, tinta3(cor || '#ffe7a6')); aro.scale.set(larg + 2.4, 1.6, 14.4); aro.position.y = 0.8;
+        const base = new Mesh(FORMA.caixa, tinta3('#7a1f18')); base.scale.set(larg, 3, 12); base.position.y = 1.6;
+        ficha.add(aro, base);
+        for (let k = 0; k < i.caveiras; k += 1) { const c = caveira3(); c.position.set((k - (i.caveiras - 1) / 2) * 10, 6.2, 0.5); ficha.add(c); }
+        if (cor) { // bandeira do dono
+          const mastro = new Mesh(FORMA.estaca, tinta3('#2c1708')); mastro.scale.set(0.45, 3, 0.45); mastro.position.set(-larg / 2 + 1, 13.5, -5);
+          const pano3 = new Mesh(FORMA.pano, tinta3(cor, true)); pano3.position.set(-larg / 2 + 8.5, 22, -5);
+          ficha.add(mastro, pano3);
+        }
+        ficha.position.set(x, altura(x, z), z);
+        marcas.add(ficha);
+      });
+      s.muros.forEach((m) => {
+        const [[ax, az], [bx, bz]] = m.split('|').map((c) => meio(Number(c)));
+        const cerca = new Group();
+        [-14, 0, 14].forEach((d, n) => {
+          const e = new Mesh(FORMA.estaca, tinta3('#7a5a3a')); e.scale.set(1, 1.2 + (n % 2) * 0.25, 1); e.position.set(d, 3.5, 0); e.rotation.z = (n - 1) * 0.07;
+          cerca.add(e);
+        });
+        [3.2, 6.6].forEach((y) => { const t = new Mesh(FORMA.caixa, tinta3('#e2c78a')); t.scale.set(32, 1.5, 1.5); t.position.y = y; cerca.add(t); });
+        cerca.position.set((ax + bx) / 2, 0, (az + bz) / 2);
+        if (ax !== bx) cerca.rotation.y = Math.PI / 2;
+        marcas.add(cerca);
+      });
+      if (s.tempestade != null) {
+        tromba = new Group();
+        const funil = new Mesh(FORMA.funil, new MeshStandardMaterial({ color: '#d6e8f2', transparent: true, opacity: 0.6, flatShading: true, side: DoubleSide, depthWrite: false }));
+        funil.position.y = 24;
+        const jorro = new Mesh(FORMA.jorro, new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
+        jorro.rotation.x = Math.PI / 2; jorro.position.y = 0.8;
+        const nuvem = new Group(); nuvem.position.y = 50;
+        for (let n = 0; n < 7; n += 1) {
+          const p = new Mesh(FORMA.moita, tinta3('#3d4656')); const a = n * 0.9;
+          p.position.set(Math.cos(a) * (n ? 11 : 0), acaso(n * 3.1) * 4, Math.sin(a) * (n ? 11 : 0)); p.scale.set(9 + acaso(n) * 4, 6, 9 + acaso(n * 2) * 4);
+          nuvem.add(p);
+        }
+        const raio = new Mesh(FORMA.raio, new MeshBasicMaterial({ color: '#ffe27a', side: DoubleSide }));
+        raio.position.y = 26; raio.visible = false;
+        tromba.add(funil, jorro, nuvem, raio);
+        tromba.userData = { funil, jorro, nuvem, raio };
+        const [x, z] = meio(s.tempestade); tromba.position.set(x, 0, z);
+        marcas.add(tromba);
+      }
+      mundo.add(marcas);
+    }
+    if (tromba && s.tempestade != null) { const [x, z] = meio(s.tempestade); tromba.userData.x = x; tromba.userData.z = z; }
   }
 
   // ---------------------------------------------------------------- câmera e toques
@@ -640,6 +729,15 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     }
     brumas.forEach((b) => { const { x, z, fase } = b.userData; b.position.set(x + Math.sin(agora * 0.07 + fase) * 90, 16 + Math.sin(agora * 0.2 + fase) * 6, z + Math.cos(agora * 0.05 + fase) * 60); });
     oceano?.tique(agora); marMapa?.tique(agora);
+    if (tromba) {
+      const { funil, jorro, nuvem, raio, x, z } = tromba.userData;
+      const passo = Math.min(1, dt * 2.5);
+      tromba.position.x += (x - tromba.position.x) * passo; tromba.position.z += (z - tromba.position.z) * passo;
+      funil.rotation.y = agora * 2.4; nuvem.rotation.y = -agora * 0.35;
+      jorro.scale.setScalar(1 + 0.25 * Math.sin(agora * 5));
+      raio.visible = !querCalma() && (agora % 3.7) < 0.14;
+      raio.quaternion.copy(camera.quaternion);
+    }
     if (agulha) agulha.rotation.y = Math.sin(agora * 0.7) * 0.12 + Math.sin(agora * 5.3) * 0.015;
     if (pano) {
       const p = pano.geometry.attributes.position; const b = pano.userData.base;

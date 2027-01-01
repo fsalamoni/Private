@@ -41,7 +41,7 @@ function Instalar() {
 export default function Ajustes() {
   const { perfil } = useConta();
   const [limpar, setLimpar] = useState(false);
-  const apagar = () => { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); window.location.assign('/'); };
+  const apagar = () => { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); window.location.reload(); };
   return (
     <main className="pagina estreita">
       <h1>Ajustes</h1>

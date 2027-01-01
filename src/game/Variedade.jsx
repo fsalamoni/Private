@@ -74,8 +74,8 @@ const LIGAS = [
   ['missoes', 'Missões secretas', 'Cada missão cumprida vale 1 Ponto de Saque.'],
 ];
 
-/** Mapa e variedades. Usa e devolve `mapa`, `desenho`, `meu`, `capitaes`, `eventos` e `missoes` dentro de `v`. `fixos` deixa de fora os mapas desenhados. */
-export function OpcoesVariedade({ v, mudar, fixos }) {
+/** Mapa e variedades. Usa e devolve `mapa`, `desenho`, `meu`, `capitaes`, `eventos` e `missoes` dentro de `v`. `fixos` deixa de fora os mapas desenhados. `lugares` diz quantos capitães há por mesa quando não é `v.vagas`. */
+export function OpcoesVariedade({ v, mudar, fixos, lugares = v.vagas }) {
   const meus = fixos ? [] : meusMapas();
   const set = (x) => mudar({ ...v, ...x });
   const meu = v.meu != null && meus[v.meu] ? meus[v.meu] : null;
@@ -101,14 +101,14 @@ export function OpcoesVariedade({ v, mudar, fixos }) {
           <div className="tamanhos" role="radiogroup" aria-labelledby="rotulo-tamanho">
             {Object.entries(TAMANHOS).map(([k, t]) => {
               const [de, ate] = t.capitaes;
-              const bom = v.vagas >= de && v.vagas <= ate;
+              const bom = lugares >= de && lugares <= ate;
               return (
-                <button key={k} type="button" role="radio" data-tamanho={k} aria-checked={(v.tamanho || (v.vagas === 2 ? 'pequeno' : 'medio')) === k}
+                <button key={k} type="button" role="radio" data-tamanho={k} aria-checked={(v.tamanho || (lugares === 2 ? 'pequeno' : 'medio')) === k}
                   onClick={() => set({ tamanho: k, meta: (MODOS[v.modo]?.meta ?? 10) + t.metaExtra })}>
                   <svg viewBox={`0 0 ${t.placas[0] * 8 + 2} 26`} width={t.placas[0] * 8 + 2} height="26" aria-hidden="true">
                     {Array.from({ length: t.placas[0] * t.placas[1] }, (_, i) => <rect key={i} x={1 + (i % t.placas[0]) * 8} y={13 - t.placas[1] * 4 + Math.floor(i / t.placas[0]) * 8} width="7" height="7" rx="1.5" fill="currentColor" />)}
                   </svg>
-                  <b>{t.nome}</b><small>{de} a {ate} capitães{bom ? '' : v.vagas < de ? ', sobra mar' : ', fica apertado'}</small>
+                  <b>{t.nome}</b><small>{de} a {ate} capitães{bom ? '' : lugares < de ? ', sobra mar' : ', fica apertado'}</small>
                 </button>
               );
             })}

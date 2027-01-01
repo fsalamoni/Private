@@ -5,6 +5,7 @@ import { compartilhar, useAcao } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { Icone, Janela, Rosto } from '../game/pecas.jsx';
 import { OpcoesVariedade, resumoVariedade } from '../game/Variedade.jsx';
+import { tamanhoPara } from '../engine/extras.js';
 import { Bandeira } from '../game/visuais.jsx';
 
 const ESTADO = { inscricoes: 'Inscrições abertas', jogando: 'Em andamento', fim: 'Encerrado' };
@@ -39,7 +40,7 @@ function Lista() {
       <h1>Torneios</h1>
       <p>Mata-mata: os capitães são sorteados em mesas e quem vence passa de fase. O campeão ganha a vela Dourada.</p>
       <div className="barra-salas">
-        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNovo({ nome: '', vagas: 8, porMesa: 2, meta: 10, tempoTurno: 86400, publico: true, mapa: 'classico', capitaes: false, eventos: false, missoes: false })}>Criar torneio</button>
+        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNovo({ nome: '', vagas: 8, porMesa: 2, meta: 10, tempoTurno: 86400, publico: true, mapa: 'classico', tamanho: 'pequeno', capitaes: false, eventos: false, missoes: false })}>Criar torneio</button>
         <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'entrarTorneio', codigo })).then(abrir); }}>
           <label className="sr" htmlFor="codigo-t">Código do torneio</label>
           <input id="codigo-t" placeholder="Código do torneio" value={codigo} maxLength={6} autoCapitalize="characters" onChange={(e) => setCodigo(e.target.value.toUpperCase())} />
@@ -56,11 +57,11 @@ function Lista() {
             <label>Nome do torneio<input value={novo.nome} maxLength={40} placeholder="Deixe vazio para usar seu nome" onChange={(e) => setNovo({ ...novo, nome: e.target.value })} /></label>
             <div className="campos">
               <label>Vagas<input type="number" min="3" max="32" required value={novo.vagas} onChange={(e) => setNovo({ ...novo, vagas: Number(e.target.value) })} /></label>
-              <label>Capitães por mesa<select value={novo.porMesa} onChange={(e) => setNovo({ ...novo, porMesa: Number(e.target.value) })}><option value="2">2 (duelos)</option><option value="3">Até 3</option><option value="4">Até 4</option></select></label>
+              <label>Capitães por mesa<select value={novo.porMesa} onChange={(e) => setNovo({ ...novo, porMesa: Number(e.target.value), tamanho: tamanhoPara(Number(e.target.value)) })}><option value="2">2 (duelos)</option><option value="3">Até 3</option><option value="4">Até 4</option></select></label>
               <label>Pontos para vencer<input type="number" min="5" max="25" required value={novo.meta} onChange={(e) => setNovo({ ...novo, meta: Number(e.target.value) })} /></label>
               <label>Tempo por jogada<select value={novo.tempoTurno} onChange={(e) => setNovo({ ...novo, tempoTurno: Number(e.target.value) })}>{Object.entries(TEMPO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
             </div>
-            <OpcoesVariedade v={novo} mudar={setNovo} fixos />
+            <OpcoesVariedade v={novo} mudar={setNovo} fixos lugares={novo.porMesa} />
             {novo.capitaes && <p className="nota">No torneio, o capitão de cada um é sorteado a cada mesa.</p>}
             <p className="nota">Quem estoura o tempo tem a jogada feita pela IA. Na terceira vez seguida, perde o lugar.</p>
             <label className="marcar"><input type="checkbox" checked={novo.publico} onChange={(e) => setNovo({ ...novo, publico: e.target.checked })} /> Mostrar na lista e deixar qualquer pessoa assistir</label>

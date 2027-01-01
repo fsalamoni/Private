@@ -1,5 +1,5 @@
 /** Torneios: lista, criação e a chave de cada um. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { compartilhar, useAcao } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
@@ -73,11 +73,14 @@ function Lista() {
 function Chave({ t, uid }) {
   const quem = (id) => t.inscritos.find((x) => x.uid === id) || ausente;
   const fases = Array.from({ length: t.fase }, (_, i) => t.mesas.filter((m) => m.fase === i + 1));
+  // No celular só cabe uma fase por vez: abre na que está valendo.
+  const faixa = useRef(null);
+  useEffect(() => { faixa.current.scrollLeft = faixa.current.scrollWidth; }, [t.fase]);
   return (
-    <div className="chave">
+    <div className="chave" ref={faixa} tabIndex={0} role="group" aria-label="Chave do torneio">
       {fases.map((mesas, i) => (
         <section key={i} aria-label={`Fase ${i + 1}`}>
-          <h3>{mesas.length === 1 ? 'Final' : `Fase ${i + 1}`}</h3>
+          <h2>{mesas.length === 1 ? 'Final' : `Fase ${i + 1}`}</h2>
           {mesas.map((m, k) => {
             const minha = m.uids.includes(uid);
             return (
@@ -114,7 +117,7 @@ function Torneio({ id }) {
       <h1>{t.nome}</h1>
       <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {t.meta} pontos para vencer, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada.</p>
       {erro && <p className="aviso" role="alert">{erro}</p>}
-      {campeao && <div className="campeao"><Rosto n={campeao.avatar} t={72} /><div><h2>{campeao.nome}</h2><p>Campeão do torneio</p></div><Bandeira visual={campeao.visual} t={56} /></div>}
+      {campeao && <div className="campeao"><Rosto n={campeao.avatar} t={72} /><div><h2>{campeao.nome}</h2><p>Venceu o torneio</p></div><Bandeira visual={campeao.visual} t={56} /></div>}
       {t.status === 'fim' && !campeao && <p>Terminou sem campeão: todos abandonaram as mesas.</p>}
       {t.status === 'inscricoes' && (
         <>

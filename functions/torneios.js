@@ -84,7 +84,7 @@ function montarFase(tx, db, ref, t, gente, fase) {
       nome, publica: t.publico, modo: 'livre', vagas: g.length, meta: t.meta, minutos: 0, tempoTurno: t.tempoTurno, dono: t.dono, torneio: ref.id,
       membros: uids, assentos: g.map((x, i) => ({ id: x.uid, nome: x.nome, avatar: x.avatar, visual: x.visual, cor: CORES[i].id, ia: false })),
     });
-    for (const u of uids) avisar(tx, db, u, 'torneio', `${ref.id}-${fase}`, `Sua mesa em "${t.nome}" começou.`, { url: `/sala/${mesa}` });
+    for (const u of uids) avisar(tx, db, u, 'torneio', `${ref.id}-${fase}`, `Sua mesa começou: "${nome}".`, { url: `/sala/${mesa}` });
     return { fase, uids, partida: mesa, vencedor: null, fechada: false };
   });
 }

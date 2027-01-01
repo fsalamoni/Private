@@ -182,8 +182,8 @@ function Depois({ p, id, novas }) {
       <div className="botoes">
         {novosRostos.map((a) => <button key={a.id} type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'amizade', uid: a.id, acao: 'pedir' }))}>Adicionar {a.nome}</button>)}
         <Link className="botao" to={`/replay/${id}`}>Ver replay</Link>
-        {p.torneio ? <Link className="botao" to={`/torneio/${p.torneio}`}>Ver torneio</Link>
-          : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'revanche', id })).then((r) => r && ir(`/sala/${r.id}`))}>{p.revanche ? 'Entrar na revanche' : 'Revanche'}</button>}
+        {p.torneio ? <Link className="botao forte" to={`/torneio/${p.torneio}`}>Ver torneio</Link>
+          : <button type="button" className="forte" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'revanche', id })).then((r) => r && ir(`/sala/${r.id}`))}>{p.revanche ? 'Entrar na revanche' : 'Revanche'}</button>}
       </div>
     </>
   );

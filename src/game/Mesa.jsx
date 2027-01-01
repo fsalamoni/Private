@@ -538,7 +538,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           <p>{s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>
           <ol className="final">{[...s.fim.placar].sort((a, b) => b.pontos - a.pontos).map((x) => { const j = jogador(s, x.id); return <li key={x.id}><Rosto n={j.avatar} cor={COR[j.cor]} />{j.nome}<b>{x.pontos}</b></li>; })}</ol>
           {fimExtra}
-          <button type="button" className="forte" onClick={aoSair}>Voltar ao porto</button>
+          <button type="button" className={fimExtra ? '' : 'forte'} onClick={aoSair}>Voltar ao porto</button>
         </Janela>
       )}
     </div>

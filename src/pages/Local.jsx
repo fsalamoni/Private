@@ -102,7 +102,7 @@ function Partida({ inicial, outra }) {
   }
   return (
     <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
-      fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
+      fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" className="forte" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );
 }

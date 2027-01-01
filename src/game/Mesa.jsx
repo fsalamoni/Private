@@ -7,6 +7,7 @@ import { CORES, CUSTOS, LIMITES, TESOUROS } from '../engine/data.js';
 import {
   alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, jogador, maisAbundantes,
   movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, totalCartas,
+  linhasDe,
 } from '../engine/engine.js';
 import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
@@ -469,7 +470,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
 
       <section className="palco" ref={palco}>
         <div style={{ width: `${zoom * 100}%`, height: zoom > 1 ? 'auto' : '100%' }}>
-          <Tabuleiro s={s} cores={cores} eu={euId} deitado={emPe && s.colunas > 12} selecionado={navio?.id} passos={modo ? null : passosVisiveis}
+          <Tabuleiro s={s} cores={cores} eu={euId} deitado={emPe && s.colunas > linhasDe(s)} selecionado={navio?.id} passos={modo ? null : passosVisiveis}
             alvos={casasAlvo} xs={xs} livres={livres} aoTocar={tocar} foco={foco} />
         </div>
       </section>

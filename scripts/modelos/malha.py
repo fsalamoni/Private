@@ -252,7 +252,7 @@ def arredondar(glb):
         v = j['bufferViews'][a['bufferView']]
         assert 'byteStride' not in v
         ini = v.get('byteOffset', 0) + a.get('byteOffset', 0)
-        x = np.frombuffer(bin_, '<f4', a['count'] * {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']], ini)
+        x = np.frombuffer(bin_, '<f4', a['count'] * {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']], ini)
         x[:] = np.round(x * 1024) / 1024 + 0.0
         for lim in ('min', 'max'):
             if lim in a: a[lim] = [round(n * 1024) / 1024 for n in a[lim]]
@@ -262,13 +262,13 @@ def arredondar(glb):
     return b'glTF' + (2).to_bytes(4, 'little') + (12 + len(corpo)).to_bytes(4, 'little') + corpo
 
 
-def exportar(objs, caminho):
+def exportar(objs, caminho, **mais):
     """Grava caminho.glb.gz. Comprimido aqui porque nem todo servidor comprime .glb; o navegador abre sem biblioteca."""
     for o in bpy.data.objects:
         o.hide_render = False
         o.select_set(o in objs)
-    bpy.ops.export_scene.gltf(filepath=caminho, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
-                              export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_skins=False, export_morph=False)
+    bpy.ops.export_scene.gltf(**{**dict(filepath=caminho, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
+                                        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_skins=False, export_morph=False), **mais})
     glb = Path(caminho)
     Path(caminho + '.gz').write_bytes(gzip.compress(arredondar(glb.read_bytes()), 9, mtime=0))
     glb.unlink()

@@ -49,3 +49,12 @@
 .mapas [aria-checked=true] { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); }
 .surpresa { margin-top: 10px; font-size: .875rem; }
 .carta .emblema { color: #8a2a1c; }
+
+/* tamanho do mar */
+.tamanhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin: 6px 0; }
+.tamanhos button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; font-weight: 500; text-align: center; line-height: 1.2; }
+.tamanhos svg { color: var(--papel2); } .tamanhos small { color: var(--papel2); }
+.tamanhos [aria-checked=true] { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); } .tamanhos [aria-checked=true] svg { color: var(--ouro); }
+/* sorteio de nome pirata */
+.com-dado { display: flex; gap: 6px; min-width: 0; } .com-dado input { flex: 1; min-width: 0; } .com-dado button { flex: none; padding: 0 10px; min-width: 44px; }
+@media (max-width: 430px) { .lugares .com-dado, .lugares li > .com-dado + select { grid-column: 2 / -1; width: 100%; } }

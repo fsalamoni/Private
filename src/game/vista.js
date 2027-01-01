@@ -8,7 +8,7 @@ import {
   AdditiveBlending, BackSide, DodecahedronGeometry, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from 'three';
-import { LINHAS } from '../engine/engine.js';
+import { linhasDe } from '../engine/engine.js';
 import { criarMarDoMapa, criarOceano } from './agua.js';
 import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
@@ -231,8 +231,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const chave = `${cen}|${leve}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
     if (chave !== feito) {
       feito = chave;
-      const cols = emPe ? LINHAS : s.colunas;
-      const lins = emPe ? s.colunas : LINHAS;
+      const cols = emPe ? linhasDe(s) : s.colunas;
+      const lins = emPe ? s.colunas : linhasDe(s);
       const nx = cols * R + 1;
       const ny = lins * R + 1;
       const terra = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < lins && s.casas[emPe ? cx * s.colunas + cy : cy * s.colunas + cx] >= 0;
@@ -721,7 +721,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (p.casa != null) { aoCasa(p.casa); return; }
     const a = Math.floor(p.x / U); const b = Math.floor(p.z / U);
     const [lin, col] = deitado ? [a, b] : [b, a];
-    if (lin >= 0 && col >= 0 && col < estado.colunas && lin < LINHAS) aoCasa(lin * estado.colunas + col);
+    if (lin >= 0 && col >= 0 && col < estado.colunas && lin < linhasDe(estado)) aoCasa(lin * estado.colunas + col);
   };
   const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
   const duplo = () => { volta = null; if (ligada) Object.assign(alvo, { az: 0, el: 0.8, dist: recuo, x: centro.x, z: centro.z }); };

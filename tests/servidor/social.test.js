@@ -182,7 +182,7 @@ test('repartir: mesas equilibradas e, no máximo, um passa direto', () => {
 });
 
 test('torneio: inscrição, fases, abandono e campeão premiado uma vez só', async () => {
-  const { id } = await torneios.criarTorneio(raiz, await ativo(lia), { vagas: 5, porMesa: 2, meta: 5, publico: false, mapa: 'gelo', eventos: true, capitaes: true, desenho: ['x'] });
+  const { id } = await torneios.criarTorneio(raiz, await ativo(lia), { vagas: 5, porMesa: 2, meta: 5, publico: false, mapa: 'gelo', tamanho: 'grande', eventos: true, capitaes: true, desenho: ['x'] });
   await falha(torneios.entrarTorneio(raiz, await ativo(rui), { id }), /código/);
   await nega(getDoc(doc(c[rui], `torneios/${id}`)));
   await falha(torneios.iniciarTorneio(raiz, await ativo(lia), { id }), /pelo menos 3/);
@@ -197,6 +197,7 @@ test('torneio: inscrição, fases, abandono e campeão premiado uma vez só', as
   const aberta = JSON.parse(mesa.visao);
   assert.deepEqual([mesa.mapa, aberta.mapa, aberta.opcoes], ['gelo', 'gelo', { capitaes: true, eventos: true, missoes: false }]);
   assert.ok(aberta.jogadores.every((j) => j.capitao), 'capitão sorteado para todos');
+  assert.equal(aberta.casas.length, 18 * 18, 'a mesa sai no tamanho de mar do torneio');
   assert.equal(t.mesas.filter((m) => m.fechada).length, 1, 'cinco pessoas em duplas: uma passa direto');
 
   // Na primeira mesa alguém abandona: o outro passa na hora.

@@ -5,12 +5,13 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  AdditiveBlending, AmbientLight, BoxGeometry, CanvasTexture, Color, ConeGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
+  AdditiveBlending, AmbientLight, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
 } from 'three';
 import { TESOUROS } from '../engine/data.js';
 import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
+import { querCalma } from './som.js';
 import { projetar, U } from './Tabuleiro.jsx';
 import { paleta } from './Tema.jsx';
 import { criarVista } from './vista.js';
@@ -131,27 +132,147 @@ function criarCena(canvas, aoMata, aoCasa) {
   // ---------------------------------------------------------------- tiros
   const geoBala = new SphereGeometry(1.1, 8, 6);
   const matBala = new MeshStandardMaterial({ color: '#15181b', roughness: 0.4, metalness: 0.5 });
-  function salva(de, para, acerta) {
+  /**
+   * Bordada: um tiro por boca de canhão ao longo do costado, cada um com clarão, fumaça soprada
+   * para o alvo, bala com rastro e, no fim, lascas e fogo (acerto) ou coluna d'água (erro).
+   * `quem` é o navio que atira (leva o coice) e `bocas` quantos tiros saem.
+   */
+  function salva(de, para, acerta, quem = null, bocas = 3) {
     const [ax, az] = de;
-    fogo(ax, 6, az);
-    for (let i = 0; i < 3; i += 1) {
-      depois(i * 90, () => {
-        const erro = acerta ? 3 : 16;
-        const bx = para[0] + (Math.random() - 0.5) * erro + (acerta ? 0 : (para[0] - ax) * 0.25);
-        const bz = para[1] + (Math.random() - 0.5) * erro + (acerta ? 0 : (para[1] - az) * 0.25);
+    const longe = Math.hypot(para[0] - ax, para[1] - az) || 1;
+    const rx = (para[0] - ax) / longe; const rz = (para[1] - az) / longe; // rumo do tiro
+    for (let i = 0; i < bocas; i += 1) {
+      depois(i * 130 + Math.random() * 60, () => {
+        const ao = (bocas > 1 ? i / (bocas - 1) - 0.5 : 0) * 16; // posição da boca ao longo do casco
+        const ox = ax - rz * ao + rx * 5; const oz = az + rx * ao + rz * 5;
+        faisca(ox, 6, oz, { cor: '#fff3c4', n: 1, forca: 0, sobe: 0, vida: 0.14, tam: 12, cresce: 0.8, soma: true }); // clarão
+        faisca(ox + rx * 2, 6, oz + rz * 2, { cor: '#ffb43a', n: 5, forca: 7, sobe: 3, vida: 0.3, tam: 4, soma: true });
+        for (let k = 1; k <= 3; k += 1) faisca(ox + rx * k * 3, 6.5, oz + rz * k * 3, { cor: '#e6e1d8', n: 2, forca: 3, sobe: 5, vida: 1.3, tam: 4 + k, cresce: 2.2 });
+        if (quem) quem.coice = 1;
+        const erro = acerta ? 4 : 16;
+        const bx = para[0] + (Math.random() - 0.5) * erro + (acerta ? 0 : rx * longe * 0.25);
+        const bz = para[1] + (Math.random() - 0.5) * erro + (acerta ? 0 : rz * longe * 0.25);
         const bala = new Mesh(geoBala, matBala);
         cena.add(bala);
-        let t = 0;
+        let t = 0; let rastro = 0;
         vivos.push((dt) => {
-          t += dt / 0.42;
-          bala.position.set(ax + (bx - ax) * t, 6 + Math.sin(Math.PI * t) * 16 - 6 * t, az + (bz - az) * t);
+          t += dt / 0.5;
+          bala.position.set(ox + (bx - ox) * t, 6 + Math.sin(Math.PI * t) * 15 - 4 * t, oz + (bz - oz) * t);
+          rastro -= dt;
+          if (rastro <= 0) { rastro = 0.045; faisca(bala.position.x, bala.position.y, bala.position.z, { cor: '#cfcac0', n: 1, forca: 0.5, sobe: 0, vida: 0.4, tam: 1.6, cresce: 1.5 }); }
           if (t < 1) return true;
           cena.remove(bala);
-          if (acerta) { fogo(bx, 5, bz); anel(bx, bz, { cor: '#ffd9a0', raio: 22, vida: 0.5 }); } else espirro(bx, bz);
+          if (acerta) { fogo(bx, 5, bz); anel(bx, bz, { cor: '#ffd9a0', raio: 22, vida: 0.5 }); } else {
+            espirro(bx, bz);
+            faisca(bx, 2, bz, { cor: '#ffffff', n: 8, forca: 3, sobe: 34, vida: 0.8, tam: 3, cresce: 0.8, peso: 70 }); // coluna d'água
+          }
           return false;
         });
       });
     }
+  }
+
+  // ---------------------------------------------------------------- avaria e abordagem
+  const geoTabua = new BoxGeometry(5, 0.6, 1.4);
+  const matTabua = new MeshStandardMaterial({ color: '#6b4524', roughness: 1, flatShading: true });
+  /** Navio atingido: pega fogo por uns segundos e solta tábuas que boiam para longe. */
+  function avariar(o) {
+    if (!o) return;
+    o.tremer(); o.chamas = 4.5;
+    const p = o.modelo.raiz.position;
+    for (let i = 0; i < Math.ceil(5 * qualidade); i += 1) {
+      const m = new Mesh(geoTabua, matTabua);
+      const a = Math.random() * 6.28; const v = 5 + Math.random() * 6; const gira = (Math.random() - 0.5) * 3;
+      m.position.set(p.x, 7, p.z); m.rotation.y = a;
+      cena.add(m);
+      let t = 0; let sobe = 14 + Math.random() * 8;
+      vivos.push((dt) => {
+        t += dt;
+        const naAgua = m.position.y <= 0.4 && sobe < 0;
+        if (naAgua) { m.position.y = 0.4 + Math.sin(agora * 2 + a) * 0.25 - Math.max(0, t - 5) * 0.8; m.rotation.x *= 0.9; } else {
+          sobe -= 40 * dt; m.position.y += sobe * dt; m.rotation.x += gira * dt * 3;
+        }
+        const anda = naAgua ? 0.25 : 1;
+        m.position.x += Math.cos(a) * v * dt * anda; m.position.z += Math.sin(a) * v * dt * anda; m.rotation.y += gira * dt * 0.3;
+        if (t < 7) return true;
+        cena.remove(m);
+        return false;
+      });
+    }
+  }
+
+  const geoCorda = new CylinderGeometry(0.28, 0.28, 1, 5);
+  geoCorda.rotateX(Math.PI / 2); // o comprimento corre no eixo Z, para o lookAt esticar a corda
+  const matCorda = new MeshStandardMaterial({ color: '#cbb083', roughness: 1 });
+  const geoPirata = new BoxGeometry(1.5, 3, 1.3);
+  const geoCabeca = new SphereGeometry(0.95, 6, 5);
+  const matPele = new MeshStandardMaterial({ color: '#e3b188', roughness: 1, flatShading: true });
+  const geoMoeda = new CylinderGeometry(1, 1, 0.3, 8);
+  const matMoeda = new MeshStandardMaterial({ color: '#ffd24a', emissive: '#a86b00', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.3 });
+  /** Abordagem: ganchos e cordas prendem os dois navios, a tripulação pula, as espadas faíscam e o saque volta. */
+  function abordar(a, b) {
+    const pa = a.modelo.raiz.position; const pb = b.modelo.raiz.position;
+    const vivo = () => navios.get(a.id) === a && navios.get(b.id) === b && a.afunda == null && b.afunda == null;
+    const lado = () => { const d = Math.hypot(pb.x - pa.x, pb.z - pa.z) || 1; return [-(pb.z - pa.z) / d, (pb.x - pa.x) / d]; };
+    // cordas: saem uma a uma, ficam esticadas e acompanham o balanço
+    [-6, 0, 6].forEach((ao, i) => depois(i * 140, () => {
+      const corda = new Mesh(geoCorda, matCorda);
+      cena.add(corda);
+      let t = 0;
+      vivos.push((dt) => {
+        t += dt;
+        const [lx, lz] = lado(); const vai = Math.min(1, t / 0.28);
+        const de = [pa.x + lx * ao, 8.5 + a.modelo.corpo.position.y, pa.z + lz * ao];
+        const ate = [pb.x + lx * ao, 7 + b.modelo.corpo.position.y, pb.z + lz * ao].map((v, k) => de[k] + (v - de[k]) * vai);
+        corda.position.set((de[0] + ate[0]) / 2, (de[1] + ate[1]) / 2, (de[2] + ate[2]) / 2);
+        corda.lookAt(ate[0], ate[1], ate[2]);
+        corda.scale.z = Math.max(0.1, Math.hypot(ate[0] - de[0], ate[1] - de[1], ate[2] - de[2]));
+        if (t < 2.9 && vivo()) return true;
+        cena.remove(corda);
+        return false;
+      });
+    }));
+    // tripulação: cada pirata pula em arco, dando cambalhota, e some no convés do outro
+    const roupa = new MeshStandardMaterial({ color: a.cor || '#c0392b', roughness: 1, flatShading: true });
+    for (let i = 0; i < Math.ceil(5 * qualidade); i += 1) depois(450 + i * 170, () => {
+      if (!vivo()) return;
+      const p = new Group();
+      const cabeca = new Mesh(geoCabeca, matPele); cabeca.position.y = 2.3;
+      p.add(new Mesh(geoPirata, roupa), cabeca);
+      p.scale.setScalar(1.5);
+      cena.add(p);
+      const [lx, lz] = lado(); const ao = (Math.random() - 0.5) * 12; const cai = (Math.random() - 0.5) * 10;
+      let t = 0;
+      vivos.push((dt) => {
+        t += dt / 0.62;
+        const k = Math.min(1, t);
+        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 9 + Math.sin(Math.PI * k) * 13 - 2 * k, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
+        p.rotation.x = k * Math.PI * 2;
+        if (t < 1) return true;
+        faisca(p.position.x, 9, p.position.z, { cor: '#fff8c8', n: 5, forca: 9, sobe: 6, vida: 0.25, tam: 2, cresce: 0.2, soma: true }); // espadas
+        cena.remove(p);
+        return false;
+      });
+    });
+    depois(1300, () => { if (vivo()) b.tremer(); });
+    depois(1500 + 5 * 170, () => roupa.dispose());
+    // saque: moedas voltam girando para quem abordou
+    for (let i = 0; i < Math.ceil(6 * qualidade); i += 1) depois(1750 + i * 90, () => {
+      if (!vivo()) return;
+      const m = new Mesh(geoMoeda, matMoeda);
+      cena.add(m);
+      let t = 0; const ao = (Math.random() - 0.5) * 8;
+      vivos.push((dt) => {
+        t += dt / 0.6;
+        const k = Math.min(1, t);
+        m.position.set(pb.x + ao + (pa.x - pb.x - ao) * k, 9 + Math.sin(Math.PI * k) * 14, pb.z + (pa.z - pb.z) * k);
+        m.rotation.x += dt * 14; m.rotation.z += dt * 9;
+        if (t < 1) return true;
+        faisca(m.position.x, 10, m.position.z, { cor: '#ffe27a', n: 2, forca: 4, sobe: 8, vida: 0.4, tam: 2, soma: true });
+        cena.remove(m);
+        return false;
+      });
+    });
   }
 
   // ---------------------------------------------------------------- baú
@@ -299,17 +420,24 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (!atacante) return;
       const de = [atacante.modelo.raiz.position.x, atacante.modelo.raiz.position.z];
       atacante.mira = Math.atan2(-(alvo[1] - de[1]), alvo[0] - de[0]) + Math.PI / 2; // vira o costado para o alvo
-      salva(de, alvo, d.venceu);
-      vista.focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, 2.4);
-      depois(380, () => salva(alvo, de, !d.venceu));
-      depois(900, () => { (d.venceu ? navios.get(antes.navios.find((n) => n.casa === d.casa)?.id) : atacante)?.tremer(); });
-      depois(1600, () => { atacante.mira = null; });
+      const alvoId = antes.navios.find((n) => n.casa === d.casa && n.dono !== d.quem)?.id;
+      const defensor = navios.get(alvoId);
+      const bocas = (o) => Math.min(6, 2 + 2 * (s.navios.find((n) => n.id === o?.id)?.canhoes ?? antes.navios.find((n) => n.id === o?.id)?.canhoes ?? 0));
+      // navio contra navio que segue boiando termina em abordagem; quem pediu calma fica só com os tiros
+      const aborda = d.venceu && defensor && s.navios.some((n) => n.id === alvoId) && !querCalma();
+      if (defensor) defensor.mira = atacante.mira; // os dois ficam de costado um para o outro
+      salva(de, alvo, d.venceu, atacante, bocas(atacante));
+      vista.focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, aborda ? 4.8 : 3.6, 0.17, Math.atan2(alvo[0] - de[0], alvo[1] - de[1]));
+      depois(450, () => salva(alvo, de, !d.venceu, defensor, defensor ? bocas(defensor) : 3));
+      depois(1000, () => avariar(d.venceu ? defensor : atacante));
+      if (aborda) depois(1500, () => abordar(atacante, defensor));
+      depois(aborda ? 4500 : 2800, () => { atacante.mira = null; if (defensor) defensor.mira = null; });
     } else if (d.tipo === 'tesouro') {
       const sumiu = antes.xs.find((x, i) => s.xs[i] !== x) ?? antes.xs[0];
       if (sumiu == null) return;
       const [x, z] = chao(sumiu);
       bau(x, z, TESOUROS.find((t) => t.id === d.carta)?.tom);
-      vista.focar(x, z, 3);
+      vista.focar(x, z, 3.4, 0.24);
     } else if (d.tipo === 'conquista' && d.ilha != null) {
       const [x, z] = chao(s.ilhas[d.ilha].casas[0]);
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;
@@ -357,7 +485,7 @@ function criarCena(canvas, aoMata, aoCasa) {
         modelo.raiz.scale.setScalar(antes ? 0.01 : ESCALA);
         modelo.raiz.rotation.y = -0.45;
         cena.add(modelo.raiz);
-        o = { modelo, yaw: -0.45,fase: Math.random() * 6, dono: n.dono, cor, treme: 0, tremer() { o.treme = 0.5; } };
+        o = { id: n.id, modelo, yaw: -0.45, fase: Math.random() * 6, dono: n.dono, cor, treme: 0, tremer() { o.treme = 0.5; } };
         navios.set(n.id, o);
       }
       if (virou) o.modelo.raiz.position.set(x, 0, z);
@@ -391,8 +519,20 @@ function criarCena(canvas, aoMata, aoCasa) {
       r.position.x += dx * k; r.position.z += dz * k;
       if (anda) {
         parado = false;
-        // esteira de espuma saindo da popa
-        if (Math.random() < dt * 26) faisca(r.position.x - Math.cos(r.rotation.y) * 15, 0.5, r.position.z + Math.sin(r.rotation.y) * 15, { cor: '#eafcff', n: 1, forca: 3, sobe: 0, vida: 0.9, tam: 3, cresce: 1.6 });
+        // esteira em V: duas linhas de espuma abrindo da popa, e borrifo dos dois lados da proa
+        const fx = Math.cos(r.rotation.y); const fz = -Math.sin(r.rotation.y);
+        if (Math.random() < dt * 40) {
+          const lado = Math.random() < 0.5 ? -1 : 1; const abre = 3 + Math.random() * 5;
+          faisca(r.position.x - fx * 15 - fz * lado * abre, 0.5, r.position.z - fz * 15 + fx * lado * abre, { cor: '#eafcff', n: 1, forca: 2.5, sobe: 0, vida: 1.1, tam: 3, cresce: 1.8 });
+        }
+        if (Math.random() < dt * 18) {
+          const lado = Math.random() < 0.5 ? -1 : 1;
+          faisca(r.position.x + fx * 13 - fz * lado * 3, 1.5, r.position.z + fz * 13 + fx * lado * 3, { cor: '#ffffff', n: 1, forca: 5, sobe: 5, vida: 0.45, tam: 2.2, peso: 18 });
+        }
+      } else if (vista.ligada && qualidade === 1 && o.afunda == null) {
+        // parado, o casco segue mexendo a água: um anel manso de tempos em tempos
+        o.onda = (o.onda ?? o.fase) - dt;
+        if (o.onda <= 0) { o.onda = 2.8; anel(r.position.x, r.position.z, { cor: '#dff6ff', raio: 9, vida: 2 }); }
       }
       if (r.scale.x < ESCALA && o.afunda == null) r.scale.setScalar(Math.min(ESCALA, r.scale.x + dt * 3));
       const rumo = o.mira ?? (anda ? Math.atan2(-dz, dx) : o.yaw);
@@ -401,6 +541,19 @@ function criarCena(canvas, aoMata, aoCasa) {
       giro = Math.atan2(Math.sin(giro), Math.cos(giro));
       r.rotation.y += giro * (1 - Math.exp(-dt * 7));
       o.modelo.balancar(agora, o.fase, o.vidas ?? 3);
+      // deita para dentro da curva e levanta a proa enquanto navega
+      o.modelo.corpo.rotation.x += Math.max(-0.3, Math.min(0.3, giro * 0.45));
+      if (anda) o.modelo.corpo.rotation.z += 0.07;
+      // coice do canhão: o casco deita para trás e volta
+      if (o.coice > 0) { o.coice -= dt * 2.6; o.modelo.corpo.rotation.x -= Math.sin(Math.max(0, o.coice) * Math.PI) * 0.16; }
+      // avaria: fogo no convés logo depois do acerto; depois, fumaça conforme o dano
+      if (o.chamas > 0 && o.afunda == null) {
+        o.chamas -= dt;
+        const ao = (Math.random() - 0.5) * 16; // ao longo do convés
+        const fx = r.position.x + Math.cos(r.rotation.y) * ao; const fz = r.position.z - Math.sin(r.rotation.y) * ao;
+        if (Math.random() < dt * 45) faisca(fx, 9 + Math.random() * 4, fz, { cor: Math.random() < 0.5 ? '#ff6a10' : '#ffc53a', n: 1, forca: 2, sobe: 14, vida: 0.55, tam: 6.5, cresce: 0.3, soma: true });
+        if (Math.random() < dt * 14) faisca(fx, 16, fz, { cor: '#2f2b28', n: 1, forca: 3, sobe: 14, vida: 1.8, tam: 6, cresce: 2.8 });
+      } else if ((o.vidas ?? 3) === 2 && o.afunda == null && Math.random() < dt * 1.6) fumaca(r.position.x, 13, r.position.z, 1);
       if (o.treme > 0) { o.treme -= dt; o.modelo.corpo.rotation.z += Math.sin(agora * 60) * 0.25 * o.treme; }
       if ((o.vidas ?? 3) === 1 && o.afunda == null && Math.random() < dt * 5) fumaca(r.position.x, 14, r.position.z, 1);
       if (o.afunda >= 0) {
@@ -468,6 +621,7 @@ function criarCena(canvas, aoMata, aoCasa) {
 
   return {
     sincronizar,
+    camera: () => vista.camera.position.toArray().map(Math.round),
     ajustar,
     modo,
     pintar: vista.pintar,
@@ -512,10 +666,12 @@ export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () =>
   useEffect(() => {
     const c = cena.current;
     if (!c) return;
+    if (import.meta.env.DEV && window.ensaio?.preso) return; // um roteiro de gravação está encenando: a partida de verdade espera
     c.ajustar(ref.current.clientWidth, ref.current.clientHeight, vb);
     c.sincronizar(s, cores, deitado);
     c.modo(livre);
     if (livre) c.pintar(svg?.current);
+    if (import.meta.env.DEV) window.ensaio = { c, s, cores, deitado, preso: false }; // só no servidor de desenvolvimento: deixa um roteiro encenar situações para gravar
   }, [s, cores, deitado, vb.w, vb.h, livre]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} className="cena3d" aria-hidden="true" />;

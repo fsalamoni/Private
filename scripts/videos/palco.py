@@ -3,8 +3,11 @@
 Tudo é função do tempo t (segundos). Assim qualquer quadro sai igual, sozinho ou em ordem, e dá para dividir o trabalho.
 Eixos do Blender: Z para cima. O navio tem a proa em +X e a linha d'água em Z = 0.
 """
+import gzip
 import math
 import random
+import tempfile
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -14,6 +17,9 @@ import malha
 import navio as galeao
 import pecas
 from malha import Malha, rgb
+from personagens import posar
+
+RAIZ = Path(__file__).resolve().parents[2]
 
 PI = math.pi
 NEUTRA = '#d8ccb2'  # o jogador pode ter qualquer cor: casco cru e bandeira preta
@@ -597,64 +603,53 @@ def fumaca(t0, p, dire=(0, 0, 1), n=18, forca=8, r=(0.5, 1.3), vida=(1.4, 2.8), 
 
 # ------------------------------------------------------------------ piratas
 
-PELE = ('#e8b48c', '#b97a50', '#8a5435', '#d99e70')
+PIRATAS = sorted(f.name[:-7] for f in (RAIZ / 'public/modelos/personagens').glob('*.glb.gz') if '.leve.' not in f.name)
+BRACO = 0.3  # os braços nascem colados ao corpo; girar mais que isso rasga a roupa
 
 
 class Pirata:
-    """Boneco de 2,9 de altura, virado para +X. Braços e pernas giram no ombro e no quadril."""
+    """Um dos 16 personagens de public/modelos/personagens, com 3,3 de altura e virado para +X.
 
-    def __init__(self, palco, semente=0, camisa='#f1e6d0', faixa='#a8352c', calca='#3b4350', chapeu=False, pai=None, sabre=True):
-        s = random.Random(semente)
-        pele = PELE[semente % 4]
+    `chapeu` escolhe o capitão; sem ele, `semente` escolhe entre os outros 15. As cores e o sabre dos bonecos antigos não valem mais.
+    """
+
+    def __init__(self, palco, semente=0, camisa=None, faixa=None, calca=None, chapeu=False, pai=None, sabre=True):
         self.raiz = palco.vazio(pai)
-        c = Malha('corpo', semente=semente)
-        c.torno([(0, 1.05), (0.36, 1.08), (0.4, 1.35), (0.46, 1.95), (0.34, 2.15), (0, 2.18)], [calca, '#5a3518', camisa, camisa, camisa], lados=9, m=Matrix.Diagonal((0.8, 1.1, 1, 1)))
-        c.torno([(0.4, 1.28), (0.43, 1.4), (0.38, 1.5)], faixa, lados=9, m=Matrix.Diagonal((0.84, 1.14, 1, 1)))
-        c.pedra((0.04, 0, 2.5), (0.36, 0.34, 0.38), pele, rugas=0.02, detalhe=2, liso=True, varia=0)
-        c.pedra((0.4, 0, 2.47), (0.1, 0.08, 0.08), pele, rugas=0, detalhe=1, liso=True)
-        for y in (-0.13, 0.13): c.pedra((0.35, y, 2.56), (0.05, 0.05, 0.06), '#1b120d', rugas=0, detalhe=1)
-        if s.random() < 0.6 or chapeu: c.pedra((0.16, 0, 2.3), (0.27, 0.27, 0.24), ('#3a2415', '#1d1512', '#8c5a2a')[semente % 3], rugas=0.15, detalhe=2)
-        if chapeu:
-            tricornio(c, Matrix.Translation((0.02, 0, 2.68)) @ Matrix.Scale(0.62, 4))
-        else:  # lenço com nó
-            c.pedra((-0.02, 0, 2.6), (0.38, 0.37, 0.33), faixa, rugas=0.03, detalhe=2, corte=-0.02, liso=True, varia=0)
-            c.pedra((-0.42, 0.05, 2.55), (0.2, 0.08, 0.1), faixa, rugas=0.1, detalhe=1)
-        self.corpo = self._junta(c, (0, 0, 0))
-        self.pernas = [self._membro(palco, y, 1.1, [(0.17, 0, calca), (0.15, -0.55, calca), (0.19, -0.6, '#4a2c16'), (0.16, -1.02, '#4a2c16')], pe=True) for y in (-0.19, 0.19)]
-        self.bracos = [self._membro(palco, y, 2.0, [(0.14, 0, camisa), (0.13, -0.55, camisa), (0.09, -0.56, pele), (0.1, -0.85, pele)], sabre=(sabre and y < 0)) for y in (-0.5, 0.5)]
+        nome = PIRATAS[0] if chapeu else PIRATAS[1 + semente % 15]
+        with tempfile.TemporaryDirectory() as d:
+            glb = Path(d) / 'p.glb'
+            glb.write_bytes(gzip.decompress((RAIZ / f'public/modelos/personagens/{nome}.glb.gz').read_bytes()))
+            bpy.ops.import_scene.gltf(filepath=str(glb))
+        novos = list(bpy.context.selected_objects)
+        self.arm = next(o for o in novos if o.type == 'ARMATURE')
+        self.arm.animation_data_clear()
+        for o in novos:
+            if o.parent is None: o.parent = self.raiz
+        self.arm.rotation_mode = 'XYZ'
+        self.arm.rotation_euler, self.arm.scale = (0, 0, PI / 2), (3.3, 3.3, 3.3)
 
-    def _junta(self, m, p):
-        o = m.objeto()
-        o.location, o.parent = p, self.raiz
-        return o
-
-    def _membro(self, palco, y, z, perfil, pe=False, sabre=False):
-        m = Malha('membro')
-        m.tubo([(0, 0, h) for _, h, _ in perfil], [r for r, _, _ in perfil], lambda i: perfil[min(i // 7, len(perfil) - 1)][2], lados=7)
-        if pe: m.caixa((0.1, 0, -1.02), (0.5, 0.24, 0.16), '#3a2110', chanfro=0.15)
-        else: m.pedra((0, 0, -0.9), (0.12, 0.12, 0.13), '#c98d62', rugas=0, detalhe=1, liso=True)
-        if sabre:
-            m.tubo([(0.02, 0, -0.92), (0.75, 0, -0.98), (1.35, 0, -0.84), (1.75, 0, -0.62)], [0.06, 0.1, 0.09, 0.02], '#dfe8ee', lados=4)
-            m.tubo([(0.16, -0.16, -0.92), (0.16, 0.16, -0.92)], 0.07, '#e9b23c', lados=5)
-        return self._junta(m, (0, y, z))
-
-    def pose(self, p, rumo, pernas=(0, 0), bracos=(0, 0), inclina=0.0, abre=0.15, some=False):
-        """Ângulos em radianos; positivo leva o membro para a frente."""
+    def pose(self, p, rumo, pernas=(0, 0), bracos=(0, 0), inclina=0.0, abre=0.15, some=False, **ossos):
+        """Ângulos em radianos; positivo leva o membro para a frente. O primeiro de cada par é o lado direito. `ossos` passa direto a personagens.posar."""
         self.raiz.matrix_local = Matrix.Translation(p) @ Matrix.Rotation(rumo, 4, 'Z') @ Matrix.Rotation(inclina, 4, 'Y') @ Matrix.Scale(0.0001 if some else 1, 4)
-        for o, a in zip(self.pernas, pernas): o.rotation_euler = (0, -a, 0)
-        for o, a, s in zip(self.bracos, bracos, (-1, 1)): o.rotation_euler = (s * abre, -a, 0)
+        d = {}
+        for l, a, b in zip('de', pernas, bracos):
+            d |= {f'coxa_{l}': (-a, 0, 0), f'canela_{l}': (0.7 * max(0, -a) + 0.1 * abs(a), 0, 0), f'braco_{l}': (-b * BRACO, 0, 0)}
+        posar(self.arm, d | ossos)
 
     def correr(self, p, rumo, t, vel=9, fase=0):
         a = math.sin(t * vel + fase)
-        self.pose((p[0], p[1], p[2] + abs(a) * 0.12), rumo, (a * 0.8, -a * 0.8), (1.2 - a * 0.3, a * 0.8), 0.14)
+        self.pose((p[0], p[1], p[2] + abs(a) * 0.12), rumo, (a * 0.8, -a * 0.8), (-a * 0.8, a * 0.8), 0.14, tronco=(0, 0, 0.15 * a))
 
     def lutar(self, p, rumo, t, fase=0):
         a = math.sin(t * 7 + fase)
-        self.pose(p, rumo, (0.35, -0.3), (1.5 + a * 0.75, -0.4 + a * 0.2), 0.06 + a * 0.05, 0.25)
+        bote = max(0, a) ** 2 * 0.45  # o golpe é do corpo inteiro: avança, gira o tronco e volta
+        q = (p[0] + math.cos(rumo) * bote, p[1] + math.sin(rumo) * bote, p[2])
+        self.pose(q, rumo, (0.35, -0.3), (1.5 + a * 0.75, -0.4 + a * 0.2), 0.06 + a * 0.1, tronco=(0, 0, 0.4 * a), cabeca=(0, 0, -0.3 * a), quadril=(0, 0, 0.12 * a))
 
     def festejar(self, p, rumo, t, fase=0):
         a = abs(math.sin(t * 5 + fase))
-        self.pose((p[0], p[1], p[2] + a * 0.35), rumo, (0.15 * a, -0.15 * a), (2.7 + 0.3 * a, 2.6 + 0.35 * a), 0, 0.3)
+        b = math.sin(t * 10 + fase)
+        self.pose((p[0], p[1], p[2] + a * 0.45), rumo, (0.3 * a, 0.3 * a), (0.6 * a, 0.6 * a), -0.05, tronco=(-0.08, 0, 0.12 * b), cabeca=(-0.2, 0, 0.12 * b))
 
 
 def tricornio(m, g):

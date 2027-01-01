@@ -4,13 +4,12 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
 import { visualLocal } from '../core/aparelho.js';
-import { comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { comecar, IAS, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
 import { useConta } from '../core/conta.jsx';
 
-const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto'];
 export const NIVEIS = { 1: 'Grumete', 2: 'Contramestre', 3: 'Capitão' };
 
 /** Opções comuns às partidas locais e às salas online. */

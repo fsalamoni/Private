@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { aplicar, jogador, novaPartida, quemDecide, visao } from '../engine/engine.js';
 import { decidir } from '../engine/ai.js';
-import { lembrado, lembrar, registrarPartida } from '../core/aparelho.js';
+import { CORES } from '../engine/data.js';
+import { lembrado, lembrar, registrarPartida, visualLocal } from '../core/aparelho.js';
 import { gravarQuadro, iniciarFita, retomarFita } from './fita.js';
 
 const CHAVE = 'mare:partida:v1';
@@ -14,6 +15,15 @@ export function comecar(config) { const s = novaPartida(config); lembrar('config
 export function adotar(s, config) { lembrar('config', config); guardar(s); iniciarFita(s); }
 /** Mesma mesa, mapa novo. */
 export const revancheLocal = () => comecar(lembrado('config'));
+
+export const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto'];
+/** Um toque e a partida começa: repete a última mesa contra a IA ou abre uma fácil, com três rivais. */
+export function jogarJa(perfil) {
+  const ultima = lembrado('config');
+  if (ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(ultima);
+  const eu = { id: 'j0', nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, visual: visualLocal(), cor: CORES[0].id, ia: false };
+  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: [eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: i + 1, cor: CORES[i + 1].id, ia: true, nivel: 1 }))] });
+}
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).
 export const PAUSA = { batalha: 3100, tesouro: 3700, tempestade: 1800, sorte: 1800, dado: 1100, turno: 500 };

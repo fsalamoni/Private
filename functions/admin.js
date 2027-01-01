@@ -89,7 +89,7 @@ export async function admin({ db, auth, contas, donoEmail }, d) {
         denuncias: recebidas.docs.filter((x) => x.data().porUid !== uid)
           .map((x) => ({ id: x.id, motivo: x.data().motivo, aberta: x.data().aberta, nota: x.data().nota || '', em: ms(x.data().em) })).sort(recentes),
         registros: registros.docs.map((x) => ({ id: x.id, acao: x.data().acao, porNome: x.data().porNome, motivo: x.data().dados.motivo || '', em: ms(x.data().em) })).sort(recentes),
-        partidas: jogos.docs.map((x) => ({ id: x.id, nome: x.data().nome, status: x.data().status, em: ms(x.data().atualizadaEm) })).sort(recentes).slice(0, 10),
+        ultimas: jogos.docs.map((x) => ({ id: x.id, nome: x.data().nome, status: x.data().status, em: ms(x.data().atualizadaEm) })).sort(recentes).slice(0, 10),
       };
     }
     /** Aviso da equipe, sem punição. Chega no sino da pessoa. */

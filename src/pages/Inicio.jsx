@@ -51,14 +51,16 @@ const MAIS = [
 
 export default function Inicio() {
   const ir = useNavigate();
+  const { perfil } = useConta();
   const salva = partidaSalva();
-  const novato = !salva && !lembrado('tutorial');
+  const novato = !salva && !lembrado('tutorial') && !perfil?.disputadas;
   const [abertura, setAbertura] = useState(primeiraVez);
   const fechar = () => { try { sessionStorage.setItem(VISTA, '1'); } catch { /* sem armazenamento */ } setAbertura(false); };
-  const ja = () => { jogarJa(); ir('/partida'); };
+  const ja = () => { jogarJa(perfil); ir('/partida'); };
   return (
     <main className="inicio">
       {abertura && <Suspense fallback={null}><Abertura aoFim={fechar} /></Suspense>}
+      <Porto />
       <section className="capa" style={{ '--foto': `url(${import.meta.env.BASE_URL}mapa.jpg)` }}>
         <div>
           <h1>O mar é de quem chegar a 10 pontos primeiro</h1>
@@ -70,7 +72,6 @@ export default function Inicio() {
           </div>
         </div>
       </section>
-      <Porto />
       <section className="modos pagina">
         <article><h2>Contra a IA</h2><p>De 1 a 5 rivais do computador, em três níveis. Não precisa de conta.</p><Link to="/nova">Montar partida</Link></article>
         <article><h2>Com a turma, no mesmo aparelho</h2><p>Cada um joga na sua vez e passa o celular. As cartas ficam escondidas na troca.</p><Link to="/nova?turma=1">Reunir a turma</Link></article>

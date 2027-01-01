@@ -1,5 +1,5 @@
 /** Painel do admin. Só desenha: cada permissão é conferida de novo no servidor (functions/admin.js). */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Exige, useConta } from '../core/conta.jsx';
 import { MODOS } from '../engine/data.js';
@@ -116,7 +116,7 @@ function Ficha({ uid, fechar, mudou }) {
           <h3>O que a equipe já fez</h3>
           {r.registros.length ? <ul className="salas">{r.registros.map((a) => <li key={a.id}><div>{ACAO[a.acao] || a.acao}<small>{quando(a.em)}, por {a.porNome}{a.motivo && `. ${a.motivo}`}</small></div></li>)}</ul> : <p>Nada registrado.</p>}
           <h3>Últimas partidas</h3>
-          {r.partidas.length ? <ul className="salas">{r.partidas.map((p) => <li key={p.id}><div>{p.nome}<small>{SITUACAO[p.status]}, {quando(p.em)}</small></div></li>)}</ul> : <p>Nenhuma nos últimos 30 dias.</p>}
+          {r.ultimas.length ? <ul className="salas">{r.ultimas.map((p) => <li key={p.id}><div>{p.nome}<small>{SITUACAO[p.status]}, {quando(p.em)}</small></div></li>)}</ul> : <p>Nenhuma nos últimos 30 dias.</p>}
         </>
       )}
       {alvo && <Motivo titulo={`${s.botao}: ${r.nome}`} texto={s.texto} rotulo={s.rotulo} dias={s.dias} prontos={PRONTOS} fechar={() => setAlvo(null)} confirmar={(x) => agir({ ...s.op, ...x })} />}
@@ -288,10 +288,12 @@ export default function Admin() {
   const aba = Object.hasOwn(ABAS, q.get('aba')) ? q.get('aba') : 'hoje';
   const abrir = (a) => setQ({ aba: a });
   const Corpo = CORPO[aba];
+  const abas = useRef(null);
+  useEffect(() => { abas.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [aba, nivel]); // no celular, a seção aberta pode estar fora da vista
   return (
     <Exige admin>
       <main className="pagina painel"><h1>Painel</h1><p className="nota">Você entrou como {nivel === 'master' ? 'admin master' : 'administrador'}. Tudo o que muda algo fica na auditoria.</p>
-        <nav aria-label="Seções do painel">{Object.entries(ABAS).map(([k, t]) => <button key={k} type="button" aria-current={aba === k ? 'page' : undefined} onClick={() => abrir(k)}>{t}</button>)}</nav>
+        <nav aria-label="Seções do painel" ref={abas}>{Object.entries(ABAS).map(([k, t]) => <button key={k} type="button" aria-current={aba === k ? 'page' : undefined} onClick={() => abrir(k)}>{t}</button>)}</nav>
         <section><h2>{ABAS[aba]}</h2><Corpo key={aba} abrir={abrir} /></section>
       </main>
     </Exige>

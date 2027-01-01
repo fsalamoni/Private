@@ -65,6 +65,18 @@ Para publicar pelo GitHub, configure os segredos listados em `.github/workflows/
 | `src/game/Abertura.jsx` | Cena de abertura da página inicial. Passa uma vez por visita e pode ser pulada |
 | `src/game/som.js` | Sons, música e vibração, sintetizados com Web Audio, e os ajustes da pessoa |
 
+### Modelos prontos
+
+`public/modelos` guarda navios, ilhas e peças feitos no Blender pelos scripts de `scripts/modelos`. Não há arquivo de terceiros. `src/game/modelos.js` baixa e copia cada miniatura, e `tests/modelos.test.js` confere nomes, medidas e peso.
+
+Para mudar um modelo, edite o script e gere de novo (Blender 5; usa a placa de vídeo se houver):
+
+```bash
+blender --background --factory-startup --python scripts/modelos/gerar.py -- navio-mapa --ver pasta-das-fotos
+```
+
+Sem nome, gera os quatro arquivos: `navio` (abertura), `navio-mapa`, `ilhas` e `pecas`.
+
 O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.
 
 ## Antes de abrir ao público

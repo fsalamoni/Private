@@ -15,7 +15,7 @@ export default function Editor() {
   const ir = useNavigate();
   const [mapas, setMapas] = useState(meusMapas);
   const [qual, setQual] = useState(null); // índice do mapa guardado que está aberto
-  const [linhas, setLinhas] = useState(() => vazio(18));
+  const [linhas, setLinhas] = useState(() => (meusMapas().length ? vazio(18) : exemplo())); // quem chega pela primeira vez vê um mapa pronto para mexer
   const [nome, setNome] = useState('');
   const [clima, setClima] = useState('classico');
   const [pincel, setPincel] = useState('1');

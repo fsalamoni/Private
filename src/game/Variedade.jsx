@@ -4,6 +4,7 @@ import { CORES } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
 import { Janela, Rosto } from './pecas.jsx';
+import { paleta } from './Tema.jsx';
 import '../extras.css';
 
 const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
@@ -46,6 +47,25 @@ const artigo = (c) => c.titulo.replace(/^[ao] /, '');
 
 // ------------------------------------------------------------ montar a partida
 
+/** Miniatura do mapa: o mar, duas ilhas e o que o tema tem de seu. */
+function MiniMapa({ tema }) {
+  const p = paleta(tema);
+  const ilha = (d) => <><path d={d} fill={p.raso} stroke={p.raso} strokeWidth="7" strokeLinejoin="round" /><path d={d} fill={p.areia} stroke={p.areia} strokeWidth="3" strokeLinejoin="round" /><path d={d} fill={p.mata} transform="translate(1.5 1.5) scale(.93)" /></>;
+  return (
+    <svg viewBox="0 0 96 56" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+      <defs><radialGradient id={`mini-${tema}`} cx="35%" cy="30%" r="90%">{p.mar.map((c, i) => <stop key={c} offset={i / 2} stopColor={c} />)}</radialGradient></defs>
+      <rect width="96" height="56" fill={`url(#mini-${tema})`} />
+      <path d="M6 14q4-3 8 0t8 0M60 48q4-3 8 0t8 0M70 10q4-3 8 0" stroke="#fff" strokeOpacity=".28" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      {tema === 'arquipelago'
+        ? [[14, 30], [30, 14], [44, 36], [58, 18], [74, 34], [84, 14], [26, 46]].map(([x, y]) => <g key={x}>{ilha(`M${x - 5} ${y - 3}h10v7h-10z`)}</g>)
+        : <>{ilha('M14 24h22v16h-12v-6h-10z')}{ilha('M58 14h24v10h-12v12h-12z')}</>}
+      {tema === 'gelo' && [[46, 16], [44, 44], [86, 44], [10, 48]].map(([x, y]) => <path key={x} d={`M${x - 6} ${y - 2}l4-5 7 1 3 5-3 6-7 1z`} fill="#eef9fe" stroke="#9fd0e6" />)}
+      {tema === 'vulcao' && <><circle cx="70" cy="22" r="15" fill="#ff7a2e" fillOpacity=".35" /><path d="M60 30l7-14h6l7 14z" fill="#4a3a35" /><path d="M67 16h6l-1 5-2-2-2 3z" fill="#ffb13d" /></>}
+      {tema === 'nevoa' && <><rect x="40" width="56" height="56" fill="#dfe8e6" fillOpacity=".72" /><path d="M44 16h40M50 30h44M42 44h36" stroke="#fff" strokeOpacity=".8" strokeWidth="3" strokeLinecap="round" /></>}
+    </svg>
+  );
+}
+
 const LIGAS = [
   ['capitaes', 'Capitães com poderes', 'Cada capitão tem um poder só dele.'],
   ['eventos', 'Eventos no mar', 'A cada rodada, uma carta muda as regras para todos.'],
@@ -64,14 +84,20 @@ export function OpcoesVariedade({ v, mudar }) {
   };
   return (
     <fieldset className="variedade"><legend>Variedades</legend>
-      <label>Mapa<select value={meu ? `meu:${v.meu}` : tema} onChange={(e) => escolher(e.target.value)}>
-        {Object.entries(MAPAS).map(([k, m]) => <option key={k} value={k}>{m.nome}</option>)}
-        {meus.length > 0 && <optgroup label="Seus mapas">{meus.map((m, k) => <option key={k} value={`meu:${k}`}>{m.nome}</option>)}</optgroup>}
-      </select></label>
+      <div className="mapas" role="radiogroup" aria-label="Mapa">
+        {Object.entries(MAPAS).map(([k, m]) => (
+          <button key={k} type="button" role="radio" aria-checked={!meu && tema === k} data-mapa={k} onClick={() => escolher(k)}><MiniMapa tema={k} /><b>{m.nome}</b><small>{m.resumo}</small></button>
+        ))}
+        {meus.map((m, k) => (
+          <button key={`meu${k}`} type="button" role="radio" aria-checked={v.meu === k} onClick={() => escolher(`meu:${k}`)}><MiniMapa tema={m.clima} /><b>{m.nome}</b><small>Desenhado por você.</small></button>
+        ))}
+      </div>
       <p className="nota">{meu ? `Mapa desenhado por você, com as regras de ${MAPAS[tema].nome}.` : MAPAS[tema].regra || MAPAS[tema].resumo}</p>
       {LIGAS.map(([k, nome, texto]) => (
         <label key={k} className="marcar"><input type="checkbox" checked={Boolean(v[k])} onChange={(e) => set({ [k]: e.target.checked })} /><span><b>{nome}</b><small>{texto}</small></span></label>
       ))}
+      <button type="button" className="surpresa" onClick={() => { const ks = Object.keys(MAPAS); set({ meu: null, desenho: null, mapa: ks[Math.floor(Math.random() * ks.length)], capitaes: true, eventos: true, missoes: true }); }}>
+        <Emblema id="ventos" t={20} /> Sortear o mar e ligar tudo</button>
     </fieldset>
   );
 }

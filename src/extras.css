@@ -40,3 +40,12 @@
 .tela-editor { max-width: 920px; margin: 0 auto 12px; cursor: crosshair; } .tela-editor .toque:hover { fill: rgb(255 255 255 / .25); }
 .pronto { background: #12402f; border-radius: 10px; padding: 10px 14px; color: #d9ffe9; }
 .editor [aria-pressed=true] { border-color: var(--ouro); }
+
+/* escolha de mapa em cartões */
+.mapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.mapas button { display: grid; gap: 2px; padding: 0 0 8px; overflow: hidden; text-align: left; align-content: start; border-radius: 12px; font-weight: 500; }
+.mapas svg { width: 100%; aspect-ratio: 96 / 56; display: block; margin-bottom: 4px; }
+.mapas b, .mapas small { padding: 0 10px; line-height: 1.25; } .mapas small { color: var(--papel2); }
+.mapas [aria-checked=true] { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); }
+.surpresa { margin-top: 10px; font-size: .875rem; }
+.carta .emblema { color: #8a2a1c; }

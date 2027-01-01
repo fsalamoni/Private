@@ -55,7 +55,7 @@ export default function Imprimir() {
   const tesouros = TESOUROS.flatMap((t) => vezes(t.n, (i) => <div key={t.id + i} className={`carta tesouro ${t.tom}`}><Icone nome="xis" t={22} /><b>{t.titulo}</b><i>{t.historia}</i><span>{t.efeito}</span></div>));
   const saques = vezes(56, (i) => <div key={i} className="carta saque"><Icone nome="saque" t={70} /><b>1 Ponto de Saque</b></div>);
   const variedade = (tipo, lista, texto) => Object.entries(lista).map(([id, x]) => (
-    <div key={id} className="carta tesouro"><Emblema id={tipo === 'Missão' ? 'missao' : id} t={40} /><small>{tipo}</small><b>{x.titulo || x.nome}</b>{x.nome && <i>{x.titulo}</i>}<span>{x[texto]}</span></div>
+    <div key={id} className="carta tesouro"><Emblema id={tipo === 'Missão' ? 'missao' : id} t={40} /><small>{tipo}</small><b>{x.nome || x.titulo}</b>{x.nome && <i>{x.titulo}</i>}<span>{x[texto]}</span></div>
   ));
   const variedades = [...variedade('Capitão', CAPITAES, 'poder'), ...variedade('Evento', EVENTOS, 'efeito'), ...variedade('Missão', MISSOES, 'texto')];
   const guia = (k) => (
@@ -66,7 +66,7 @@ export default function Imprimir() {
     <main className="kit">
       <header className="pagina nao-imprime">
         <h1>Jogo de mesa para imprimir</h1>
-        <p>São 44 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
+        <p>São 45 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
         {DEMO ? <p>Nesta demonstração, imprima pelo arquivo PDF que acompanha o projeto.</p>
           : <button type="button" className="forte" onClick={() => window.print()}>Imprimir ou salvar em PDF</button>}
       </header>

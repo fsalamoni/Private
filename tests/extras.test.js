@@ -177,6 +177,16 @@ test('missões: são secretas, valem 1 ponto e cada capitão faz no máximo duas
   assert.equal(t.jogadores[0].missao, null);
 });
 
+test('névoa: o diário não conta o que os navios fazem longe dos seus olhos', () => {
+  const { s } = arena({ mapa: 'nevoa' });
+  const [eu, rival] = s.jogadores;
+  const longe = s.casas.findIndex((v, c) => v < 0 && !casasVistas(s, eu.id).has(c));
+  s.diario.push({ seq: 900, tipo: 'construiu', texto: 'x', quem: rival.id, casa: longe }, { seq: 901, tipo: 'construiu', texto: 'y', quem: eu.id, casa: longe });
+  const seqs = (id) => visao(s, id).diario.map((d) => d.seq);
+  assert.ok(!seqs(eu.id).includes(900) && seqs(eu.id).includes(901));
+  assert.ok(seqs(rival.id).includes(900));
+});
+
 test('editor: o desenho é conferido com frases que apontam o problema', () => {
   const exemplo = desenhoDe(montarMapa([0, 1, 2, 3, 4, 5].map((placa) => ({ placa, face: 'a', giro: 0 })), 18, PLACAS_ARQUIPELAGO));
   assert.equal(validarDesenho(exemplo).vagas, 6);

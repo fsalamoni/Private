@@ -17,6 +17,9 @@ const DISTRACAO = { 1: 45, 2: 18, 3: 0 };
 const distraida = (v, eu) => (v.rodada * 37 + eu.id.charCodeAt(eu.id.length - 1) * 61) % 100 < DISTRACAO[eu.nivel];
 const melhor = (lista, nota) => lista.reduce((a, b) => (a === undefined || nota(b) > nota(a) ? b : a), undefined);
 
+/** Missão que a IA persegue. O Grumete nem lê a carta. */
+const missaoDe = (eu) => (eu.nivel > 1 ? eu.missao?.id : null);
+
 /** Próxima compra que faz sentido guardar cartas para fazer. */
 function objetivo(v, eu) {
   const frota = naviosDe(v, eu.id);
@@ -39,6 +42,11 @@ function comprar(v, eu) {
   const ferido = frota.find((n) => n.vidas === 1);
   if (ferido && podePagar(eu.mao, 'vida')) return { tipo: 'construir', item: 'vida', navio: ferido.id };
   if (guardando) return null;
+  if (missaoDe(eu) === 'armada') { // concentra as peças no navio mais equipado
+    const nau = melhor(frota, (n) => n.canhoes + n.mastros);
+    const item = nau && ['canhao', 'mastro'].find((x) => nau[x === 'canhao' ? 'canhoes' : 'mastros'] < 2 && podePagar(eu.mao, x));
+    if (item) return { tipo: 'construir', item, navio: nau.id };
+  }
   const semCanhao = melhor(frota.filter((n) => n.canhoes < LIMITES.canhoes), (n) => n.vidas * 2 - n.canhoes);
   if (semCanhao && podePagar(eu.mao, 'canhao')) return { tipo: 'construir', item: 'canhao', navio: semCanhao.id };
   const semMastro = melhor(frota.filter((n) => n.mastros < (eu.nivel === 3 ? 2 : 1)), (n) => n.canhoes - n.mastros);
@@ -47,25 +55,27 @@ function comprar(v, eu) {
 }
 
 /** Quanto vale atacar: ganho provável menos o risco de perder vida ou navio. */
-function valorAtaque(v, n, alvo, nivel) {
+function valorAtaque(v, n, alvo, nivel, missao) {
   const risco = nivel === 1 ? 0.1 : n.vidas === 1 ? 1.7 : 0.3;
   if (alvo.navio != null) {
     const o = v.navios.find((x) => x.id === alvo.navio);
     const p = chanceDe(v, n, alvo);
     const lider = pontosDoLado(v, o.dono) >= v.meta - 2 ? 0.5 : 0;
-    return p * ((o.vidas === 1 ? 1.8 : 0.45) + lider) - (1 - p) * risco;
+    return p * ((o.vidas === 1 ? 1.8 + (missao === 'terror' ? 0.8 : 0) : 0.45) + lider) - (1 - p) * risco;
   }
   const i = v.ilhas[alvo.ilha];
   const p = chanceDe(v, n, alvo);
-  return p * (i.dono ? 1.7 : 1.4) * (v.vulcao === i.id ? 1.6 : 1) - (1 - p) * risco; // o Vulcão vale 2 pontos
+  const bonus = (missao === 'fortaleza' && i.caveiras > 1) || (missao === 'imperio' && ilhasDe(v, n.dono).length === 2) ? 0.8 : 0;
+  return p * ((i.dono ? 1.7 : 1.4) * (v.vulcao === i.id ? 1.6 : 1) + bonus) - (1 - p) * risco; // o Vulcão vale 2 pontos
 }
 
 function tarefas(v, eu, n) {
   const out = [];
+  const missao = missaoDe(eu);
   const livre = (c) => c === n.casa || !v.navios.some((x) => x.casa === c);
   for (const i of v.ilhas) {
     if (i.tipo === 'recurso' && v.evento?.id !== 'patrulha' && !(i.dono && (aliados(v, i.dono, eu.id) || emTratado(v, i.dono))) && !n.atacou.includes(`i${i.id}`)) {
-      const nota = valorAtaque(v, n, { ilha: i.id }, eu.nivel);
+      const nota = valorAtaque(v, n, { ilha: i.id }, eu.nivel, missao);
       for (const casa of i.portos) if (livre(casa)) out.push({ casa, nota, acao: { tipo: 'atacar', navio: n.id, alvo: { ilha: i.id } } });
     }
     if (i.tipo === 'mercante' && totalCartas(eu.mao) >= 6) {
@@ -74,13 +84,13 @@ function tarefas(v, eu, n) {
   }
   for (const o of v.navios) {
     if (aliados(v, o.dono, eu.id) || emTratado(v, o.dono) || n.atacou.includes(`n${o.id}`)) continue;
-    const nota = valorAtaque(v, n, { navio: o.id }, eu.nivel);
+    const nota = valorAtaque(v, n, { navio: o.id }, eu.nivel, missao);
     for (const casa of vizinhas(v, o.casa)) {
       if (v.casas[casa] < 0 && livre(casa)) out.push({ casa, nota, acao: { tipo: 'atacar', navio: n.id, alvo: { navio: o.id } } });
     }
   }
   v.xs.forEach((x, k) => {
-    const nota = n.vidas === 1 ? 0.3 : 0.55;
+    const nota = (n.vidas === 1 ? 0.3 : 0.55) + (missao === 'cacador' ? 0.5 : 0);
     const casas = v.casas[x] < 0 ? [x] : vizinhas(v, x).filter((c) => v.casas[c] < 0);
     for (const casa of casas) if (livre(casa)) out.push({ casa, nota, acao: { tipo: 'cavar', navio: n.id, x: k } });
   });
@@ -123,6 +133,11 @@ function negociar(v, eu) {
   const item = objetivo(v, eu);
   const quer = falta(eu, item);
   const extra = sobra(eu, item);
+  if (!quer.length && missaoDe(eu) === 'feirante' && podeBanco(v, eu.id) && totalCartas(eu.mao) >= 5) {
+    const pouco = RECURSOS.filter((r) => v.banco[r] > 0).sort((a, b) => eu.mao[a] - eu.mao[b])[0];
+    const da = maisAbundantes(eu.mao, 2);
+    if (pouco && !da[pouco]) return { tipo: 'banco', da, quer: pouco };
+  }
   if (!quer.length) return null;
   if (podeBanco(v, eu.id) && totalCartas(extra) >= 2 && v.banco[quer[0]] > 0) {
     return { tipo: 'banco', da: maisAbundantes(extra, 2), quer: quer[0] };

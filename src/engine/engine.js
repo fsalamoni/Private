@@ -1007,8 +1007,12 @@ export function aplicar(estado, quem, acao, { rand = Math.random, agora = Date.n
 export function visao(estado, id) {
   const { baralho, tesouros, ...resto } = estado;
   const vistas = casasVistas(estado, id);
+  // Na Névoa, o que acontece com navios longe dos seus olhos não chega ao seu diário.
+  const longe = (d) => ['batalha', 'nevoa', 'construiu', 'kraken'].includes(d.tipo) && d.ilha == null && d.casa != null
+    && !vistas.has(d.casa) && ![d.quem, d.rival].some((x) => x && id && aliados(estado, x, id));
   return {
     ...resto,
+    ...(vistas ? { diario: estado.diario.filter((d) => !longe(d)) } : {}),
     noBaralho: soma(baralho),
     navios: vistas ? estado.navios.filter((n) => vistas.has(n.casa)) : estado.navios,
     jogadores: estado.jogadores.map(({ mao, missao, ...j }) => ({

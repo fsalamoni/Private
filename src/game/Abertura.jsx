@@ -34,7 +34,7 @@ export default function Abertura({ aoFim }) {
     longe.rotation.x = -Math.PI / 2; longe.position.y = -2.5;
     cena.add(mar, longe);
 
-    const navio = criarNavio({ cor: '#c8322a' });
+    const navio = criarNavio({ cor: '#c8322a' }, 'navio');
     navio.montar({ mastros: 2, canhoes: 2, vidas: 3 });
     navio.raiz.scale.setScalar(1.5);
     navio.sombra.visible = false;

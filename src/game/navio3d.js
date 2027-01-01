@@ -1,7 +1,8 @@
 /**
- * Modelo 3D do navio, feito de geometria simples (sem arquivos de modelo).
- * A proa aponta para +X e o convés fica em Y = 0. Usado no mapa e na abertura.
+ * Navio 3D do mapa e da abertura. Nasce de geometria simples e troca pela miniatura
+ * pronta de public/modelos quando ela termina de baixar. A proa aponta para +X.
  */
+import { carregar, copia } from './modelos.js';
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
   Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace,
@@ -71,8 +72,8 @@ function geometrias() {
 
 const panos = new Map();
 /** Textura da vela: pano com listra na cor do dono e rasgos conforme o dano. */
-function pano(cor, faixa, dano, cru) {
-  const chave = `${cor}|${faixa}|${dano}|${cru}`;
+function pano(cor, faixa, dano, cru, glb = false) {
+  const chave = `${cor}|${faixa}|${dano}|${cru}|${glb}`;
   if (panos.has(chave)) return panos.get(chave);
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
@@ -88,6 +89,7 @@ function pano(cor, faixa, dano, cru) {
   });
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
+  t.flipY = !glb; // modelos prontos trazem o UV no padrão glTF
   panos.set(chave, t);
   return t;
 }
@@ -105,7 +107,7 @@ const peca = (g, m, x = 0, y = 0, z = 0) => { const o = new Mesh(g, m); o.positi
  * Cria o navio. `montar({ mastros, canhoes, vidas })` refaz só o que muda durante a partida.
  * `pano` e `faixa` são a cor da vela e da listra; por padrão, pano claro com a cor do dono.
  */
-export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }) {
+export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arquivo = 'navio-mapa') {
   const g = geometrias();
   const raiz = new Group(); // posição no mapa
   const corpo = new Group(); // balanço, adernamento e afundamento
@@ -129,10 +131,43 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }) {
   const bandeiras = [];
   let feito = '';
 
-  function montar({ mastros, canhoes, vidas }) {
+  // A miniatura pronta (public/modelos) toma o lugar deste navio quando termina de baixar; se falhar, ele fica.
+  let pronto = null;
+  let estado = null;
+  let vivo = true;
+  carregar(arquivo).then(() => {
+    if (!vivo) return;
+    pronto = copia(arquivo);
+    const { pintura, vela, bandeira } = pronto.userData.materiais;
+    pintura.color.set(cor); bandeira.color.set(cor);
+    Object.assign(vela, { side: DoubleSide, alphaTest: 0.4 });
+    corpo.clear(); corpo.add(pronto);
+    feito = '';
+    if (estado) montar(estado);
+  }, () => {});
+
+  function montarPronto({ mastros, canhoes, vidas }) {
+    const dano = 3 - Math.max(1, Math.min(3, vidas));
+    const { vela } = pronto.userData.materiais;
+    vela.map = pano(corPano, faixa, dano, !mastros, true);
+    vela.needsUpdate = true;
+    const quanto = { mastreacao: mastros, bandeira: mastros, canhoes, dano };
+    bandeiras.length = 0;
+    pronto.children.forEach((o) => {
+      const m = /^(mastreacao|bandeira|canhoes|dano)_(\d)/.exec(o.name);
+      if (!m) return;
+      o.visible = Number(m[2]) === Math.min(quanto[m[1]], 2);
+      if (o.visible && m[1] === 'bandeira') bandeiras.push(o);
+    });
+  }
+
+  function montar(n) {
+    const { mastros, canhoes, vidas } = n;
+    estado = n;
     const chave = `${mastros}|${canhoes}|${vidas}`;
     if (chave === feito) return;
     feito = chave;
+    if (pronto) { montarPronto(n); return; }
     mutavel.clear();
     bandeiras.length = 0;
     const dano = 3 - Math.max(1, Math.min(3, vidas));
@@ -176,5 +211,10 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }) {
     bandeiras.forEach((b) => { b.rotation.y = Math.sin(t * 5 + fase) * 0.35; });
   }
 
-  return { raiz, corpo, sombra, montar, balancar, descartar: () => { tinta.dispose(); tecido.dispose(); flamula.dispose(); } };
+  return { raiz, corpo, sombra, montar, balancar, descartar: () => {
+      vivo = false;
+      tinta.dispose(); tecido.dispose(); flamula.dispose();
+      if (pronto) Object.values(pronto.userData.materiais).forEach((m) => m.dispose()); // a geometria é de todas as cópias
+    },
+  };
 }

@@ -15,7 +15,8 @@ export function adotar(s, config) { lembrar('config', config); guardar(s); inici
 /** Mesma mesa, mapa novo. */
 export const revancheLocal = () => comecar(lembrado('config'));
 
-export const PAUSA = { batalha: 1900, tesouro: 2800, tempestade: 1800, sorte: 1800, dado: 700, turno: 500 };
+// A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).
+export const PAUSA = { batalha: 3100, tesouro: 3700, tempestade: 1800, sorte: 1800, dado: 1100, turno: 500 };
 
 export function useLocal(inicial, ritmo = 1) {
   const [s, setS] = useState(inicial);
@@ -50,7 +51,7 @@ export function useLocal(inicial, ritmo = 1) {
     // Só espera pelo que é novo no diário; passo de navio sai rápido.
     const novos = s.diario.filter((d) => d.seq > lido.current);
     lido.current = s.seq;
-    const espera = Math.min(2800, Math.max(novos.length ? 420 : 190, ...novos.map((d) => PAUSA[d.tipo] || 420))) * ritmo;
+    const espera = Math.min(3700,Math.max(novos.length ? 420 : 190, ...novos.map((d) => PAUSA[d.tipo] || 420))) * ritmo;
     const t = setTimeout(async () => {
       if (!vivo) return;
       const e = atual.current;

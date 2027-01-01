@@ -9,7 +9,8 @@ import {
   naTempestade, naviosDe, noMercante, podeAmeacar, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, totalCartas,
 } from '../engine/engine.js';
 import Tabuleiro from './Tabuleiro.jsx';
-import { Contador, Custo, Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
+import { Contador, Custo, Dado3D as Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
+import { ajustar, musica, tocar, useAjustes, vibrar } from './som.js';
 import Regras from '../pages/Regras.jsx';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -33,8 +34,77 @@ function useAgora(ligado) {
 
 // ------------------------------------------------------------ o que acabou de acontecer
 
-const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte'];
-/** Mostra batalhas, tesouros, Tempestade e tentativas de sorte, um de cada vez. */
+/** Som e vibração de cada linha nova do diário. Os atrasos acompanham os tiros e o baú da Cena3D. */
+const SOM_DE = {
+  dado: () => tocar('dado'),
+  sorte: () => tocar('dado'),
+  batalha: (d, eu) => {
+    tocar('canhao'); tocar('canhao', 380);
+    tocar(d.venceu ? 'explosao' : 'agua', 450); tocar(d.venceu ? 'agua' : 'explosao', 830);
+    tocar('dado', 750);
+    if (eu && [d.quem, d.rival].includes(eu)) vibrar([60, 300, 90]); // `eu` pode faltar (plateia)
+  },
+  afundou: (d, eu) => { tocar('afundou', 1000); if (d.quem === eu) vibrar([200, 80, 200]); },
+  tesouro: (d, eu) => {
+    tocar('martelo'); tocar('revela', 550);
+    tocar(TESOUROS.find((t) => t.id === d.carta)?.tom === 'ruim' ? 'carta' : 'moeda', 1000);
+    if (d.quem === eu) vibrar(40);
+  },
+  conquista: () => tocar('bandeira', 300),
+  construiu: () => tocar('martelo'),
+  enterrou: () => tocar('moeda'),
+  tempestade: () => tocar('trovao'),
+  turno: (d, eu) => { if (d.quem === eu) { tocar('vez'); vibrar(30); } },
+  troca: () => tocar('carta'),
+  tratado: () => tocar('carta'),
+  roubo: () => tocar('carta'),
+  fim: (d, eu, s) => tocar(!eu || s.fim?.vencedores.includes(eu) ? 'vitoria' : 'derrota', 400), // plateia ouve a fanfarra
+};
+function useSons(s, eu) {
+  const ouvido = useRef(s.seq);
+  useEffect(() => {
+    const novos = s.diario.filter((d) => d.seq > ouvido.current);
+    ouvido.current = s.seq;
+    novos.slice(-4).forEach((d) => SOM_DE[d.tipo]?.(d, eu, s));
+  }, [s, eu]);
+  useEffect(() => { musica(true); return () => musica(false); }, []);
+}
+
+/** Carta que entra na mão sai voando do mapa até o monte dela. */
+function useVoo(mao) {
+  const antes = useRef(mao);
+  useEffect(() => {
+    const a = antes.current;
+    antes.current = mao;
+    if (!a || !mao || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const palco = document.querySelector('.palco')?.getBoundingClientRect();
+    let fila = 0;
+    Object.keys(ZERO).forEach((r) => {
+      const monte = document.querySelector(`.mao .${r}`);
+      const veio = mao[r] - a[r];
+      if (!veio || !palco || !monte?.animate) return;
+      monte.animate([{ scale: 1 }, { scale: 1.22 }, { scale: 1 }], { duration: 320, delay: veio > 0 ? 480 : 0 });
+      if (veio < 0) return;
+      const alvo = monte.getBoundingClientRect();
+      const de = `translate(${palco.left + palco.width / 2 - 17}px, ${palco.top + palco.height / 2 - 24}px)`;
+      for (let i = 0; i < Math.min(veio, 4); i += 1, fila += 1) {
+        const c = document.createElement('i');
+        c.className = `voa ${r}`;
+        document.body.append(c);
+        c.animate([
+          { transform: `${de} rotate(-25deg) scale(.3)`, opacity: 0 },
+          { transform: `${de} translateY(-36px) rotate(8deg) scale(1.15)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(${alvo.left + alvo.width / 2 - 17}px, ${alvo.top - 6}px) scale(.7)`, opacity: 0.9 },
+        ], { duration: 560, delay: fila * 90, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'backwards' }).onfinish = () => c.remove();
+      }
+      tocar('carta', 120);
+    });
+  }, [mao]);
+}
+
+const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte', 'dado'];
+const DURA = { tesouro: 3600, batalha: 3000, dado: 1100 };
+/** Mostra batalhas, tesouros, Tempestade e dados, um de cada vez. */
 function useAcontecimentos(s) {
   const visto = useRef(s.seq);
   const [fila, setFila] = useState([]);
@@ -46,7 +116,7 @@ function useAcontecimentos(s) {
   }, [s]);
   useEffect(() => {
     if (!fila.length) return undefined;
-    const t = setTimeout(() => setFila((f) => f.slice(1)), fila[0].tipo === 'tesouro' ? 2600 : 1700);
+    const t = setTimeout(() => setFila((f) => f.slice(1)), DURA[fila[0].tipo] || 1700);
     return () => clearTimeout(t);
   }, [fila]);
   return [fila[0], () => setFila((f) => f.slice(1))];
@@ -59,17 +129,21 @@ function Acontecimento({ d, s, dispensar }) {
       {d.tipo === 'batalha' && (
         <>
           <span className="lados">
-            <span><Dado n={d.ataque[0]} cor="#c8322a" /><b>+{d.ataque[1]}</b><small>{jogador(s, d.quem).nome}</small></span>
+            <span><Dado n={d.ataque[0]} cor="#c8322a" atraso={700} /><b>+{d.ataque[1]}</b><small>{jogador(s, d.quem).nome}</small></span>
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
-            <span><Dado n={d.defesa[0]} cor="#1c2630" /><b>+{d.defesa[1]}</b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
+            <span><Dado n={d.defesa[0]} cor="#1c2630" atraso={800} /><b>+{d.defesa[1]}</b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
           </span>
           <strong>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}</strong>
         </>
       )}
       {carta && (
-        <span className={`carta-tesouro ${carta.tom}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{jogador(s, d.quem).nome} cavou</small></span>
+        <span className="vira">
+          <span className="verso" aria-hidden="true"><Icone nome="xis" t={72} /></span>
+          <span className={`carta-tesouro ${carta.tom}${carta.fx.saque ? ' rara' : ''}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{jogador(s, d.quem).nome} cavou</small></span>
+        </span>
       )}
-      {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" /></span><strong>{d.texto}</strong></>}
+      {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" atraso={90} /></span><strong>{d.texto}</strong></>}
+      {d.tipo === 'dado' && <><Dado n={d.dado} cor="#1b6a86" /><span className="sr">{d.texto}</span></>}
       {d.tipo === 'tempestade' && <strong>{d.texto}</strong>}
     </button>
   );
@@ -269,6 +343,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [ilhaInicial, setIlhaInicial] = useState(null);
   const [erro, setErro] = useState('');
   const [acont, dispensar] = useAcontecimentos(s);
+  const gosto = useAjustes();
+  useSons(s, euId);
+  useVoo(eu?.mao);
   const agora = useAgora(Boolean(prazo || s.terminaEm) && !s.fim);
   const palco = useRef(null);
 
@@ -383,6 +460,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         <button type="button" aria-pressed={aba === 'diario'} onClick={() => setAba('diario')}>Diário</button>
         {conversa && <button type="button" onClick={() => setAba('conversa')}>Conversa</button>}
         <button type="button" onClick={() => setAba('regras')}>Regras</button>
+        <button type="button" onClick={() => setAba('ajustes')}>Ajustes</button>
         {s.terminaEm && !s.fim && <span className="tempo">Fim em {relogio(s.terminaEm - agora)}</span>}
         {prazo && !s.fim && (agora < prazo ? <span className="tempo">Jogada: {relogio(prazo - agora)}</span>
           : cobrar && decide !== euId && <button type="button" className="forte" onClick={cobrar}>Seguir sem esperar</button>)}
@@ -440,6 +518,14 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {aba === 'diario' && <Janela titulo="Diário de bordo" fechar={() => setAba(null)}><ol className="diario">{[...s.diario].reverse().map((d) => <li key={d.seq} style={{ '--cor': COR[jogador(s, d.quem)?.cor] || '#7d97a5' }}>{d.texto}</li>)}</ol></Janela>}
       {aba === 'conversa' && <Janela titulo="Conversa da mesa" fechar={() => setAba(null)}>{conversa}</Janela>}
       {aba === 'regras' && <Janela titulo="Regras" className="larga" fechar={() => setAba(null)}><Regras embutida /></Janela>}
+      {aba === 'ajustes' && (
+        <Janela titulo="Ajustes" fechar={() => setAba(null)}>
+          {[['som', 'Sons do jogo'], ['musica', 'Música e som do mar'], ['vibra', 'Vibração no celular'], ['tresD', 'Navios e efeitos em 3D']].map(([k, t]) => (
+            <label key={k} className="marcar"><input type="checkbox" checked={gosto[k]} onChange={(e) => ajustar({ [k]: e.target.checked })} /> {t}</label>
+          ))}
+          <p className="nota">Se o jogo ficar lento no seu aparelho, desligue o 3D: o mapa volta ao desenho simples.</p>
+        </Janela>
+      )}
       {s.fim && !acont && !assistindo && (
         <Janela titulo={s.fim.vencedores.includes(euId) ? 'Vitória!' : 'Fim de partida'}>
           <p>{s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>

@@ -3,6 +3,8 @@
  * e, se faltarem, o /__/firebase/init.json que o Firebase Hosting publica sozinho.
  * Sem nenhum dos dois, `conectar()` devolve null e só o modo local funciona.
  */
+import { lembrado, lembrar } from './aparelho.js';
+
 let pronto;
 export const DEMO = import.meta.env.VITE_DEMO === 'true';
 
@@ -26,7 +28,8 @@ export function conectar() {
     const [{ initializeApp }, A, F, X] = await Promise.all([
       import('firebase/app'), import('firebase/auth'), import('firebase/firestore'), import('firebase/functions'),
     ]);
-    const app = initializeApp(cfg);
+    // O número do remetente das notificações é a segunda parte do appId ("1:NÚMERO:web:…").
+    const app = initializeApp({ messagingSenderId: cfg.appId?.split(':')[1], ...cfg });
     const auth = A.getAuth(app);
     const db = F.getFirestore(app);
     const functions = X.getFunctions(app, 'southamerica-east1');
@@ -41,7 +44,24 @@ export function conectar() {
         throw new Error(semRede ? 'O servidor do jogo não respondeu. Confira a internet e tente de novo.' : e.message);
       }
     };
-    return { auth, db, A, F, partida: chamar('partida'), admin: chamar('admin'), excluirConta: chamar('excluirConta') };
+    const partida = chamar('partida');
+    /** Pede permissão, registra o aparelho no serviço de mensagens e avisa o servidor. */
+    const ligarAvisos = async () => {
+      const M = await import('firebase/messaging');
+      if (!(await M.isSupported())) throw new Error('Este navegador não recebe avisos. No iPhone, adicione o jogo à Tela de Início e abra por lá.');
+      if (await Notification.requestPermission() !== 'granted') throw new Error('O navegador bloqueou os avisos. Libere as notificações deste site nas configurações do navegador.');
+      const sw = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+      const token = await M.getToken(M.getMessaging(app), { serviceWorkerRegistration: sw })
+        .catch(() => { throw new Error('Não foi possível ligar os avisos agora. Confira a internet e tente de novo.'); });
+      await partida({ op: 'aparelho', token, ligar: true });
+      lembrar('push', token);
+    };
+    const desligarAvisos = async () => {
+      await partida({ op: 'aparelho', token: lembrado('push'), ligar: false });
+      lembrar('push', null);
+    };
+    return { auth, db, A, F, partida, ligarAvisos, desligarAvisos, admin: chamar('admin'), excluirConta: chamar('excluirConta') };
   })();
   return pronto;
 }

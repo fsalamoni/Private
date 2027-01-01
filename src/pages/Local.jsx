@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { jogador } from '../engine/engine.js';
-import { capituloEmJogo, comecar, partidaSalva, useLocal } from '../game/local.js';
+import { visualLocal } from '../core/aparelho.js';
+import { capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
 import { concluir } from '../game/campanha.js';
@@ -52,7 +54,7 @@ export function Nova() {
   const jogar = (e) => {
     e.preventDefault();
     const js = lugares.slice(0, v.vagas).map((l, i) => ({
-      id: `j${i}`, nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
+      id: `j${i}`, ...(i === 0 && l.tipo === 'gente' && { visual: visualLocal() }), nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
     }));
     if (js.every((j) => j.ia)) { setErro('Deixe pelo menos um lugar para uma pessoa.'); return; }
     const { mapa, desenho, capitaes, eventos, missoes } = v;
@@ -85,10 +87,10 @@ export function Nova() {
   );
 }
 
-function Partida({ inicial }) {
+function Partida({ inicial, outra }) {
   const ir = useNavigate();
   const [ritmo, setRitmo] = useState(1);
-  const { s, eu, agir, cortina, abrir } = useLocal(inicial, ritmo);
+  const { s, eu, agir, cortina, abrir, novas } = useLocal(inicial, ritmo);
   const [capitulo] = useState(capituloEmJogo);
   const venceu = Boolean(s.fim?.vencedores.includes(eu));
   useEffect(() => { if (venceu && capitulo != null) concluir(capitulo); }, [venceu, capitulo]);
@@ -100,12 +102,13 @@ function Partida({ inicial }) {
   }
   return (
     <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
+      fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );
 }
 
 export function Local() {
-  const [inicial] = useState(partidaSalva);
+  const [{ inicial, n }, setMesa] = useState(() => ({ inicial: partidaSalva(), n: 0 }));
   if (!inicial) return <Navigate to="/nova" replace />;
-  return <Partida inicial={inicial} />;
+  return <Partida key={n} inicial={inicial} outra={(nova) => setMesa({ inicial: nova, n: n + 1 })} />;
 }

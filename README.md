@@ -18,8 +18,20 @@ Sem Firebase configurado, tudo o que é local funciona e as telas online avisam 
 | Comando | O que confere |
 | --- | --- |
 | `npm test` | Regras, partidas inteiras entre IAs em todos os modos e força dos níveis |
-| `npm run test:servidor` | Salas, painel e regras do Firestore, no emulador (precisa de `npm i -g firebase-tools` e Java 25) |
+| `npm run test:servidor` | Salas, amigos, torneios, temporadas, painel e regras do Firestore, no emulador (precisa de `npm i -g firebase-tools` e Java 25) |
 | `node scripts/duelo-ia.mjs` | Porcentagem de vitórias entre níveis de IA |
+
+## Motivos para voltar
+
+- **Tutorial** (`/tutorial`): uma partida de verdade com lições. O roteiro está em `src/game/tutorial.js`.
+- **Conquistas e visuais** (`src/engine/premios.js`): contra a IA valem no aparelho. Online valem na conta, em partidas com pelo menos duas pessoas até o fim.
+- **Temporadas**: cada mês, no horário de Brasília. Vitória vale 3 pontos e jogar até o fim vale 1. A faxina diária fecha o mês e dá a bandeira Coroa aos três primeiros.
+- **Amigos, convites e revanche** (`functions/social.js`).
+- **Torneios** (`functions/torneios.js`): mata-mata de 3 a 32 capitães. A cada 5 minutos o servidor joga por quem estourou o tempo.
+- **Replay e plateia**: o servidor grava só a visão pública, comprimida, em `partidas/{id}/lances`. Salas públicas podem ser assistidas.
+- **Avisos**: o sino funciona com o jogo aberto. Com ele fechado, usa Firebase Cloud Messaging e `public/sw.js`. No iPhone, só com o jogo na Tela de Início.
+
+O emulador não entrega notificação. Depois de publicar, ligue os avisos em um aparelho e confira se chegam com o jogo fechado.
 
 ## Ligar o modo online
 
@@ -39,10 +51,21 @@ Para publicar pelo GitHub, configure os segredos listados em `.github/workflows/
 | `src/engine` | Regras, dados do jogo e IA. Sem tela e sem rede. As variedades (mapas, capitães, eventos e missões) ficam em `extras.js` e só valem quando ligadas |
 | `src/game` | Mesa, tabuleiro, partida local, visual dos mapas (`Tema.jsx`) e capítulos da campanha (`campanha.js`) |
 | `src/pages` | Páginas do site, campanha, editor de mapas e painel |
-| `src/core` | Firebase, conta e perfil |
-| `functions` | Servidor: partidas, painel, exclusão de conta e faxina |
+| `src/core` | Firebase, conta, perfil, amigos, avisos e o que fica guardado no aparelho |
+| `functions` | Servidor: partidas, amigos, torneios, avisos, painel, exclusão de conta e faxina |
 | `firestore.rules` | O que cada pessoa pode ler e gravar |
 | `scripts` | PDF do tabuleiro (`npm run kit`) e demonstração em arquivo único (`npm run build:demo`) |
+
+## 3D, animações e som
+
+| Arquivo | O que faz |
+| --- | --- |
+| `src/game/navio3d.js` | Modelo do navio em three.js, feito de geometria simples. Mastros, canhões e vidas mudam o desenho |
+| `src/game/Cena3D.jsx` | Camada transparente sobre o mapa: navios, tiros, fumaça, naufrágio e baú. Só lê o estado e o diário |
+| `src/game/Abertura.jsx` | Cena de abertura da página inicial. Passa uma vez por visita e pode ser pulada |
+| `src/game/som.js` | Sons, música e vibração, sintetizados com Web Audio, e os ajustes da pessoa |
+
+O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.
 
 ## Antes de abrir ao público
 

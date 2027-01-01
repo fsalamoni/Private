@@ -1,0 +1,52 @@
+/* Tutorial, conquistas, amigos, torneios, avisos e replay. Usa as cores e letras de styles.css. */
+
+.abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; } .abas button { background: none; } .abas [aria-pressed=true] { background: var(--casco2); border-color: var(--ouro); }
+.linha { display: flex; gap: 8px; } .linha button { flex: none; }
+.destaque { background: var(--casco); border-radius: 14px; padding: 4px 16px; } .destaque li { border: 0; }
+.bandeirinha { flex: none; display: block; }
+
+/* avisos */
+.sino { position: relative; padding: 0; width: 44px; background: none; border-color: transparent; }
+.sino b { position: absolute; top: 2px; right: 0; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--sangue); color: #fff; font-size: .75rem; line-height: 20px; }
+.toque-aviso { position: fixed; z-index: 8; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(460px, 100vw - 24px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border: 1px solid var(--ouro); border-radius: 14px; background: var(--casco); box-shadow: 0 10px 40px rgb(0 0 0 / .6); animation: subir .25s ease-out; }
+.toque-aviso span { flex: 1; } @keyframes subir { from { transform: translateY(24px); opacity: 0; } }
+
+/* conquistas e visual do navio */
+.estaleiro-visual { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; } .estaleiro-visual > svg { width: 100%; height: auto; border-radius: 20px; background: radial-gradient(circle at 50% 60%, #1f5a73, var(--casco) 75%); } .estaleiro-visual h2 { margin-top: 0; }
+.visuais { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); } .visuais button { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 10px 6px; font-size: .9375rem; line-height: 1.2; } .visuais small { font-weight: 400; line-height: 1.25; }
+.visuais button:disabled { opacity: 1; background: none; border-style: dashed; } .visuais button:disabled svg { opacity: .35; filter: grayscale(1); }
+.conquistas { list-style: none; padding: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; }
+.conquistas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 2px 12px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--casco); }
+.conquistas li > :is(b, span, small:not(.conta)) { grid-column: 1 / -1; } .conquistas li > span { font-size: .9375rem; color: var(--papel2); align-self: start; } .conquistas small:not(.conta) { color: var(--ouro); }
+.conquistas .feita { background: #40350f; } .conquistas .feita b { color: var(--ouro); } .conquistas .feita span { color: var(--papel); }
+progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--noite); } progress::-webkit-progress-bar { background: var(--noite); } progress::-webkit-progress-value { background: var(--ouro); border-radius: 4px; } progress::-moz-progress-bar { background: var(--ouro); }
+.novas { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; } .novas li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #40350f; } .novas small { display: block; }
+.janela .botoes + .forte { width: 100%; margin-top: 10px; }
+
+/* torneios */
+.inscritos { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 4px 20px; } .inscritos li { display: flex; align-items: center; gap: 12px; padding: 8px 0; } .inscritos b { flex: 1; }
+.campeao { display: flex; align-items: center; gap: 18px; padding: 18px; margin-bottom: 20px; border-radius: 18px; background: #40350f; } .campeao div { flex: 1; } .campeao :is(h2, p) { margin: 0; }
+.chave { display: flex; gap: 22px; overflow-x: auto; margin: 20px 0; padding-bottom: 8px; scroll-snap-type: x proximity; } .chave section { flex: 0 0 min(270px, 76vw); display: flex; flex-direction: column; justify-content: space-around; gap: 12px; scroll-snap-align: start; } .chave h3 { margin: 0; flex: none; }
+.chave article { display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--casco); } .chave .minha { outline: 2px solid var(--ouro); outline-offset: -2px; } .chave article > div { display: flex; align-items: center; gap: 8px; } .chave .fora { opacity: .6; } .chave article a { min-height: 32px; display: inline-flex; align-items: center; }
+
+/* tutorial: a lição em cima, a mesa de verdade embaixo */
+.com-guia { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); } .com-guia .mesa { height: 100%; }
+.licao { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: center; padding: 12px max(14px, calc(50vw - 560px)); background: #f6eedb; color: #2a1a02; }
+.licao h1 { font-size: 1.3rem; margin: 0; } .licao h1:focus { outline: none; } .licao p { grid-column: 1; margin: 0; line-height: 1.4; } .licao > button, .licao > .botoes { grid-column: 2; grid-row: 2 / 4; }
+.licao .botao:not(.forte) { background: none; border-color: #7a5206; }
+.progresso { grid-column: 1 / -1; display: flex; gap: 4px; margin-bottom: 6px; } .progresso i { flex: 1; height: 4px; border-radius: 2px; background: #cdbd93; } .progresso .feito { background: #7a5206; }
+.com-guia[data-brilho=acao] .convés > .forte, .com-guia[data-brilho=agora] .agora > button, .com-guia[data-brilho=mao] .mao,
+.com-guia[data-brilho=canhao] .estaleiro > :nth-child(2), .com-guia[data-brilho=enterrar] .estaleiro > :nth-child(5) { outline: 3px solid var(--ouro); outline-offset: 2px; border-radius: 10px; animation: chamar 1s infinite alternate; }
+.com-guia .foco { animation: pulso .7s infinite alternate; } @keyframes chamar { to { outline-color: #fff; } }
+
+/* replay */
+.filme { display: grid; gap: 8px; } .filme input { padding: 0; border: 0; background: none; accent-color: var(--ouro); } .filme .fileira { display: grid; grid-template-columns: 1fr 1fr; } .filme .fileira button { padding: 8px 10px; } .filme .forte { order: -1; grid-column: 1; } .filme .fileira :last-child { order: -1; }
+
+@media (max-width: 1020px) { .topo nav { order: 3; width: calc(100% + 16px); margin: 0 -8px; gap: 0; scrollbar-width: none; } .topo nav a { flex: none; } }
+@media (max-width: 760px) {
+  .estaleiro-visual { grid-template-columns: minmax(0, 1fr); gap: 16px; } .estaleiro-visual > svg { width: 150px; justify-self: center; }
+  .licao { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 10px; } .licao h1 { font-size: 1.1rem; } .licao p { font-size: .9375rem; } .licao > button, .licao > .botoes { grid-column: 1; grid-row: auto; margin-top: 6px; } .licao > .botoes { flex-wrap: nowrap; gap: 8px; } .licao .botoes > * { flex: 1 1 auto; padding: 6px 8px; font-size: .875rem; white-space: nowrap; }
+  .com-guia .mesa { grid-template-rows: max-content minmax(150px, 1fr) max-content auto; } .com-guia .convés { min-height: 0; max-height: 252px; }
+}
+@media (max-width: 760px) and (max-height: 720px) { .com-guia .dica { display: none; } .licao p { font-size: .875rem; } }
+.barra-salas form button { flex: none; white-space: nowrap; }

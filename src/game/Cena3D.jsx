@@ -279,7 +279,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     aoMata(true);
   }
   let fechada = false;
-  carregar('ilhas', 'pecas').then(() => { if (fechada) return; prontas = true; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas); plantar(); }, () => {});
+  carregar('ilhas', 'pecas').then(() => { if (fechada) return; prontas = true; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas, tintas); plantar(); }, () => {});
 
   // ---------------------------------------------------------------- estado → cena
   const maisPerto = (dono, alvo) => {
@@ -339,7 +339,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     estado = s;
     deitado = emPe;
     tintas = cores;
-    if (vista.ligada) vista.montar(s, emPe, caixa, prontas);
+    if (vista.ligada) vista.montar(s, emPe, caixa, prontas, cores);
     plantar();
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');

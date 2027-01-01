@@ -89,7 +89,7 @@ export const Terra = memo(({ s, deitado, semMata }) => {
         const x = Math.max(ax, bx);
         const y = Math.max(ay, by);
         return (
-          <g key={m} strokeLinecap="round" strokeWidth="7">
+          <g key={m} className="base" strokeLinecap="round" strokeWidth="7">
             <path d={vert ? `M${x} ${y + 4}v${U - 8}` : `M${x + 4} ${y}h${U - 8}`} stroke="#e2c78a" />
             <path d={vert ? `M${x} ${y + 5}v${U - 10}` : `M${x + 5} ${y}h${U - 10}`} stroke="#7a5a3a" strokeWidth="3.500" strokeDasharray="4 5" />
           </g>
@@ -208,7 +208,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         const cor = i.dono && cores[i.dono];
         const w = 8 + i.caveiras * 10;
         return (
-          <g key={i.id} transform={`translate(${x + 20} ${y + 20})`}>
+          <g key={i.id} className="base" transform={`translate(${x + 20} ${y + 20})`}>
             {cor && <g className="bandeira"><path d="M0-4v-24" stroke="#2c1708" strokeWidth="2" /><path d="M1-28h21l-4 7 4 7H1z" fill={cor} stroke="#14202a" strokeWidth="1" />
               <g transform="translate(2.500 -27) scale(.5)"><Simbolo visual={visual(i.dono)} cor="#14202a" /></g></g>}
             <rect x={-w / 2} y="-7" width={w} height="14" rx="7" fill="#7a1f18" stroke={cor || '#ffe7a6'} strokeWidth="1.500" />

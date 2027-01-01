@@ -1,0 +1,61 @@
+/** Ajustes do aparelho: som, imagem, leitura, avisos e instalação. Não precisa de conta. */
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { NoAparelho } from '../core/avisos.jsx';
+import { useConta } from '../core/conta.jsx';
+import { daParaInstalar, instalar } from '../core/instalar.js';
+import { Janela } from '../game/pecas.jsx';
+import { ajustar, useAjustes } from '../game/som.js';
+
+const TEXTO = { normal: 'Normal', grande: 'Grande', maior: 'Maior' };
+
+/** Os mesmos controles na página e na janela de Ajustes da mesa. */
+export function Controles() {
+  const gosto = useAjustes();
+  const caixa = (k, t, nota) => (
+    <label key={k} className="marcar"><input type="checkbox" checked={Boolean(gosto[k])} onChange={(e) => ajustar({ [k]: e.target.checked })} /><span>{t}{nota && <small>{nota}</small>}</span></label>
+  );
+  return (
+    <div className="controles">
+      <section><h3>Som</h3>
+        {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</section>
+      <section><h3>Imagem</h3>
+        {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}
+        {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</section>
+      <section><h3>Leitura</h3>
+        <div className="escolhas" role="radiogroup" aria-label="Tamanho da letra">{Object.entries(TEXTO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={gosto.texto === k} onClick={() => ajustar({ texto: k })}>{t}</button>)}</div>
+        {caixa('contraste', 'Mais contraste', 'Textos e contornos mais fortes.')}
+        {caixa('marcas', 'Número em cada navio e ilha', 'Ajuda quem confunde cores a ver de quem é.')}</section>
+    </div>
+  );
+}
+
+function Instalar() {
+  const [da, setDa] = useState(daParaInstalar);
+  useEffect(() => { const f = () => setDa(true); window.addEventListener('mare:instalar', f); return () => window.removeEventListener('mare:instalar', f); }, []);
+  if (matchMedia('(display-mode: standalone)').matches) return <p>O jogo já está instalado neste aparelho.</p>;
+  if (da) return <button type="button" onClick={async () => { await instalar(); setDa(false); }}>Instalar o jogo</button>;
+  return <p>No menu do navegador, escolha "Instalar aplicativo" ou "Adicionar à tela inicial". O jogo abre em tela cheia, como um app.</p>;
+}
+
+export default function Ajustes() {
+  const { perfil } = useConta();
+  const [limpar, setLimpar] = useState(false);
+  const apagar = () => { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); window.location.reload(); };
+  return (
+    <main className="pagina estreita">
+      <h1>Ajustes</h1>
+      <p>Valem neste aparelho, com ou sem conta.</p>
+      <Controles />
+      <h2>Avisos</h2>
+      {perfil ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>Entre na sua conta</Link> para receber aviso quando for a sua vez.</p>}
+      <h2>Instalar</h2><Instalar />
+      <h2>Dados neste aparelho</h2>
+      <p>A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas sem conta ficam guardados só aqui.</p>
+      <button type="button" onClick={() => setLimpar(true)}>Apagar dados deste aparelho</button>
+      {limpar && <Janela titulo="Apagar dados deste aparelho" fechar={() => setLimpar(false)}>
+        <p>Somem a partida salva, a campanha, seus mapas, as conquistas sem conta e estes ajustes. Sua conta online não muda. Não tem volta.</p>
+        <div className="botoes"><button type="button" onClick={() => setLimpar(false)}>Cancelar</button><button type="button" className="perigo" onClick={apagar}>Apagar tudo daqui</button></div></Janela>}
+    </main>
+  );
+}

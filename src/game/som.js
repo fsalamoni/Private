@@ -7,11 +7,20 @@ import { useSyncExternalStore } from 'react';
 // ------------------------------------------------------------ ajustes da pessoa
 const CHAVE = 'mare:ajustes:v1';
 const calmo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo };
+let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false };
 try { ajustes = { ...ajustes, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { /* sem armazenamento: vale o padrão */ }
 const ouvintes = new Set();
+/** Leitura e movimento viram atributos do <html>, e o CSS faz o resto. */
+function pintar() {
+  if (typeof document === 'undefined') return;
+  Object.assign(document.documentElement.dataset, { texto: ajustes.texto, contraste: ajustes.contraste, calmo: ajustes.calmo });
+}
+pintar();
+/** A pessoa pediu menos movimento, aqui ou no sistema. */
+export const querCalma = () => ajustes.calmo || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function ajustar(x) {
   ajustes = { ...ajustes, ...x };
+  pintar();
   try { localStorage.setItem(CHAVE, JSON.stringify(ajustes)); } catch { /* idem */ }
   if (!ajustes.musica) pararMusica(); else if (tocando) musica(true);
   ouvintes.forEach((f) => f());

@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES } from './engine/data.js';
-import { abrirMesa, apagar, assentoDe, cobrarSistema, inteiro, novoCodigo } from './partidas.js';
+import { abrirMesa, apagar, assentoDe, cobrarSistema, inteiro, novoCodigo, variedade } from './partidas.js';
 import { avisar } from './social.js';
 
 const nega = (msg, codigo = 'failed-precondition') => { throw new HttpsError(codigo, msg); };
@@ -22,7 +22,7 @@ export async function criarTorneio(db, perfil, d) {
   await ref.set({
     codigo: novoCodigo(), nome: String(d.nome || `Torneio de ${perfil.nome}`).trim().slice(0, 40), dono: perfil.uid, publico: d.publico !== false,
     vagas: inteiro(d.vagas, MINIMO, 32, 8), porMesa: inteiro(d.porMesa, 2, 4, 2), meta: inteiro(d.meta, 5, 25, 10),
-    tempoTurno: inteiro(d.tempoTurno, 30, 86400, 86400),
+    tempoTurno: inteiro(d.tempoTurno, 30, 86400, 86400), ...variedade(d),
     status: 'inscricoes', fase: 0, mesas: [], campeao: null, membros: [perfil.uid], inscritos: [inscrito(perfil)],
     criadoEm: FieldValue.serverTimestamp(), atualizadoEm: FieldValue.serverTimestamp(),
   });
@@ -81,7 +81,7 @@ function montarFase(tx, db, ref, t, gente, fase) {
     }
     const nome = `${t.nome}: ${final ? 'final' : `fase ${fase}, mesa ${k + 1}`}`.slice(0, 60);
     const mesa = abrirMesa(tx, db, {
-      nome, publica: t.publico, modo: 'livre', vagas: g.length, meta: t.meta, minutos: 0, tempoTurno: t.tempoTurno, dono: t.dono, torneio: ref.id,
+      nome, publica: t.publico, modo: 'livre', vagas: g.length, meta: t.meta, minutos: 0, tempoTurno: t.tempoTurno, dono: t.dono, torneio: ref.id, ...variedade(t),
       membros: uids, assentos: g.map((x, i) => ({ id: x.uid, nome: x.nome, avatar: x.avatar, visual: x.visual, cor: CORES[i].id, ia: false })),
     });
     for (const u of uids) avisar(tx, db, u, 'torneio', `${ref.id}-${fase}`, `Sua mesa começou: "${nome}".`, { url: `/sala/${mesa}` });

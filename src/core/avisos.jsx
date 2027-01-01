@@ -4,8 +4,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { Janela } from '../game/pecas.jsx';
 import { lembrado, lembrar } from './aparelho.js';
 import { useConta } from './conta.jsx';
+import { tituloDe } from './titulos.js';
 
 const Ctx = createContext({ vezes: [], avisos: [] });
+export const useAvisos = () => useContext(Ctx);
 
 export function ProvedorAvisos({ children }) {
   const { fb, uid, perfil } = useConta();
@@ -48,7 +50,12 @@ export function ProvedorAvisos({ children }) {
   }, [vezes, avisos]);
   useEffect(() => { if (!toque) return undefined; const t = setTimeout(() => setToque(null), 9000); return () => clearTimeout(t); }, [toque]);
 
-  useEffect(() => { document.title = vezes.length ? `(${vezes.length}) Sua vez, capitão` : 'Maré de Saque'; }, [vezes.length]);
+  useEffect(() => { document.title = vezes.length ? `(${vezes.length}) Sua vez, capitão` : tituloDe(pathname); }, [vezes.length, pathname]);
+
+  // Abriu a sala do convite ou do lembrete: o aviso já cumpriu o papel.
+  useEffect(() => {
+    for (const a of avisos) if (a.url === pathname && ['convite', 'sala', 'revanche'].includes(a.tipo)) fb.F.deleteDoc(fb.F.doc(fb.db, 'avisos', a.id)).catch(() => {});
+  }, [avisos, pathname, fb]);
 
   // Quem já está na tela de que o aviso fala não precisa mais dele.
   useEffect(() => {
@@ -72,7 +79,7 @@ export function ProvedorAvisos({ children }) {
   );
 }
 
-function NoAparelho() {
+export function NoAparelho() {
   const { fb } = useConta();
   const [ligado, setLigado] = useState(() => Boolean(lembrado('push')));
   const [erro, setErro] = useState('');

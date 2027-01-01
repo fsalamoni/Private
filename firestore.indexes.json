@@ -1,5 +1,6 @@
 {
   "indexes": [
+    { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "membros", "arrayConfig": "CONTAINS" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "atualizadaEm", "order": "DESCENDING" }] },
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "membros", "arrayConfig": "CONTAINS" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "codigo", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publica", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },

@@ -39,7 +39,7 @@ const corLivre = (assentos) => CORES.find((c) => !assentos.some((a) => a.cor ===
 /** O que toda sala recém-aberta tem, venha de "Criar sala" ou de uma revanche. */
 const salaVazia = (perfil) => ({
   codigo: novoCodigo(), status: 'sala', dono: perfil.uid, membros: [perfil.uid], convidados: [], assentos: [assentoDe(perfil, CORES[0].id)],
-  visao: null, prazo: null, versao: 0, vencedores: [], criadaEm: FieldValue.serverTimestamp(), atualizadaEm: FieldValue.serverTimestamp(),
+  expulsos: [], visao: null, prazo: null, versao: 0, vencedores: [], criadaEm: FieldValue.serverTimestamp(), atualizadaEm: FieldValue.serverTimestamp(),
 });
 
 async function conferirLimite(db, perfil) {
@@ -50,25 +50,39 @@ async function conferirLimite(db, perfil) {
   if (abertas.docs.filter((x) => !x.data().torneio).length >= 3) nega('Você já está em 3 partidas abertas. Termine ou saia de uma delas.');
 }
 
-export async function criar(db, perfil, d) {
-  await conferirLimite(db, perfil);
+/** Mapa e variedades pedidos pelo cliente, só com o que existe. Mapa desenhado é conferido à parte, em `criar`. */
+export const variedade = (d) => ({
+  mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+});
+
+const montar = (p) => novaPartida({
+  modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
+  mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+}, rand);
+
+/** As regras da sala, conferidas. Servem para criar e para mudar depois. */
+export function opcoesDaSala(perfil, d) {
   const modo = Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
   const vagas = MODOS[modo].jogadores.includes(d.vagas) ? d.vagas : MODOS[modo].jogadores[0];
   // Mapa do editor: o servidor confere de novo, porque o desenho vem do cliente.
   let desenho = null;
   if (d.desenho) { try { validarDesenho(d.desenho); desenho = d.desenho; } catch (e) { nega(e instanceof TypeError ? 'Mapa inválido.' : e.message); } }
-  const ref = db.collection('partidas').doc();
-  await ref.set({
-    ...salaVazia(perfil),
-    mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', desenho,
-    capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
+  return {
+    ...variedade(d), desenho,
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
     modo, vagas,
     meta: inteiro(d.meta, 5, 25, MODOS[modo].meta),
     minutos: inteiro(d.minutos, 0, 180, 0),
     tempoTurno: inteiro(d.tempoTurno, 30, 86400, perfil.config.tempoTurno || 120),
-  });
+  };
+}
+
+export async function criar(db, perfil, d) {
+  const opcoes = opcoesDaSala(perfil, d);
+  await conferirLimite(db, perfil);
+  const ref = db.collection('partidas').doc();
+  await ref.set({ ...salaVazia(perfil), ...opcoes });
   return { id: ref.id };
 }
 
@@ -108,7 +122,9 @@ export async function entrar(db, perfil, { id, codigo }) {
     if (p.membros.includes(perfil.uid)) return { id: ref.id };
     if (id && !p.publica && !p.convidados?.includes(perfil.uid)) nega('Esta sala é privada. Entre com o código.', 'permission-denied');
     if (p.status !== 'sala') nega('A partida já começou.');
+    if (p.expulsos?.includes(perfil.uid)) nega('Quem criou a sala tirou você dela.', 'permission-denied');
     if (p.assentos.length >= p.vagas) nega('A sala está cheia.');
+    if (p.assentos.length + 1 === p.vagas) avisar(tx, db, p.dono, 'sala', ref.id, `"${p.nome}" encheu. Já dá para zarpar.`, { url: `/sala/${ref.id}` });
     tx.update(ref, {
       membros: [...p.membros, perfil.uid], assentos: [...p.assentos, assentoDe(perfil, corLivre(p.assentos))],
       atualizadaEm: FieldValue.serverTimestamp(),
@@ -120,7 +136,7 @@ export async function entrar(db, perfil, { id, codigo }) {
 const SISTEMA = Symbol('relógio do servidor');
 
 /** Lê a sala dentro da transação e confere se quem chama participa. */
-async function ler(tx, db, uid, id) {
+export async function ler(tx, db, uid, id) {
   const ref = db.doc(`partidas/${String(id || '-')}`);
   const p = (await tx.get(ref)).data() || nega('Sala não encontrada.', 'not-found');
   if (uid !== SISTEMA && !p.membros.includes(uid)) nega('Você não participa desta partida.', 'permission-denied');
@@ -130,17 +146,18 @@ async function ler(tx, db, uid, id) {
 export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(async (tx) => {
   const { ref, p } = await ler(tx, db, perfil.uid, id);
   if (p.dono !== perfil.uid || p.status !== 'sala') nega('Só quem criou a sala muda os lugares, antes de começar.');
-  let { assentos, membros } = p;
+  let { assentos, membros, expulsos = [] } = p;
   if (remover) {
     if (remover === perfil.uid) nega('Use "Sair da sala".');
     assentos = assentos.filter((a) => a.id !== remover);
+    if (membros.includes(remover)) expulsos = [...expulsos, remover].slice(-50); // não volta pela lista nem pelo código
     membros = membros.filter((m) => m !== remover);
   } else {
     if (assentos.length >= p.vagas) nega('A sala está cheia.');
     const nome = NOMES_IA.find((n) => !assentos.some((a) => a.nome === n));
     assentos = [...assentos, { id: `ia-${randomUUID().slice(0, 8)}`, nome, avatar: 0, cor: corLivre(assentos), ia: true, nivel: inteiro(nivel, 1, 3, 2) }];
   }
-  tx.update(ref, { assentos, membros, atualizadaEm: FieldValue.serverTimestamp() });
+  tx.update(ref, { assentos, membros, expulsos, atualizadaEm: FieldValue.serverTimestamp() });
   return { ok: true };
 });
 
@@ -232,7 +249,7 @@ export function abrirMesa(tx, db, d) {
     codigo: novoCodigo(), convidados: [], versao: 0, criadaEm: FieldValue.serverTimestamp(), ...d,
   };
   tx.set(ref, p);
-  const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
+  const s = montar(p);
   const fita = [quadro(null, s)];
   gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return ref.id;
@@ -244,12 +261,7 @@ export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
   if (p.status !== 'sala') nega('A partida já começou.');
   if (!MODOS[p.modo].jogadores.includes(p.assentos.length)) nega('Complete os lugares deste modo antes de começar.');
   let s;
-  try {
-    s = novaPartida({
-      modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
-      mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
-    }, rand);
-  } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
+  try { s = montar(p); } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
   const fita = [quadro(null, s)];
   gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return { ok: true };

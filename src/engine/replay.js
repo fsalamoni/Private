@@ -1,16 +1,19 @@
 /**
  * Replay: a partida guardada como uma fita de quadros. Cada quadro tem só o que
  * mudou na visão PÚBLICA, então a fita nunca carrega mão nem baralho, e não depende
- * da versão das regras para ser vista depois.
+ * da versão das regras para ser vista depois. Exceção: na Névoa a fita mostra a frota
+ * inteira, e por isso o servidor só a libera quando a partida acaba (firestore.rules).
  */
 import { visao } from './engine.js';
 
 const FORA = ['diario', 'feitos']; // o diário entra só com as linhas novas
 
+const aberta = (s) => visao(s.mapa === 'nevoa' ? { ...s, revelada: true } : s, null);
+
 /** Diferença entre dois estados completos. Sem `antes`, é o quadro inicial inteiro. */
 export function quadro(antes, depois) {
-  const a = antes ? visao(antes, null) : {};
-  const b = visao(depois, null);
+  const a = antes ? aberta(antes) : {};
+  const b = aberta(depois);
   const q = {};
   for (const k of Object.keys(b)) {
     if (!FORA.includes(k) && (!antes || JSON.stringify(a[k]) !== JSON.stringify(b[k]))) q[k] = b[k];

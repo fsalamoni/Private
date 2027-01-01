@@ -1,9 +1,9 @@
 /** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
 import { coord, LINHAS } from '../engine/engine.js';
 import { paleta, Tema } from './Tema.jsx';
 import { Simbolo, velaDe } from './visuais.jsx';
-import { useAjustes } from './som.js';
+import { ajustar, useAjustes } from './som.js';
 
 const Cena3D = lazy(() => import('./Cena3D.jsx'));
 export const U = 40;
@@ -173,14 +173,18 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
     return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}` : ''}${n ? `, navio de ${dono}` : ''}`;
   };
   const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
-  const { tresD, marcas } = useAjustes();
+  const { tresD, marcas, vista } = useAjustes();
+  const desenho = useRef(null);
   const [pronto, setPronto] = useState(false);
   const [mata, setMata] = useState(false); // as árvores 3D já estão no mapa: as desenhadas saem
   const vb = { x: -M, y: -M, w: W + 2 * M, h: H + 2 * M };
+  const livre = tresD && pronto && vista; // vista 3D que gira: o mapa desenhado some e vira a pele do relevo
+  // o toque na vista livre aciona a mesma casa do mapa desenhado
+  const tocar3d = (c) => desenho.current?.querySelector(`[data-casa="${c}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
   return (
-    <div className="tabuleiro-caixa">
-    <svg className="tabuleiro" viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
+    <div className={livre ? 'tabuleiro-caixa livre' : 'tabuleiro-caixa'}>
+    <svg ref={desenho} className="tabuleiro" viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
       <Filtros tema={s.mapa} />
       <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
       <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
@@ -255,8 +259,13 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         );
       })}
     </svg>
-    {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} /></Suspense>}
-    {marcas && <Marcas s={s} cores={cores} p={p} vb={vb} />}
+    {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} livre={livre} svg={desenho} aoCasa={tocar3d} /></Suspense>}
+    {tresD && pronto && (
+      <button type="button" className="vista" aria-pressed={Boolean(vista)} onClick={() => ajustar({ vista: !vista })}
+        title={vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>{vista ? 'Vista de cima' : 'Vista 3D'}</button>
+    )}
+    {livre && <p className="vista-dica">Arraste para girar. Dois dedos ou a roda do mouse aproximam.</p>}
+    {marcas && !livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </div>
   );
 }

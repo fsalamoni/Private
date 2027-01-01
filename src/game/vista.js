@@ -1,0 +1,558 @@
+/**
+ * Vista 3D livre do mapa: relevo das ilhas com o mapa desenhado por cima, câmera que a pessoa
+ * gira, inclina e aproxima, e o cenário em volta do tabuleiro (mar aberto, moldura, rosa dos ventos,
+ * destroços, gaivotas). O mapa em SVG segue sendo a fonte de tudo o que se lê: ele é fotografado
+ * e estendido sobre o relevo, então nada de informação se perde ao trocar de vista.
+ */
+import {
+  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
+} from 'three';
+import { LINHAS } from '../engine/engine.js';
+import { carregar, copia } from './modelos.js';
+import { criarNavio } from './navio3d.js';
+import { paleta } from './Tema.jsx';
+
+const U = 40; // lado da casa, igual ao do Tabuleiro
+const R = 4; // pontos de relevo por casa
+const ALTO = 13; // morro mais alto
+const FOV = 36;
+const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
+
+/** Bandeira pirata desenhada: caveira e ossos cruzados. */
+function bandeiraPirata() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 160;
+  const x = c.getContext('2d');
+  x.fillStyle = '#14161a'; x.fillRect(0, 0, 256, 160);
+  x.strokeStyle = '#f2ecdc'; x.fillStyle = '#f2ecdc'; x.lineWidth = 12; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(78, 112); x.lineTo(178, 138); x.moveTo(178, 112); x.lineTo(78, 138); x.stroke();
+  x.beginPath(); x.arc(128, 66, 38, 0, 7); x.fill(); x.fillRect(106, 90, 44, 24);
+  x.fillStyle = '#14161a';
+  x.beginPath(); x.arc(113, 64, 10, 0, 7); x.arc(143, 64, 10, 0, 7); x.fill();
+  x.beginPath(); x.moveTo(128, 76); x.lineTo(122, 88); x.lineTo(134, 88); x.fill();
+  [116, 128, 140].forEach((a) => x.fillRect(a - 1.5, 98, 3, 16));
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** Rosa dos ventos desenhada, até a miniatura chegar. */
+function rosa() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const x = c.getContext('2d');
+  x.translate(256, 256);
+  x.strokeStyle = '#f0c75e'; x.fillStyle = '#f0c75e'; x.lineWidth = 5;
+  [236, 196, 70].forEach((r) => { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); });
+  for (let i = 0; i < 32; i += 1) { x.rotate(Math.PI / 16); x.fillRect(-1.5, -236, 3, i % 2 ? 14 : 26); }
+  const ponta = (comp, larg, claro, escuro) => { // losango de duas cores
+    x.fillStyle = claro; x.beginPath(); x.moveTo(0, -comp); x.lineTo(larg, 0); x.lineTo(0, 0); x.fill();
+    x.fillStyle = escuro; x.beginPath(); x.moveTo(0, -comp); x.lineTo(-larg, 0); x.lineTo(0, 0); x.fill();
+  };
+  for (let i = 0; i < 8; i += 1) { x.save(); x.rotate(i * Math.PI / 4 + Math.PI / 8); ponta(120, 16, '#c79a5f', '#7a4a24'); x.restore(); }
+  for (let i = 0; i < 4; i += 1) { x.save(); x.rotate(i * Math.PI / 2 + Math.PI / 4); ponta(160, 24, '#f6eedb', '#b0432f'); x.restore(); }
+  for (let i = 0; i < 4; i += 1) { x.save(); x.rotate(i * Math.PI / 2); ponta(i ? 196 : 226, 30, '#fff6dc', i ? '#1a3a50' : '#c8322a'); x.restore(); }
+  x.fillStyle = '#f0c75e'; x.beginPath(); x.arc(0, 0, 14, 0, 7); x.fill();
+  x.font = '800 46px Georgia, serif'; x.textAlign = 'center'; x.fillStyle = '#fff6dc';
+  x.fillText('N', 0, -168);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** Silhueta de gaivota para os sprites. */
+function gaivota() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 32;
+  const x = c.getContext('2d');
+  x.strokeStyle = '#f4f7f8'; x.lineWidth = 4; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(4, 20); x.quadraticCurveTo(18, 2, 32, 16); x.quadraticCurveTo(46, 2, 60, 20); x.stroke();
+  return new CanvasTexture(c);
+}
+
+export function criarVista(cena, render, canvas, aoCasa) {
+  const camera = new PerspectiveCamera(FOV, 1, 8, 5000);
+  const mundo = new Group();
+  mundo.visible = false;
+  cena.add(mundo);
+  let ligada = false;
+  let estado = null;
+  let deitado = false;
+  let vb = { x: 0, y: 0, w: 1, h: 1 };
+  let campo = null; // { nx, ny, h }
+  let feito = '';
+  let nevoa = null;
+
+  // ---------------------------------------------------------------- mapa fotografado
+  const tela = document.createElement('canvas');
+  const foto = new CanvasTexture(tela);
+  foto.colorSpace = SRGBColorSpace;
+  foto.anisotropy = render.capabilities.getMaxAnisotropy();
+  const chao = new MeshStandardMaterial({ map: foto, roughness: 0.95 });
+  let folhas = null; // CSS da página, para o SVG fotografado sair igual
+  let ultimo = '';
+  let ocupada = false;
+  function pintar(svg) {
+    if (!ligada || !svg || ocupada) return;
+    const copiaSvg = svg.cloneNode(true);
+    const larg = 2048;
+    const alt = Math.round((larg * vb.h) / vb.w);
+    copiaSvg.removeAttribute('class');
+    copiaSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copiaSvg.setAttribute('width', larg); copiaSvg.setAttribute('height', alt);
+    folhas ??= [...document.styleSheets].map((f) => { try { return [...f.cssRules].map((r) => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
+    const estilo = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    estilo.textContent = folhas;
+    copiaSvg.insertBefore(estilo, copiaSvg.firstChild);
+    // as cores do tema vêm de variáveis herdadas da página; a foto é um documento à parte e precisa delas
+    const vivo = getComputedStyle(svg);
+    for (const p of vivo) if (p.startsWith('--')) copiaSvg.style.setProperty(p, vivo.getPropertyValue(p));
+    copiaSvg.style.color = vivo.color; copiaSvg.style.fontFamily = vivo.fontFamily;
+    const texto = new XMLSerializer().serializeToString(copiaSvg);
+    if (texto === ultimo) return;
+    ultimo = texto;
+    ocupada = true;
+    const img = new Image();
+    img.onload = () => {
+      if (tela.width !== larg || tela.height !== alt) { tela.width = larg; tela.height = alt; foto.dispose(); }
+      tela.getContext('2d').drawImage(img, 0, 0, larg, alt);
+      foto.needsUpdate = true;
+      ocupada = false;
+    };
+    img.onerror = () => { ocupada = false; console.error('foto do mapa falhou'); };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(texto)}`;
+  }
+
+  // ---------------------------------------------------------------- relevo
+  /** Altura do chão em um ponto do mapa (0 no mar). */
+  function altura(x, z) {
+    if (!campo) return 0;
+    const i = Math.round((x / U) * R);
+    const j = Math.round((z / U) * R);
+    if (i < 0 || j < 0 || i >= campo.nx || j >= campo.ny) return 0;
+    return campo.h[j * campo.nx + i];
+  }
+
+  const madeira = new MeshStandardMaterial({ color: '#4a2d18', roughness: 0.8 });
+  const friso = new MeshStandardMaterial({ color: '#d9a441', roughness: 0.5, metalness: 0.3 });
+  const texRosa = rosa();
+  const texAve = gaivota();
+  const texBandeira = bandeiraPirata();
+  const texHalo = (() => { // brilho redondo das lanternas
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,214,130,.95)'); g.addColorStop(1, 'rgba(255,150,40,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return new CanvasTexture(c);
+  })();
+  const aves = [];
+  let ondas = null; let agulha = null; let pano = null; let barbatana = null;
+  let chamas = []; let juntas = []; let boias = []; let tentaculos = []; let navioF = null;
+  let cen = false; // miniaturas do cenário já baixadas; até lá valem as peças desenhadas aqui
+  let pecas = false;
+  carregar('cenario').then(() => { cen = true; feito = ''; if (estado && ligada) montar(estado, deitado, vb, pecas); }, () => {});
+  // navio fantasma rondando ao longe
+  const fantasma = criarNavio({ cor: '#2b3038', pano: '#a9c4bd', faixa: '#2b3038' });
+  fantasma.montar({ mastros: 3, canhoes: 2, vidas: 3 });
+  fantasma.raiz.scale.setScalar(2.6);
+  mundo.add(fantasma.raiz);
+  let terreno = new Group();
+  let marcasX = new Group();
+  mundo.add(terreno, marcasX);
+  let chaveX = '';
+
+  function montar(s, emPe, caixa, prontas) {
+    estado = s; deitado = emPe; vb = caixa; pecas = prontas;
+    const chave = `${cen}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
+    if (chave !== feito) {
+      feito = chave;
+      const cols = emPe ? LINHAS : s.colunas;
+      const lins = emPe ? s.colunas : LINHAS;
+      const nx = cols * R + 1;
+      const ny = lins * R + 1;
+      const terra = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < lins && s.casas[emPe ? cx * s.colunas + cy : cy * s.colunas + cx] >= 0;
+      let f = new Float32Array(nx * ny);
+      for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+        // vértice na divisa de casas conta a média das vizinhas
+        const a = Math.floor((i - 0.5) / R); const b = Math.floor((i + 0.5) / R);
+        const c = Math.floor((j - 0.5) / R); const d = Math.floor((j + 0.5) / R);
+        f[j * nx + i] = (terra(a, c) + terra(b, c) + terra(a, d) + terra(b, d)) / 4;
+      }
+      for (let passo = 0; passo < 5; passo += 1) { // borra para a encosta ficar suave
+        const g = new Float32Array(nx * ny);
+        for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+          let soma = 0; let n = 0;
+          for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) {
+            const a = i + di; const b = j + dj;
+            if (a >= 0 && b >= 0 && a < nx && b < ny) { soma += f[b * nx + a]; n += 1; }
+          }
+          g[j * nx + i] = soma / n;
+        }
+        f = g;
+      }
+      const h = f.map((v, k) => {
+        const t = Math.min(1, Math.max(0, (v - 0.5) / 0.5));
+        return t * t * (3 - 2 * t) * ALTO * (0.8 + 0.2 * Math.sin(k * 0.37) * Math.cos(k * 0.11));
+      });
+      campo = { nx, ny, h };
+
+      mundo.remove(terreno);
+      terreno.traverse((o) => { if (o.geometry && !o.userData.fixo) o.geometry.dispose(); });
+      terreno = new Group();
+      const W = cols * U; const H = lins * U;
+      const geo = new PlaneGeometry(W, H, cols * R, lins * R);
+      geo.rotateX(-Math.PI / 2); geo.translate(W / 2, 0, H / 2);
+      const pos = geo.attributes.position; const uv = geo.attributes.uv;
+      for (let k = 0; k < pos.count; k += 1) {
+        pos.setY(k, h[k]);
+        uv.setXY(k, (pos.getX(k) - caixa.x) / caixa.w, 1 - (pos.getZ(k) - caixa.y) / caixa.h);
+      }
+      geo.computeVertexNormals();
+      const borda = new PlaneGeometry(caixa.w, caixa.h);
+      borda.rotateX(-Math.PI / 2); borda.translate(caixa.x + caixa.w / 2, -0.15, caixa.y + caixa.h / 2);
+      terreno.add(new Mesh(geo, chao), new Mesh(borda, chao));
+
+      // moldura de madeira em volta, como mesa de navegação
+      const cx = caixa.x + caixa.w / 2; const cz = caixa.y + caixa.h / 2;
+      if (cen) {
+        const lado = (n, passo, fx, fz, giro, aoLongoX) => {
+          for (let i = 0; i < n; i += 1) {
+            const t = copia('moldura_trecho');
+            t.scale.x = passo / 40; t.rotation.y = giro;
+            t.position.set(aoLongoX ? caixa.x + (i + 0.5) * passo : fx, 0, aoLongoX ? fz : caixa.y + (i + 0.5) * passo);
+            terreno.add(t);
+          }
+        };
+        const nx2 = Math.round(caixa.w / 40); const nz2 = Math.round(caixa.h / 40);
+        lado(nx2, caixa.w / nx2, 0, caixa.y - 9, 0, true);
+        lado(nx2, caixa.w / nx2, 0, caixa.y + caixa.h + 9, Math.PI, true);
+        lado(nz2, caixa.h / nz2, caixa.x - 9, 0, Math.PI / 2, false);
+        lado(nz2, caixa.h / nz2, caixa.x + caixa.w + 9, 0, -Math.PI / 2, false);
+        [[-9, -9, 0], [-9, caixa.h + 9, Math.PI / 2], [caixa.w + 9, caixa.h + 9, Math.PI], [caixa.w + 9, -9, -Math.PI / 2]].forEach(([x, z, giro]) => {
+          const c = copia('moldura_canto'); c.position.set(caixa.x + x, 0, caixa.y + z); c.rotation.y = giro; terreno.add(c);
+        });
+      }
+      if (!cen) [[caixa.w + 28, 14, cx, caixa.y - 7], [caixa.w + 28, 14, cx, caixa.y + caixa.h + 7], [14, caixa.h, caixa.x - 7, cz], [14, caixa.h, caixa.x + caixa.w + 7, cz]].forEach(([w, d, x, z]) => {
+        const tabua = new Mesh(new BoxGeometry(w, 9, d), madeira); tabua.position.set(x, 0.5, z);
+        const fio = new Mesh(new BoxGeometry(w - 4, 1, d - 8), friso); fio.position.set(x, 5.2, z);
+        terreno.add(tabua, fio);
+      });
+      if (!cen) [[-7, -7], [caixa.w + 7, -7], [-7, caixa.h + 7], [caixa.w + 7, caixa.h + 7]].forEach(([x, z]) => {
+        const canto = new Mesh(new BoxGeometry(20, 13, 20), madeira); canto.position.set(caixa.x + x, 1.5, caixa.y + z);
+        const tacha = new Mesh(new BoxGeometry(9, 2, 9), friso); tacha.position.set(caixa.x + x, 8.4, caixa.y + z);
+        terreno.add(canto, tacha);
+      });
+
+      // mar aberto até o horizonte
+      const cor = paleta(s.mapa);
+      const agua = new MeshStandardMaterial({ color: cor.mar[2], roughness: 0.4, metalness: 0.15, flatShading: true });
+      const mar = new Mesh(new PlaneGeometry(9000, 9000), agua);
+      mar.rotation.x = -Math.PI / 2; mar.position.set(cx, -4.5, cz);
+      // perto do tabuleiro o mar tem ondas de verdade; longe, a névoa esconde a água parada
+      const geoOndas = new PlaneGeometry(2600, 2600, 64, 64);
+      geoOndas.rotateX(-Math.PI / 2);
+      ondas = new Mesh(geoOndas, agua);
+      ondas.position.set(cx, -3, cz);
+      terreno.add(mar, ondas);
+
+      // rosa dos ventos em relevo: aro dourado e agulha que treme
+      const E = caixa.x; const D = caixa.x + caixa.w; const T = caixa.y; const B = caixa.y + caixa.h;
+      const aro = new Mesh(new TorusGeometry(73, 3, 8, 48), friso);
+      aro.rotation.x = Math.PI / 2; aro.position.set(D + 105, 1.5, B - 60);
+      agulha = new Group();
+      const norte = new Mesh(new ConeGeometry(7, 70, 4), new MeshStandardMaterial({ color: '#c8322a', roughness: 0.5 }));
+      norte.rotation.x = -Math.PI / 2; norte.position.z = -35;
+      const sul = new Mesh(new ConeGeometry(7, 70, 4), new MeshStandardMaterial({ color: '#f6eedb', roughness: 0.5 }));
+      sul.rotation.x = Math.PI / 2; sul.position.z = 35;
+      const pino = new Mesh(new SphereGeometry(6, 12, 8), friso);
+      agulha.add(norte, sul, pino); agulha.scale.setScalar(0.8); agulha.position.set(D + 105, 3, B - 60);
+      if (cen) {
+        const r = copia('rosa_ventos'); r.position.set(D + 105, 1.2, B - 60); r.scale.setScalar(1.25);
+        agulha = r.getObjectByName('rosa_agulha');
+        terreno.add(r);
+      } else terreno.add(aro, agulha);
+
+      // bandeira pirata num mastro no canto da mesa e lanternas acesas nos quatro cantos
+      const mastro = new Mesh(new CylinderGeometry(1.4, 1.8, 84, 8), madeira); mastro.position.set(E - 7, 42, T - 7);
+      pano = new Mesh(new PlaneGeometry(46, 29, 12, 4), new MeshStandardMaterial({ map: texBandeira, side: DoubleSide, roughness: 0.9 }));
+      pano.position.set(E - 7 + 23, 68, T - 7);
+      pano.userData.base = Float32Array.from(pano.geometry.attributes.position.array);
+      terreno.add(mastro, pano);
+      const fc = cen ? 9 : 7;
+      chamas = [[D + fc, T - fc], [E - fc, B + fc], [D + fc, B + fc]].map(([x, z]) => {
+        const halo = new Sprite(new SpriteMaterial({ map: texHalo, transparent: true, depthWrite: false, opacity: 0.7 })); halo.position.set(x, cen ? 27 : 24, z); halo.scale.setScalar(34);
+        if (cen) { const l = copia('lanterna'); l.position.set(x, 14, z); terreno.add(l, halo); return halo; }
+        const haste = new Mesh(new CylinderGeometry(1, 1, 14, 6), madeira); haste.position.set(x, 15, z);
+        const luz = new Mesh(new SphereGeometry(3.6, 10, 8), new MeshBasicMaterial({ color: '#ffb84a' })); luz.position.set(x, 24, z);
+        terreno.add(haste, luz, halo);
+        return halo;
+      });
+      boias = []; tentaculos = []; navioF = null;
+      fantasma.raiz.visible = !cen;
+      if (cen) {
+        const por = (nome, x, z, escala, giro = 0, y = 0, boia = false) => {
+          const o = copia(nome); o.position.set(x, y, z); o.scale.setScalar(escala); o.rotation.y = giro; terreno.add(o);
+          if (boia) { o.userData.y0 = y; o.userData.fase = x * 0.13; boias.push(o); }
+          return o;
+        };
+        [[E - 150, cz + 50, 2.2, 'a'], [E - 190, cz + 95, 1.8, 'b'], [E - 118, cz + 112, 1.5, 'a'], [E - 170, cz + 10, 1.4, 'b']].forEach(([x, z, tam, qual], n) => {
+          const o = por(`kraken_tentaculo_${qual}`, x, z, tam, n * 1.9, -4);
+          o.userData.n = n; tentaculos.push(o);
+        });
+        por('rocha_caveira', E - 150, T + 10, 1.5, 0.5, -4);
+        por('recife_a', cx - 170, B + 95, 1.6, 0.3, -2);
+        por('recife_b', cx + 150, B + 120, 1.8, 2.2, -2);
+        por('canhao_mesa', cx + 150, B + 120, 1.3, Math.PI / 2, 18);
+        por('recife_b', D + 150, cz - 90, 1.5, 1, -2);
+        por('bote', cx - 40, B + 70, 1.8, 0.5, 0.5, true);
+        por('boia_barril', E - 50, B + 55, 2, 0, 0, true);
+        por('boia_barril', D + 40, T - 60, 2, 1.4, 0, true);
+        por('garrafa', cx + 40, B + 45, 2.2, 0.7, 0, true);
+        por('garrafa', E - 40, cz - 70, 2.2, 2.7, 0, true);
+        // jangada com as coisas do navegador: mapa, luneta e moedas
+        const jangada = new Group(); jangada.position.set(cx - 150, 0.5, T - 75); jangada.rotation.y = 0.25;
+        jangada.userData = { y0: 0.5, fase: 2 }; boias.push(jangada);
+        const tabuas = new Mesh(new BoxGeometry(96, 4, 74), madeira); tabuas.position.y = -1;
+        const mapa = copia('mapa_pergaminho'); mapa.position.set(-8, 1, 0); mapa.scale.setScalar(1.3);
+        const luneta = copia('luneta'); luneta.position.set(14, 4, 22); luneta.rotation.y = 0.5;
+        const moedas = copia('moedas'); moedas.position.set(36, 1, -22); moedas.scale.setScalar(1.4);
+        const moedas2 = copia('moedas'); moedas2.position.set(28, 1, -12);
+        jangada.add(tabuas, mapa, luneta, moedas, moedas2);
+        terreno.add(jangada);
+        navioF = por('navio_fantasma', 0, 0, 1.5);
+      }
+
+      // kraken: tentáculos articulados saindo do mar
+      const pele = new MeshStandardMaterial({ color: s.mapa === 'gelo' ? '#5d6f8f' : '#8a2f4a', roughness: 0.45, flatShading: true });
+      juntas = [];
+      if (!cen) [[E - 150, cz + 50, 1], [E - 185, cz + 95, 0.8], [E - 120, cz + 110, 0.65]].forEach(([x, z, tam], n) => {
+        let pai = new Group(); pai.position.set(x, -6, z); pai.rotation.y = n * 2.1; pai.scale.setScalar(tam);
+        terreno.add(pai);
+        for (let i = 0; i < 8; i += 1) {
+          const raio = 9 - i; const comp = 16;
+          const gomo = new Mesh(new CylinderGeometry(raio - 1, raio, comp, 7), pele); gomo.position.y = comp / 2;
+          const junta = new Group(); junta.position.y = i ? comp : 0; junta.add(gomo);
+          junta.userData = { i, n };
+          pai.add(junta); juntas.push(junta); pai = junta;
+        }
+      });
+
+      // barbatana rondando
+      if (cen) { barbatana = copia('barbatana'); barbatana.scale.setScalar(2.2); } else {
+        barbatana = new Mesh(new ConeGeometry(6, 15, 3), new MeshStandardMaterial({ color: '#39424c', roughness: 0.6, flatShading: true }));
+        barbatana.scale.z = 0.35;
+      }
+      terreno.add(barbatana);
+      nevoa = new Fog(cor.mar[1], 900, 3200);
+      canvas.style.setProperty('--ceu', cor.mar[1]);
+      if (ligada) cena.fog = nevoa;
+
+      // rosa dos ventos boiando ao lado do tabuleiro
+      const disco = new Mesh(new PlaneGeometry(150, 150), new MeshBasicMaterial({ map: texRosa, transparent: true, depthWrite: false }));
+      disco.rotation.x = -Math.PI / 2; disco.position.set(D + 105, 0.6, B - 60);
+      disco.userData.fixo = true;
+      if (!cen) terreno.add(disco);
+
+      // cenário pirata fora do tabuleiro
+      if (prontas) {
+        const gelo = s.mapa === 'gelo';
+        const por = (nome, x, z, escala, giro = 0, y = -2.5) => { const o = copia(nome); o.position.set(x, y, z); o.scale.setScalar(escala); o.rotation.y = giro; terreno.add(o); };
+        por('bau', D + 60, cz + 40, 2.6, -0.7, 0);
+        por('ouro', D + 74, cz + 52, 2.2, 0.4, 0);
+        por(gelo ? 'iceberg_a' : 'pedra_a', D + 64, cz + 44, 3.4, 1.3, -9);
+        por('rum', D + 48, cz + 58, 2, 0.2, 0);
+        if (!cen) por(gelo ? 'iceberg_a' : 'pedra_a', E - 120, T + 60, 6, 0.4);
+        if (!cen) por('caveira', E - 118, T + 58, 2.2, 0.9, gelo ? 18 : 12);
+        por('destrocos', E - 90, B - 40, 2.4, 1.2);
+        por('barril', E - 60, B + 50, 1.4, 0.3, -3.5);
+        por(gelo ? 'iceberg_b' : 'pedra_b', D + 90, T - 70, 5, 2.1);
+        por('farol', D + 92, T - 72, 2.6, 0, gelo ? 10 : 6);
+        por(gelo ? 'iceberg_a' : 'pedra_b', cx - 60, T - 150, 7, 1.1);
+        por(gelo ? 'pinheiro_neve' : 'palmeira_a', cx - 58, T - 148, 3, 0.5, 8);
+        por('ancora', D + 50, B + 60, 2, 0.8, -1);
+        por('destrocos', cx + 120, T - 110, 2, 2.6);
+        por(gelo ? 'iceberg_b' : 'pedra_a', cx + 40, B + 130, 4, 0.2);
+        por('cabana', cx + 42, B + 128, 1.6, -0.6, gelo ? 9 : 5);
+        por('barril', D + 150, cz - 90, 1.2, 1.9, -3.5);
+      }
+      mundo.add(terreno);
+
+      if (cen && aves[0]?.isSprite) { aves.forEach((a) => { mundo.remove(a); a.material.dispose(); }); aves.length = 0; }
+      while (aves.length < 6) {
+        const a = cen ? copia('gaivota') : new Sprite(new SpriteMaterial({ map: texAve, transparent: true, depthWrite: false }));
+        if (cen) a.scale.setScalar(3);
+        a.userData = { raio: 120 + aves.length * 55, vel: 0.16 + aves.length * 0.03, fase: aves.length * 1.9, alto: 70 + aves.length * 9 };
+        aves.push(a); mundo.add(a);
+      }
+      centro.set(cx, 0, cz);
+      recuo = Math.max(caixa.h / 2 / Math.tan((FOV * Math.PI) / 360), caixa.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA;
+      if (!alvo.dist) Object.assign(alvo, { dist: recuo, x: cx, z: cz });
+    }
+    // X do tesouro em pé sobre o mapa
+    const kx = `${prontas}|${s.xs}|${emPe}|${feito}`;
+    if (kx !== chaveX) {
+      chaveX = kx;
+      mundo.remove(marcasX);
+      marcasX = new Group();
+      if (prontas) s.xs.forEach((c, i) => {
+        const r = Math.floor(c / s.colunas); const k = c % s.colunas;
+        const x = (emPe ? r : k) * U + U / 2 + (i % 3) * 4; const z = (emPe ? k : r) * U + U / 2;
+        const o = copia('x_marca');
+        o.position.set(x, altura(x, z) + 0.6, z); o.scale.setScalar(1.25); o.rotation.y = 0.3 + i;
+        marcasX.add(o);
+      });
+      mundo.add(marcasX);
+    }
+  }
+
+  // ---------------------------------------------------------------- câmera e toques
+  const centro = new Vector3();
+  let recuo = 600;
+  const alvo = { az: 0, el: 0.8, dist: 0, x: 0, z: 0 }; // para onde a câmera vai
+  const atual = { az: 0.9, el: 0.5, dist: 0, x: 0, z: 0 }; // onde ela está
+  const limitar = () => {
+    alvo.el = Math.min(1.45, Math.max(0.3, alvo.el));
+    alvo.dist = Math.min(recuo * 1.7, Math.max(recuo * 0.28, alvo.dist));
+    alvo.x = Math.min(vb.x + vb.w, Math.max(vb.x, alvo.x));
+    alvo.z = Math.min(vb.y + vb.h, Math.max(vb.y, alvo.z));
+  };
+  const dedos = new Map();
+  let arrasto = 0;
+  let inicio = 0;
+  let pinca = 0;
+  let meio = null;
+  const noChao = (e) => { // ponto do mapa sob o toque
+    const r = canvas.getBoundingClientRect();
+    const v = new Vector3(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(camera).sub(camera.position);
+    if (v.y >= 0) return null;
+    return camera.position.clone().addScaledVector(v, -camera.position.y / v.y);
+  };
+  const desce = (e) => {
+    if (!ligada) return;
+    canvas.setPointerCapture(e.pointerId);
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    if (dedos.size === 1) { arrasto = 0; inicio = performance.now(); }
+    pinca = 0; meio = null;
+  };
+  const move = (e) => {
+    const antes = dedos.get(e.pointerId);
+    if (!ligada || !antes) return;
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    const dx = e.clientX - antes[0]; const dy = e.clientY - antes[1];
+    if (dedos.size === 1) {
+      arrasto += Math.abs(dx) + Math.abs(dy);
+      if (arrasto < 8) return;
+      if (e.shiftKey || e.buttons === 2) mover(dx, dy); else { alvo.az -= dx * 0.006; alvo.el += dy * 0.005; }
+    } else if (dedos.size === 2) {
+      const [a, b] = [...dedos.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (pinca) alvo.dist *= pinca / d;
+      if (meio) mover(m[0] - meio[0], m[1] - meio[1]);
+      pinca = d; meio = m; arrasto = 99;
+    }
+    limitar();
+  };
+  function mover(dx, dy) { // arrasta o mapa no plano do chão
+    const k = alvo.dist / canvas.clientHeight;
+    alvo.x -= (Math.cos(alvo.az) * dx + Math.sin(alvo.az) * dy) * k;
+    alvo.z -= (-Math.sin(alvo.az) * dx + Math.cos(alvo.az) * dy) * k;
+  }
+  const sobe = (e) => {
+    if (!dedos.delete(e.pointerId) || !ligada) return;
+    pinca = 0; meio = null;
+    if (dedos.size || arrasto >= 8 || performance.now() - inicio > 600 || !estado) return;
+    const p = noChao(e);
+    if (!p) return;
+    const a = Math.floor(p.x / U); const b = Math.floor(p.z / U);
+    const [lin, col] = deitado ? [a, b] : [b, a];
+    if (lin >= 0 && col >= 0 && col < estado.colunas && lin < LINHAS) aoCasa(lin * estado.colunas + col);
+  };
+  const roda = (e) => { if (!ligada) return; e.preventDefault(); alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
+  const duplo = () => { if (ligada) Object.assign(alvo, { az: 0, el: 0.8, dist: recuo, x: centro.x, z: centro.z }); };
+  canvas.addEventListener('pointerdown', desce);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', sobe);
+  canvas.addEventListener('pointercancel', (e) => dedos.delete(e.pointerId));
+  canvas.addEventListener('wheel', roda, { passive: false });
+  canvas.addEventListener('dblclick', duplo);
+  canvas.addEventListener('contextmenu', (e) => { if (ligada) e.preventDefault(); });
+
+  function quadro(dt, agora) {
+    if (!ligada) return;
+    const k = 1 - Math.exp(-dt * 6);
+    ['az', 'el', 'dist', 'x', 'z'].forEach((c) => { atual[c] += (alvo[c] - atual[c]) * k; });
+    const chaoDist = Math.cos(atual.el) * atual.dist;
+    camera.position.set(atual.x + Math.sin(atual.az) * chaoDist, Math.sin(atual.el) * atual.dist, atual.z + Math.cos(atual.az) * chaoDist);
+    camera.lookAt(atual.x, 0, atual.z);
+    if (ondas) {
+      const p = ondas.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 1) {
+        const x = p.getX(i); const z = p.getZ(i);
+        p.setY(i, Math.sin(x * 0.021 + agora * 1.1) * 1.3 + Math.cos(z * 0.027 + agora * 0.8) * 1.1 + Math.sin((x + z) * 0.05 + agora * 1.7) * 0.5);
+      }
+      p.needsUpdate = true;
+    }
+    if (agulha) agulha.rotation.y = Math.sin(agora * 0.7) * 0.12 + Math.sin(agora * 5.3) * 0.015;
+    if (pano) {
+      const p = pano.geometry.attributes.position; const b = pano.userData.base;
+      for (let i = 0; i < p.count; i += 1) { const solto = (b[i * 3] + 23) / 46; p.setZ(i, Math.sin(b[i * 3] * 0.22 - agora * 5) * 3.2 * solto); }
+      p.needsUpdate = true;
+    }
+    chamas.forEach((h, i) => { h.scale.setScalar(32 + Math.sin(agora * 9 + i * 2) * 3 + Math.sin(agora * 23 + i) * 1.5); });
+    juntas.forEach((j) => {
+      const { i, n } = j.userData;
+      j.rotation.z = 0.1 + i * 0.045 + Math.sin(agora * 0.9 + n * 1.7 - i * 0.55) * 0.16;
+      j.rotation.x = Math.cos(agora * 0.7 + n - i * 0.4) * 0.09;
+    });
+    if (barbatana) {
+      const t = agora * 0.35;
+      barbatana.position.set(centro.x + Math.cos(t) * (vb.w / 2 + 70), -1 + Math.sin(agora * 2) * 0.8, centro.z + vb.h / 2 + 90 + Math.sin(t * 2) * 30);
+      barbatana.rotation.y = Math.atan2(-Math.cos(t * 2) * 60, -Math.sin(t) * (vb.w / 2 + 70));
+    }
+    boias.forEach((o) => { o.position.y = o.userData.y0 + Math.sin(agora * 1.3 + o.userData.fase) * 0.9; o.rotation.z = Math.sin(agora * 0.9 + o.userData.fase) * 0.06; });
+    tentaculos.forEach((o) => {
+      const { n } = o.userData;
+      o.rotation.z = Math.sin(agora * 0.8 + n * 1.7) * 0.14; o.rotation.x = Math.cos(agora * 0.6 + n) * 0.1;
+      o.position.y = -6 + Math.sin(agora * 0.35 + n * 2.1) * 5;
+    });
+    {
+      const t = agora * 0.05 + 2; const rx = vb.w / 2 + 210; const rz = vb.h / 2 + 190;
+      fantasma.raiz.position.set(centro.x + Math.cos(t) * rx, 0, centro.z + Math.sin(t) * rz);
+      fantasma.raiz.rotation.y = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz);
+      fantasma.balancar(agora, 1.3, 3);
+      if (navioF) {
+        navioF.position.set(fantasma.raiz.position.x, Math.sin(agora * 0.9) * 1.2, fantasma.raiz.position.z);
+        navioF.rotation.set(0, Math.atan2(-Math.cos(t) * rz, -Math.sin(t) * rx), Math.sin(agora * 0.7) * 0.05);
+      }
+    }
+    aves.forEach((a) => {
+      const { raio, vel, fase, alto } = a.userData;
+      const t = agora * vel + fase;
+      a.position.set(centro.x + Math.cos(t) * raio * 1.5, alto + Math.sin(t * 2.3) * 6, centro.z + Math.sin(t) * raio);
+      if (a.isSprite) { a.scale.set(16, 8 * (0.55 + 0.45 * Math.sin(agora * 7 + fase)), 1); return; } // bater de asas
+      a.rotation.y = Math.atan2(-Math.cos(t) * raio, -Math.sin(t) * raio * 1.5);
+      const bate = Math.sin(agora * 7 + fase) * 0.6;
+      a.getObjectByName('asa_e').rotation.x = bate; a.getObjectByName('asa_d').rotation.x = -bate;
+    });
+  }
+
+  return {
+    camera, montar, pintar, altura, quadro,
+    get ligada() { return ligada; },
+    ligar(on) {
+      ligada = on;
+      mundo.visible = on;
+      cena.fog = on ? nevoa : null;
+      ultimo = '';
+      if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || recuo) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
+    },
+    ajustar(larg, alt) {
+      camera.aspect = larg / alt;
+      camera.updateProjectionMatrix();
+      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * 1.5; nevoa.far = recuo * 5; } }
+    },
+    fechar() { fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
+  };
+}

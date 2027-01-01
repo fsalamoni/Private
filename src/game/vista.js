@@ -5,18 +5,20 @@
  * e estendido sobre o relevo, então nada de informação se perde ao trocar de vista.
  */
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  AdditiveBlending, BackSide, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { LINHAS } from '../engine/engine.js';
+import { criarMarDoMapa, criarOceano } from './agua.js';
 import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { querCalma } from './som.js';
 import { paleta } from './Tema.jsx';
 
 const U = 40; // lado da casa, igual ao do Tabuleiro
-const R = 4; // pontos de relevo por casa
+const R = 8; // pontos de relevo por casa
 const ALTO = 13; // morro mais alto
+const FUNDO = 11; // fundo do mar longe das ilhas
 const FOV = 36;
 const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
 /** Tempo de cada mapa na vista livre: cor e distância da névoa, céu, e o que cai ou sobe no ar. */
@@ -100,7 +102,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   const foto = new CanvasTexture(tela);
   foto.colorSpace = SRGBColorSpace;
   foto.anisotropy = render.capabilities.getMaxAnisotropy();
-  const chao = new MeshStandardMaterial({ map: foto, roughness: 0.95 });
+  const chao = new MeshBasicMaterial({ map: foto, transparent: true, depthWrite: false }); // só a informação; o chão e a água são de verdade
   let folhas = null; // CSS da página, para o SVG fotografado sair igual
   let ultimo = '';
   let ocupada = false;
@@ -117,6 +119,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const larg = 2048;
     const alt = Math.round((larg * vb.h) / vb.w);
     copiaSvg.removeAttribute('class');
+    copiaSvg.querySelectorAll('.base').forEach((e) => e.remove()); // mar e terra desenhados: aqui são de verdade
     copiaSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     copiaSvg.setAttribute('width', larg); copiaSvg.setAttribute('height', alt);
     folhas ??= [...document.styleSheets].map((f) => { try { return [...f.cssRules].map((r) => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
@@ -134,7 +137,9 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const img = new Image();
     img.onload = () => {
       if (tela.width !== larg || tela.height !== alt) { tela.width = larg; tela.height = alt; foto.dispose(); }
-      tela.getContext('2d').drawImage(img, 0, 0, larg, alt);
+      const tinta = tela.getContext('2d');
+      tinta.clearRect(0, 0, larg, alt);
+      tinta.drawImage(img, 0, 0, larg, alt);
       foto.needsUpdate = true;
       proxima();
     };
@@ -149,7 +154,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const i = Math.round((x / U) * R);
     const j = Math.round((z / U) * R);
     if (i < 0 || j < 0 || i >= campo.nx || j >= campo.ny) return 0;
-    return campo.h[j * campo.nx + i];
+    return Math.max(0, campo.h[j * campo.nx + i]); // no mar, o que boia fica na linha d'água
   }
 
   const madeira = new MeshStandardMaterial({ color: '#4a2d18', roughness: 0.8 });
@@ -165,7 +170,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     return new CanvasTexture(c);
   })();
   const aves = [];
-  let ondas = null; let agulha = null; let pano = null; let barbatana = null;
+  let oceano = null; let marMapa = null; let agulha = null; let pano = null; let barbatana = null;
   let chamas = []; let juntas = []; let boias = []; let tentaculos = []; let navioF = null;
   let flocos = null; let brumas = []; let fechado = [1.5, 5];
   let leve = false; // aparelho simples: menos partículas e mar mais calmo
@@ -208,7 +213,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         const c = Math.floor((j - 0.5) / R); const d = Math.floor((j + 0.5) / R);
         f[j * nx + i] = (terra(a, c) + terra(b, c) + terra(a, d) + terra(b, d)) / 4;
       }
-      for (let passo = 0; passo < 5; passo += 1) { // borra para a encosta ficar suave
+      for (let passo = 0; passo < 14; passo += 1) { // borra para a encosta ficar suave
         const g = new Float32Array(nx * ny);
         for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
           let soma = 0; let n = 0;
@@ -220,10 +225,11 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         }
         f = g;
       }
-      const h = f.map((v, k) => {
-        const t = Math.min(1, Math.max(0, (v - 0.5) / 0.5));
-        return t * t * (3 - 2 * t) * ALTO * (0.8 + 0.2 * Math.sin(k * 0.37) * Math.cos(k * 0.11));
-      });
+      const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+      // acima de 0,5 é ilha e sobe; abaixo é o fundo do mar, que desce devagar a partir da praia
+      const h = f.map((v, k) => (v >= 0.5
+        ? suave(0.5, 1, v) * ALTO * (0.78 + 0.22 * acaso(k * 0.013))
+        : -(1 - suave(0.05, 0.5, v)) * FUNDO));
       campo = { nx, ny, h };
 
       mundo.remove(terreno);
@@ -236,15 +242,52 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const W = cols * U; const H = lins * U;
       const geo = new PlaneGeometry(W, H, cols * R, lins * R);
       geo.rotateX(-Math.PI / 2); geo.translate(W / 2, 0, H / 2);
-      const pos = geo.attributes.position; const uv = geo.attributes.uv;
+      const pos = geo.attributes.position;
+      // chão de verdade: areia no fundo e na praia, mata no alto, rocha onde é íngreme
+      const tinta = paleta(s.mapa);
+      const [areia, mata, rocha, lodo] = [tinta.areia, tinta.mata, s.mapa === 'gelo' ? '#9db7c6' : '#857d70', tinta.mar[2]].map((c) => new Color(c));
+      const cores = new Float32Array(pos.count * 3);
+      const tom = new Color();
       for (let k = 0; k < pos.count; k += 1) {
-        pos.setY(k, h[k]);
-        uv.setXY(k, (pos.getX(k) - caixa.x) / caixa.w, 1 - (pos.getZ(k) - caixa.y) / caixa.h);
+        const y = h[k];
+        pos.setY(k, y);
+        const i = k % nx; const j = Math.floor(k / nx);
+        const queda = Math.hypot(h[j * nx + Math.min(nx - 1, i + 1)] - h[j * nx + Math.max(0, i - 1)], h[Math.min(ny - 1, j + 1) * nx + i] - h[Math.max(0, j - 1) * nx + i]);
+        const grao = acaso(k * 0.71);
+        if (y < 0) tom.copy(areia).lerp(lodo, Math.min(1, -y / FUNDO) * 0.85).multiplyScalar(0.92 + grao * 0.08);
+        else {
+          tom.copy(areia).lerp(mata, suave(1.2, 3.4, y + grao * 0.8));
+          tom.multiplyScalar(0.86 + grao * 0.2 + (y / ALTO) * 0.08);
+          tom.lerp(rocha, suave(3.2, 5.2, queda) * 0.8);
+        }
+        cores[k * 3] = tom.r; cores[k * 3 + 1] = tom.g; cores[k * 3 + 2] = tom.b;
       }
+      geo.setAttribute('color', new BufferAttribute(cores, 3));
       geo.computeVertexNormals();
-      const borda = new PlaneGeometry(caixa.w, caixa.h);
-      borda.rotateX(-Math.PI / 2); borda.translate(caixa.x + caixa.w / 2, -0.15, caixa.y + caixa.h / 2);
-      terreno.add(new Mesh(geo, chao), new Mesh(borda, chao));
+      const solo = new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.96 }));
+      solo.userData.proprio = true;
+      // por cima, só a informação do mapa desenhado (grade, fichas, marcas), colada no relevo e na água
+      const cobertura = geo.clone();
+      const pp = cobertura.attributes.position; const uv = cobertura.attributes.uv;
+      for (let k = 0; k < pp.count; k += 1) {
+        pp.setY(k, Math.max(0, h[k]) + 0.5);
+        uv.setXY(k, (pp.getX(k) - caixa.x) / caixa.w, 1 - (pp.getZ(k) - caixa.y) / caixa.h);
+      }
+      const folha = new Mesh(cobertura, chao); folha.renderOrder = 2;
+      // a margem com as réguas fica num aro de madeira em volta do mar
+      const contorno = new Shape().moveTo(caixa.x, caixa.y).lineTo(caixa.x + caixa.w, caixa.y).lineTo(caixa.x + caixa.w, caixa.y + caixa.h).lineTo(caixa.x, caixa.y + caixa.h);
+      contorno.holes.push(new Path().moveTo(0, 0).lineTo(0, H).lineTo(W, H).lineTo(W, 0));
+      const geoAro = new ShapeGeometry(contorno); geoAro.rotateX(Math.PI / 2);
+      const margem = new Mesh(geoAro, new MeshStandardMaterial({ color: '#4a2d18', roughness: 0.85, side: DoubleSide })); margem.position.y = -0.3;
+      const reguas = new PlaneGeometry(caixa.w, caixa.h);
+      reguas.rotateX(-Math.PI / 2); reguas.translate(caixa.x + caixa.w / 2, -0.15, caixa.y + caixa.h / 2);
+      const regua = new Mesh(reguas, chao); regua.renderOrder = 2;
+      // paredes do aquário: fecham o fundo do mar por baixo da moldura
+      const parede = new Mesh(new BoxGeometry(W + 2, FUNDO + 2, H + 2), new MeshBasicMaterial({ color: tinta.mar[2], side: BackSide }));
+      parede.position.set(W / 2, -FUNDO / 2 - 1.2, H / 2);
+      marMapa?.descartar();
+      marMapa = criarMarDoMapa({ terra: f, nx, ny, larg: W, alt: H, fundo: tinta.mar[1], raso: tinta.raso, ceu: (CLIMA[s.mapa] || {}).nevoa || '#9fd3e6' });
+      terreno.add(solo, parede, margem, marMapa.malha, regua, folha);
 
       // moldura de madeira em volta, como mesa de navegação
       const cx = caixa.x + caixa.w / 2; const cz = caixa.y + caixa.h / 2;
@@ -279,15 +322,10 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
 
       // mar aberto até o horizonte
       const cor = paleta(s.mapa);
-      const agua = new MeshStandardMaterial({ color: cor.mar[2], roughness: 0.4, metalness: 0.15, flatShading: true });
-      const mar = new Mesh(new PlaneGeometry(9000, 9000), agua);
-      mar.rotation.x = -Math.PI / 2; mar.position.set(cx, -4.5, cz);
-      // perto do tabuleiro o mar tem ondas de verdade; longe, a névoa esconde a água parada
-      const geoOndas = new PlaneGeometry(2600, 2600, leve ? 36 : 64, leve ? 36 : 64);
-      geoOndas.rotateX(-Math.PI / 2);
-      ondas = new Mesh(geoOndas, agua);
-      ondas.position.set(cx, -3, cz);
-      terreno.add(mar, ondas);
+      oceano?.descartar();
+      oceano = criarOceano({ fundo: cor.mar[2], raso: cor.mar[0], ceu: (CLIMA[s.mapa] || {}).nevoa || cor.mar[1], centro: { x: cx, z: cz }, leve });
+      oceano.malhas.forEach((m) => { m.userData.fixo = true; terreno.add(m); });
+      marMapa.malha.userData.fixo = true;
 
       // rosa dos ventos em relevo: aro dourado e agulha que treme
       const E = caixa.x; const D = caixa.x + caixa.w; const T = caixa.y; const B = caixa.y + caixa.h;
@@ -444,6 +482,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       recuo = Math.max(caixa.h / 2 / Math.tan((FOV * Math.PI) / 360), caixa.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA;
       if (mudou) { Object.assign(alvo, { dist: recuo, x: cx, z: cz }); volta = null; }
       nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1];
+      oceano.nevoa(nevoa.color, nevoa.near, nevoa.far);
     }
     // X do tesouro em pé sobre o mapa
     const kx = `${prontas}|${s.xs}|${emPe}|${feito}`;
@@ -565,14 +604,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       p.needsUpdate = true;
     }
     brumas.forEach((b) => { const { x, z, fase } = b.userData; b.position.set(x + Math.sin(agora * 0.07 + fase) * 90, 16 + Math.sin(agora * 0.2 + fase) * 6, z + Math.cos(agora * 0.05 + fase) * 60); });
-    if (ondas && (!leve || quadros % 2 === 0)) {
-      const p = ondas.geometry.attributes.position;
-      for (let i = 0; i < p.count; i += 1) {
-        const x = p.getX(i); const z = p.getZ(i);
-        p.setY(i, Math.sin(x * 0.021 + agora * 1.1) * 1.3 + Math.cos(z * 0.027 + agora * 0.8) * 1.1 + Math.sin((x + z) * 0.05 + agora * 1.7) * 0.5);
-      }
-      p.needsUpdate = true;
-    }
+    oceano?.tique(agora); marMapa?.tique(agora);
     if (agulha) agulha.rotation.y = Math.sin(agora * 0.7) * 0.12 + Math.sin(agora * 5.3) * 0.015;
     if (pano) {
       const p = pano.geometry.attributes.position; const b = pano.userData.base;
@@ -641,8 +673,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     ajustar(larg, alt) {
       camera.aspect = larg / alt;
       camera.updateProjectionMatrix();
-      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; } }
+      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
     },
-    fechar() { ligada = false; estado = null; fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
+    fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };
 }

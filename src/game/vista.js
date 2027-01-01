@@ -5,12 +5,13 @@
  * e estendido sobre o relevo, então nada de informação se perde ao trocar de vista.
  */
 import {
-  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { LINHAS } from '../engine/engine.js';
 import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
+import { querCalma } from './som.js';
 import { paleta } from './Tema.jsx';
 
 const U = 40; // lado da casa, igual ao do Tabuleiro
@@ -18,6 +19,15 @@ const R = 4; // pontos de relevo por casa
 const ALTO = 13; // morro mais alto
 const FOV = 36;
 const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
+/** Tempo de cada mapa na vista livre: cor e distância da névoa, céu, e o que cai ou sobe no ar. */
+const CLIMA = {
+  classico: {},
+  arquipelago: { alto: '#0b2c3f' },
+  gelo: { nevoa: '#7fa6c0', alto: '#26425a', fechado: [1.2, 3.8], flocos: 420, cor: '#ffffff', tam: 10, vel: 26 },
+  vulcao: { nevoa: '#3a2c3c', alto: '#1c0d12', fechado: [1.3, 4.2], flocos: 170, cor: '#ff8a3c', tam: 11, vel: 20, sobe: true },
+  nevoa: { nevoa: '#8fa7a6', alto: '#3f5356', fechado: [0.95, 2.7], bruma: 12 },
+};
+const acaso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); }; // sorteio fixo por índice
 
 /** Bandeira pirata desenhada: caveira e ossos cruzados. */
 function bandeiraPirata() {
@@ -71,7 +81,8 @@ function gaivota() {
   return new CanvasTexture(c);
 }
 
-export function criarVista(cena, render, canvas, aoCasa) {
+/** `navios()` devolve pares [objeto 3D, casa] dos navios em cena, para o toque acertar o navio. */
+export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   const camera = new PerspectiveCamera(FOV, 1, 8, 5000);
   const mundo = new Group();
   mundo.visible = false;
@@ -93,8 +104,15 @@ export function criarVista(cena, render, canvas, aoCasa) {
   let folhas = null; // CSS da página, para o SVG fotografado sair igual
   let ultimo = '';
   let ocupada = false;
+  let pendente = null;
+  let visto = '';
+  const proxima = () => { ocupada = false; if (pendente) { const p = pendente; pendente = null; pintar(p); } };
   function pintar(svg) {
-    if (!ligada || !svg || ocupada) return;
+    if (!ligada || !svg) return;
+    if (ocupada) { pendente = svg; return; } // a foto em curso termina e esta vem em seguida
+    const cru = svg.outerHTML + vb.w + vb.h; // barato: a maioria dos desenhos não muda o mapa
+    if (cru === visto) return;
+    visto = cru;
     const copiaSvg = svg.cloneNode(true);
     const larg = 2048;
     const alt = Math.round((larg * vb.h) / vb.w);
@@ -118,9 +136,9 @@ export function criarVista(cena, render, canvas, aoCasa) {
       if (tela.width !== larg || tela.height !== alt) { tela.width = larg; tela.height = alt; foto.dispose(); }
       tela.getContext('2d').drawImage(img, 0, 0, larg, alt);
       foto.needsUpdate = true;
-      ocupada = false;
+      proxima();
     };
-    img.onerror = () => { ocupada = false; console.error('foto do mapa falhou'); };
+    img.onerror = proxima;
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(texto)}`;
   }
 
@@ -149,6 +167,17 @@ export function criarVista(cena, render, canvas, aoCasa) {
   const aves = [];
   let ondas = null; let agulha = null; let pano = null; let barbatana = null;
   let chamas = []; let juntas = []; let boias = []; let tentaculos = []; let navioF = null;
+  let flocos = null; let brumas = []; let fechado = [1.5, 5];
+  let leve = false; // aparelho simples: menos partículas e mar mais calmo
+  let quadros = 0;
+  const texFloco = (() => { // ponto branco macio: neve, brasa e bruma tingem por cima
+    const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+    const x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 1, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    return new CanvasTexture(c);
+  })();
+  let volta = null; let fimFoco = 0; let relogio = 0; // câmera de antes de um destaque e quando ele acaba
   let cen = false; // miniaturas do cenário já baixadas; até lá valem as peças desenhadas aqui
   let pecas = false;
   carregar('cenario').then(() => { cen = true; feito = ''; if (estado && ligada) montar(estado, deitado, vb, pecas); }, () => {});
@@ -164,7 +193,7 @@ export function criarVista(cena, render, canvas, aoCasa) {
 
   function montar(s, emPe, caixa, prontas) {
     estado = s; deitado = emPe; vb = caixa; pecas = prontas;
-    const chave = `${cen}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
+    const chave = `${cen}|${leve}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
     if (chave !== feito) {
       feito = chave;
       const cols = emPe ? LINHAS : s.colunas;
@@ -198,7 +227,11 @@ export function criarVista(cena, render, canvas, aoCasa) {
       campo = { nx, ny, h };
 
       mundo.remove(terreno);
-      terreno.traverse((o) => { if (o.geometry && !o.userData.fixo) o.geometry.dispose(); });
+      terreno.traverse((o) => { // as miniaturas dividem a geometria entre as cópias: essas ficam
+        if (!o.geometry || o.userData.fixo) return;
+        for (let pai = o; pai; pai = pai.parent) if (pai.userData.materiais) return;
+        o.geometry.dispose();
+      });
       terreno = new Group();
       const W = cols * U; const H = lins * U;
       const geo = new PlaneGeometry(W, H, cols * R, lins * R);
@@ -250,7 +283,7 @@ export function criarVista(cena, render, canvas, aoCasa) {
       const mar = new Mesh(new PlaneGeometry(9000, 9000), agua);
       mar.rotation.x = -Math.PI / 2; mar.position.set(cx, -4.5, cz);
       // perto do tabuleiro o mar tem ondas de verdade; longe, a névoa esconde a água parada
-      const geoOndas = new PlaneGeometry(2600, 2600, 64, 64);
+      const geoOndas = new PlaneGeometry(2600, 2600, leve ? 36 : 64, leve ? 36 : 64);
       geoOndas.rotateX(-Math.PI / 2);
       ondas = new Mesh(geoOndas, agua);
       ondas.position.set(cx, -3, cz);
@@ -344,8 +377,29 @@ export function criarVista(cena, render, canvas, aoCasa) {
         barbatana.scale.z = 0.35;
       }
       terreno.add(barbatana);
-      nevoa = new Fog(cor.mar[1], 900, 3200);
-      canvas.style.setProperty('--ceu', cor.mar[1]);
+      // clima de cada mapa: neve no gelo, brasas no vulcão, bruma baixa na névoa
+      const tempo = CLIMA[s.mapa] || CLIMA.classico;
+      fechado = tempo.fechado || [1.5, 5];
+      nevoa = new Fog(tempo.nevoa || cor.mar[1], recuo * fechado[0], recuo * fechado[1]);
+      canvas.style.setProperty('--ceu', tempo.nevoa || cor.mar[1]);
+      canvas.style.setProperty('--ceu-alto', tempo.alto || '#071421');
+      flocos = null; brumas = [];
+      if (tempo.flocos) {
+        const n = Math.round(tempo.flocos * (leve ? 0.4 : 1));
+        const p = new Float32Array(n * 3);
+        for (let i = 0; i < n; i += 1) { p[i * 3] = cx + (acaso(i) - 0.5) * (caixa.w + 360); p[i * 3 + 1] = acaso(i + 0.3) * 230; p[i * 3 + 2] = cz + (acaso(i + 0.7) - 0.5) * (caixa.h + 360); }
+        const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3));
+        flocos = new Points(g, new PointsMaterial({ map: texFloco, color: tempo.cor, size: tempo.tam, transparent: true, depthWrite: false, opacity: 0.9, blending: tempo.sobe ? AdditiveBlending : NormalBlending }));
+        flocos.userData = { sobe: tempo.sobe, vel: tempo.vel, largo: caixa.w + 360, fundo: caixa.h + 360 };
+        flocos.frustumCulled = false;
+        terreno.add(flocos);
+      }
+      for (let i = 0; i < (tempo.bruma || 0) * (leve ? 0.5 : 1); i += 1) {
+        const b = new Sprite(new SpriteMaterial({ map: texFloco, color: '#dfe9e6', transparent: true, depthWrite: false, opacity: 0.16 }));
+        b.scale.set(330, 120, 1);
+        b.userData = { x: cx + (acaso(i + 0.1) - 0.5) * (caixa.w + 200), z: cz + (acaso(i + 0.5) - 0.5) * (caixa.h + 200), fase: i * 1.3 };
+        brumas.push(b); terreno.add(b);
+      }
       if (ligada) cena.fog = nevoa;
 
       // rosa dos ventos boiando ao lado do tabuleiro
@@ -385,9 +439,11 @@ export function criarVista(cena, render, canvas, aoCasa) {
         a.userData = { raio: 120 + aves.length * 55, vel: 0.16 + aves.length * 0.03, fase: aves.length * 1.9, alto: 70 + aves.length * 9 };
         aves.push(a); mundo.add(a);
       }
+      const mudou = !alvo.dist || centro.x !== cx || centro.z !== cz; // mapa novo ou celular girado: enquadra de novo
       centro.set(cx, 0, cz);
       recuo = Math.max(caixa.h / 2 / Math.tan((FOV * Math.PI) / 360), caixa.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA;
-      if (!alvo.dist) Object.assign(alvo, { dist: recuo, x: cx, z: cz });
+      if (mudou) { Object.assign(alvo, { dist: recuo, x: cx, z: cz }); volta = null; }
+      nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1];
     }
     // X do tesouro em pé sobre o mapa
     const kx = `${prontas}|${s.xs}|${emPe}|${feito}`;
@@ -422,17 +478,26 @@ export function criarVista(cena, render, canvas, aoCasa) {
   let inicio = 0;
   let pinca = 0;
   let meio = null;
+  const raio = new Raycaster();
   const noChao = (e) => { // ponto do mapa sob o toque
     const r = canvas.getBoundingClientRect();
     const v = new Vector3(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.5).unproject(camera).sub(camera.position);
     if (v.y >= 0) return null;
-    return camera.position.clone().addScaledVector(v, -camera.position.y / v.y);
+    // navio primeiro: quem toca na vela quer o navio, não a casa que fica atrás dele
+    raio.set(camera.position, v.clone().normalize());
+    let perto = null;
+    navios().forEach(([raiz, casa]) => { const d = raio.intersectObject(raiz, true)[0]?.distance; if (d != null && (!perto || d < perto[0])) perto = [d, casa]; });
+    if (perto) return { casa: perto[1] };
+    let p = camera.position.clone().addScaledVector(v, -camera.position.y / v.y);
+    for (let i = 0; i < 4; i += 1) p = camera.position.clone().addScaledVector(v, (altura(p.x, p.z) - camera.position.y) / v.y); // sobe até o relevo
+    return p;
   };
   const desce = (e) => {
     if (!ligada) return;
     canvas.setPointerCapture(e.pointerId);
     dedos.set(e.pointerId, [e.clientX, e.clientY]);
-    if (dedos.size === 1) { arrasto = 0; inicio = performance.now(); }
+    volta = null; // quem mexe na câmera fica com ela
+    if (dedos.size === 1) { arrasto = 0; inicio = performance.now(); } else arrasto = 99; // dois dedos nunca são jogada
     pinca = 0; meio = null;
   };
   const move = (e) => {
@@ -462,21 +527,22 @@ export function criarVista(cena, render, canvas, aoCasa) {
   const sobe = (e) => {
     if (!dedos.delete(e.pointerId) || !ligada) return;
     pinca = 0; meio = null;
-    if (dedos.size || arrasto >= 8 || performance.now() - inicio > 600 || !estado) return;
+    if (e.button !== 0 || dedos.size || arrasto >= 8 || performance.now() - inicio > 600 || !estado) return;
     const p = noChao(e);
     if (!p) return;
+    if (p.casa != null) { aoCasa(p.casa); return; }
     const a = Math.floor(p.x / U); const b = Math.floor(p.z / U);
     const [lin, col] = deitado ? [a, b] : [b, a];
     if (lin >= 0 && col >= 0 && col < estado.colunas && lin < LINHAS) aoCasa(lin * estado.colunas + col);
   };
-  const roda = (e) => { if (!ligada) return; e.preventDefault(); alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
-  const duplo = () => { if (ligada) Object.assign(alvo, { az: 0, el: 0.8, dist: recuo, x: centro.x, z: centro.z }); };
+  const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
+  const duplo = () => { volta = null; if (ligada) Object.assign(alvo, { az: 0, el: 0.8, dist: recuo, x: centro.x, z: centro.z }); };
   canvas.addEventListener('pointerdown', desce);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', sobe);
   canvas.addEventListener('pointercancel', (e) => dedos.delete(e.pointerId));
   canvas.addEventListener('wheel', roda, { passive: false });
-  canvas.addEventListener('dblclick', duplo);
+  canvas.addEventListener('recentrar', duplo); // botão do Tabuleiro; toque duplo não serve, porque o primeiro toque já joga
   canvas.addEventListener('contextmenu', (e) => { if (ligada) e.preventDefault(); });
 
   function quadro(dt, agora) {
@@ -486,7 +552,20 @@ export function criarVista(cena, render, canvas, aoCasa) {
     const chaoDist = Math.cos(atual.el) * atual.dist;
     camera.position.set(atual.x + Math.sin(atual.az) * chaoDist, Math.sin(atual.el) * atual.dist, atual.z + Math.cos(atual.az) * chaoDist);
     camera.lookAt(atual.x, 0, atual.z);
-    if (ondas) {
+    relogio = agora; quadros += 1;
+    if (volta && agora > fimFoco) { Object.assign(alvo, volta); volta = null; }
+    if (flocos) {
+      const p = flocos.geometry.attributes.position; const { sobe, vel, largo } = flocos.userData;
+      for (let i = 0; i < p.count; i += 1) {
+        let y = p.getY(i) + (sobe ? vel : -vel) * dt * (0.6 + acaso(i) * 0.8);
+        if (y < 0) y += 230; else if (y > 230) y -= 230;
+        p.setY(i, y);
+        p.setX(i, p.getX(i) + Math.sin(agora * 0.8 + i) * dt * 6 + (p.getX(i) > centro.x + largo / 2 ? -largo : dt * 5));
+      }
+      p.needsUpdate = true;
+    }
+    brumas.forEach((b) => { const { x, z, fase } = b.userData; b.position.set(x + Math.sin(agora * 0.07 + fase) * 90, 16 + Math.sin(agora * 0.2 + fase) * 6, z + Math.cos(agora * 0.05 + fase) * 60); });
+    if (ondas && (!leve || quadros % 2 === 0)) {
       const p = ondas.geometry.attributes.position;
       for (let i = 0; i < p.count; i += 1) {
         const x = p.getX(i); const z = p.getZ(i);
@@ -541,18 +620,29 @@ export function criarVista(cena, render, canvas, aoCasa) {
   return {
     camera, montar, pintar, altura, quadro,
     get ligada() { return ligada; },
+    /** A câmera está em movimento (dedo na tela ou ainda chegando ao destino). */
+    get mexendo() { return dedos.size > 0 || Math.abs(alvo.dist - atual.dist) > 2 || Math.abs(alvo.az - atual.az) + Math.abs(alvo.el - atual.el) > 0.01 || Math.abs(alvo.x - atual.x) + Math.abs(alvo.z - atual.z) > 2; },
+    /** Chega perto de um ponto do mapa por alguns segundos (batalha, tesouro) e volta sozinha. */
+    focar(x, z, seg = 2.6) {
+      if (!ligada || dedos.size || querCalma()) return;
+      volta ??= { ...alvo };
+      Object.assign(alvo, { x, z, dist: recuo * 0.42, el: 0.6 });
+      fimFoco = relogio + seg;
+    },
+    aliviar() { if (leve) return; leve = true; feito = ''; if (estado && ligada) montar(estado, deitado, vb, pecas); },
     ligar(on) {
       ligada = on;
       mundo.visible = on;
       cena.fog = on ? nevoa : null;
-      ultimo = '';
-      if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || recuo) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
+      ultimo = ''; visto = '';
+      if (on && querCalma()) Object.assign(atual, alvo, { dist: alvo.dist || recuo });
+      else if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || recuo) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
     },
     ajustar(larg, alt) {
       camera.aspect = larg / alt;
       camera.updateProjectionMatrix();
-      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * 1.5; nevoa.far = recuo * 5; } }
+      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; } }
     },
-    fechar() { fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
+    fechar() { ligada = false; estado = null; fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };
 }

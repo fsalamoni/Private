@@ -184,7 +184,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
 
   return (
     <div className={livre ? 'tabuleiro-caixa livre' : 'tabuleiro-caixa'}>
-    <svg ref={desenho} className="tabuleiro" viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
+    <svg ref={desenho} className="tabuleiro" onFocus={(e) => { if (livre && e.target.matches(':focus-visible')) ajustar({ vista: false }); }} viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
       <Filtros tema={s.mapa} />
       <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
       <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
@@ -258,12 +258,14 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
             onClick={() => aoTocar(c)}><title>{nome(c)}</title></rect>
         );
       })}
+      {marcas && livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </svg>
     {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} livre={livre} svg={desenho} aoCasa={tocar3d} /></Suspense>}
     {tresD && pronto && (
       <button type="button" className="vista" aria-pressed={Boolean(vista)} onClick={() => ajustar({ vista: !vista })}
         title={vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>{vista ? 'Vista de cima' : 'Vista 3D'}</button>
     )}
+    {livre && <button type="button" className="vista centro" onClick={() => desenho.current?.parentNode.querySelector('.cena3d')?.dispatchEvent(new Event('recentrar'))}>Centralizar</button>}
     {livre && <p className="vista-dica">Arraste para girar. Dois dedos ou a roda do mouse aproximam.</p>}
     {marcas && !livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </div>

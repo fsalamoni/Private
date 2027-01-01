@@ -90,6 +90,18 @@ Sem nome, gera os cinco arquivos: `navio` (abertura), `navio-mapa`, `ilhas`, `pe
 
 O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.
 
+### Personagens
+
+`public/modelos/personagens` guarda os piratas, um arquivo por personagem (`01_capitao_tricornio.glb.gz` e assim por diante), modelados em `scripts/modelos/personagens.py` a partir das figuras de referência. Todos medem 1 de altura, pisam na origem, olham para +Z e são pintados por vértice, sem textura.
+
+O esqueleto é o mesmo em todos: `raiz`, `quadril`, `tronco`, `cabeca` e, de cada lado (`_e` e `_d`), `braco`, `antebraco`, `coxa` e `canela`. Cada arquivo traz as animações `parado`, `andar`, `pular`, `lutar`, `comemorar`, `cavar` e `cair`, a 24 quadros por segundo; `pular` e `cair` não são em laço. O que o personagem leva na mão faz parte da malha.
+
+```bash
+blender --background --factory-startup --python scripts/modelos/gerar.py -- personagens --so 01,02 --ver pasta-das-fotos
+```
+
+Com `--fino` sai só a foto da versão detalhada, que é a dos vídeos, e com `--poses` saem fotos das animações. `tests/personagens.test.js` confere esqueleto, animações, peso e altura.
+
 ### Vídeos das situações
 
 `public/videos` guarda um vídeo de 5 segundos por situação da partida, sem som, feito no Blender com os mesmos modelos da mesa. Cada `nome.mp4` tem um `nome.webp` com o último quadro: use como imagem final e no lugar do vídeo para quem pede menos movimento. O casco e as velas são de cor neutra, porque o jogador pode ter qualquer cor.

@@ -6,6 +6,8 @@
     { "collectionGroup": "partidas", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publica", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "torneios", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "dono", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "torneios", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "publico", "order": "ASCENDING" }, { "fieldPath": "criadoEm", "order": "DESCENDING" }] },
+    { "collectionGroup": "denuncias", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "aberta", "order": "ASCENDING" }, { "fieldPath": "em", "order": "ASCENDING" }] },
+    { "collectionGroup": "denuncias", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "aberta", "order": "ASCENDING" }, { "fieldPath": "em", "order": "DESCENDING" }] },
     { "collectionGroup": "amizades", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "de", "order": "ASCENDING" }, { "fieldPath": "estado", "order": "ASCENDING" }] }
   ],
   "fieldOverrides": [

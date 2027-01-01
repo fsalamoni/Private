@@ -1,12 +1,12 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { defineString } from 'firebase-functions/params';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { admin as painel } from './admin.js';
+import { admin as painel, devolverPunicao, guardarPunicao } from './admin.js';
 import * as partidas from './partidas.js';
 import * as salas from './salas.js';
 import * as social from './social.js';
@@ -28,7 +28,9 @@ const OPS = {
 
 export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data }) => {
   if (data?.op === 'sair' && auth) return partidas.sair(db, auth.uid, data);
+  if (data?.op === 'aparelho' && data.ligar === false && auth) return social.aparelho(db, { uid: auth.uid }, data);
   if (!Object.hasOwn(OPS, data?.op || '')) throw new HttpsError('invalid-argument', 'Operação desconhecida.');
+  await devolverPunicao(db, auth?.uid, auth?.token.email);
   const perfil = await partidas.perfilAtivo(db, auth?.uid);
   return OPS[data.op](db, perfil, data);
 });
@@ -60,6 +62,7 @@ export const relogioDoTorneio = onSchedule({ region, schedule: 'every 5 minutes'
 export const excluirConta = onCall({ region, maxInstances: 5, timeoutSeconds: 120 }, async ({ auth }) => {
   if (!auth) throw new HttpsError('unauthenticated', 'Entre na conta que quer excluir.');
   const { uid } = auth;
+  if (auth.token.email_verified) await guardarPunicao(db, uid, auth.token.email); // excluir a conta não apaga a punição
   const minhas = await db.collection('partidas').where('membros', 'array-contains', uid).get();
   for (const d of minhas.docs) {
     if (d.data().status === 'fim') await partidas.apagar(db, d.id);
@@ -68,7 +71,7 @@ export const excluirConta = onCall({ region, maxInstances: 5, timeoutSeconds: 12
   const recados = await db.collectionGroup('recados').where('uid', '==', uid).get();
   await Promise.all(recados.docs.map((d) => d.ref.delete()));
   await Promise.all([social.esquecer(db, uid), torneios.esquecerTorneios(db, uid)]);
-  await Promise.all([db.doc(`perfis/${uid}`).delete(), db.doc(`administradores/${uid}`).delete()]);
+  await Promise.all([db.recursiveDelete(db.doc(`perfis/${uid}`)), db.doc(`administradores/${uid}`).delete()]);
   await getAuth().deleteUser(uid);
   return { ok: true };
 });
@@ -80,4 +83,11 @@ export const faxina = onSchedule({ region, schedule: 'every day 05:00', timeZone
   for (const d of s.docs) await partidas.apagar(db, d.id);
   await social.limparAvisos(db);
   await social.fecharTemporada(db);
+  // Motivo de punição gravado no perfil (público) por versões antigas vai para o documento privado.
+  // ponytail: pode sair depois de rodar uma vez em produção; nada mais grava situacaoMotivo no perfil.
+  const velhos = await db.collection('perfis').where('situacaoMotivo', '>', '').limit(300).get();
+  for (const d of velhos.docs) {
+    await d.ref.collection('privado').doc('punicao').set({ motivo: d.data().situacaoMotivo });
+    await d.ref.update({ situacaoMotivo: FieldValue.delete() });
+  }
 });

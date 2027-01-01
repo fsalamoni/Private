@@ -180,7 +180,7 @@ function JanelaTroca({ s, eu, agir, fechar }) {
       <div className="duplo"><Contador rotulo="Você dá" valor={da} max={eu.mao} mudar={setDa} /><Contador rotulo="Você quer" valor={quer} mudar={setQuer} /></div>
       {podeA && <label className="marcar"><input type="checkbox" checked={ameaca} onChange={(e) => setAmeaca(e.target.checked)} /> Ameaçar: se recusar, você pode atacar</label>}
       <p className="nota">Se a troca for aceita, vocês ficam em tratado de paz até o fim do turno.</p>
-      <button type="button" className="forte" disabled={nada} onClick={() => { agir({ tipo: 'propor', para, da, quer, ameaca: ameaca && podeA }); fechar(); }}>
+      <button type="button" className="forte" disabled={nada || !para} onClick={() => { agir({ tipo: 'propor', para, da, quer, ameaca: ameaca && podeA }); fechar(); }}>
         {ameaca ? 'Enviar ameaça' : 'Enviar proposta'}
       </button>
     </Janela>
@@ -311,7 +311,7 @@ function Resposta({ s, eu, agir }) {
   );
 }
 
-function Naufrago({ s, eu, agir }) {
+function Naufrago({ s, eu, agir, negociaCom, setJanela }) {
   const minhas = ilhasDe(s, eu.id);
   if (!s.turno.tentou) {
     return <><p className="dica"><b>Você está sem navios.</b> Tire dupla em dois dados e ganhe um navio de graça.</p><button type="button" className="forte" onClick={() => agir({ tipo: 'tentarSorte' })}>Tentar a sorte</button></>;
@@ -325,6 +325,9 @@ function Naufrago({ s, eu, agir }) {
   return (
     <><p className="dica"><b>Não deu dupla.</b> {opcoes.length ? 'Escolha como voltar ao mar.' : 'Sem recursos para um navio agora. Tente de novo no próximo turno.'}</p>
       <div className="fileira">{opcoes.map(([t, a, i]) => <button key={t} type="button" onClick={() => agir({ tipo: 'resgatar', ...a })}>{t} {i}</button>)}
+        {negociaCom && <button type="button" onClick={() => setJanela({ tipo: 'troca' })}>Negociar</button>}
+        {podeBanco(s, eu.id) && <button type="button" onClick={() => setJanela({ tipo: 'banco' })}>Trocar 2 por 1</button>}
+        {podePagar(eu.mao, 'enterrar') && <button type="button" onClick={() => agir({ tipo: 'enterrar' })}>Enterrar <Custo c={CUSTOS.enterrar} /></button>}
         <button type="button" onClick={() => agir({ tipo: 'passar' })}>Encerrar turno</button></div></>
   );
 }
@@ -411,7 +414,12 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   }, [zoom, navio?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tempoAcabou = !assistindo && s.terminaEm && !s.fim && agora >= s.terminaEm;
-  useEffect(() => { if (tempoAcabou) agir({ tipo: 'tempoEsgotado' }); }, [tempoAcabou]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Repete a cada 3 s enquanto o servidor não encerrar: ele pode recusar (relógio adiantado, mesa mudou).
+  const pedirFim = tempoAcabou ? Math.floor((agora - s.terminaEm) / 3000) : -1;
+  useEffect(() => { if (pedirFim >= 0 && !ocupado && s.fase !== 'escolha') Promise.resolve(enviar({ tipo: 'tempoEsgotado' })).catch(() => {}); }, [pedirFim]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Perdeu a vez com uma janela de ação aberta: ela não vale mais nem deve reabrir no próximo turno.
+  useEffect(() => { if (s.turno.jogador !== euId) setJanela(null); }, [s.turno.jogador, euId]);
 
   const podeConstruir = meuTurno && ['antes', 'livre'].includes(s.fase);
   const peca = (item, campo, rotulo) => {
@@ -425,8 +433,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     );
   };
   const negociaCom = meuTurno && (s.fase === 'livre' || (s.fase === 'naufrago' && s.turno.tentou))
-    && s.jogadores.some((j) => j.id !== euId && podeNegociar(s, euId, j.id));
-  const ilhaAliada = meuTurno && navio && s.fase === 'livre' && s.ilhas.find((i) => i.dono && i.dono !== euId && aliados(s, i.dono, euId) && i.portos.includes(navio.casa));
+    && s.jogadores.some((j) => j.id !== euId && podeNegociar(s, euId, j.id) && !(aliados(s, euId, j.id) && s.turno.trocasAliado.includes(j.id)));
+  const ilhaAliada = meuTurno && navio && s.fase === 'livre' && !naTempestade(s, navio.casa)
+    && s.ilhas.find((i) => i.dono && i.dono !== euId && aliados(s, i.dono, euId) && i.portos.includes(navio.casa));
 
   const dica = () => {
     if (s.fim) return assistindo ? <b>{s.diario.at(-1)?.texto}</b> : null;
@@ -484,7 +493,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         </div>}
         <Bordo s={s} eu={euId} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
-        {s.fase === 'naufrago' && meuTurno ? <Naufrago s={s} eu={eu} agir={agir} /> : <p className="dica" aria-live="polite">{dica()}</p>}
+        {s.fase === 'naufrago' && meuTurno ? <Naufrago s={s} eu={eu} agir={agir} negociaCom={negociaCom} setJanela={setJanela} /> : <p className="dica" aria-live="polite">{dica()}</p>}
 
         {escolhendo && ilhaInicial != null && s.ilhas[ilhaInicial] && (
           <button type="button" className="forte" onClick={() => agir({ tipo: 'escolherIlha', ilha: ilhaInicial })}>Começar em {s.ilhas[ilhaInicial].nome}</button>
@@ -521,7 +530,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       </section>
 
       {minha && s.pendente && !acont && <Resposta key={s.seq} s={s} eu={eu} agir={agir} />}
-      {janela?.tipo === 'ataque' && navio && <JanelaAtaque s={s} navio={navio.id} alvo={janela.alvo} agir={agir} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'ataque' && navio && alvos.some((a) => a.navio === janela.alvo.navio && a.ilha === janela.alvo.ilha) && <JanelaAtaque s={s} navio={navio.id} alvo={janela.alvo} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'troca' && <JanelaTroca s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'banco' && <JanelaBanco s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'pedagio' && <JanelaPedagio eu={eu} confirmar={janela.confirmar} fechar={() => setJanela(null)} />}

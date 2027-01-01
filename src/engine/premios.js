@@ -16,7 +16,7 @@ export function contarFeito(s, tipo, d) {
     f[nome] = (f[nome] || 0) + 1;
   };
   if (tipo === 'afundou') { mais(d.por, 'afundados'); mais(d.quem, 'perdidos'); }
-  if (tipo === 'conquista') mais(d.quem, 'ilhas');
+  if (tipo === 'conquista' && !d.cedida) mais(d.quem, 'ilhas'); // ilha cedida por aliado não é feito
   if (tipo === 'tesouro') mais(d.quem, 'tesouros');
   if (tipo === 'enterrou') mais(d.quem, 'enterros');
   if (tipo === 'tratado') { mais(d.quem, 'tratados'); mais(d.rival, 'tratados'); }

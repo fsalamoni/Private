@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { NoAparelho } from '../core/avisos.jsx';
 import { useConta } from '../core/conta.jsx';
 import { daParaInstalar, instalar } from '../core/instalar.js';
+import { esquecerFita } from '../game/fita.js';
 import { Janela } from '../game/pecas.jsx';
 import { ajustar, useAjustes } from '../game/som.js';
 
@@ -42,7 +43,11 @@ function Instalar() {
 export default function Ajustes() {
   const { perfil } = useConta();
   const [limpar, setLimpar] = useState(false);
-  const apagar = () => { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); window.location.reload(); };
+  const apagar = () => {
+    esquecerFita();
+    try { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); } catch { /* armazenamento bloqueado: o reload limpa a memória */ }
+    window.location.reload();
+  };
   return (
     <main className="pagina estreita">
       <h1>Ajustes</h1>

@@ -22,7 +22,7 @@ export function ProvedorConta({ children }) {
   const [fb, setFb] = useState(undefined);      // undefined = carregando, null = sem servidor
   const [pessoa, setPessoa] = useState(undefined);
   const [perfil, setPerfil] = useState(undefined);
-  const [nivel, setNivel] = useState(null);     // null | 'admin' | 'master'
+  const [nivel, setNivel] = useState(undefined); // undefined = ainda perguntando | null | 'admin' | 'master'
   const [config, setConfig] = useState({});
 
   useEffect(() => {
@@ -38,10 +38,10 @@ export function ProvedorConta({ children }) {
   }, []);
 
   useEffect(() => {
-    setNivel(null);
+    setNivel(fb && pessoa ? undefined : null);
     if (!fb || !pessoa) { setPerfil(pessoa === null ? null : undefined); return undefined; }
     setPerfil(undefined);
-    fb.admin({ op: 'quemSou' }).then((r) => setNivel(r.nivel)).catch(() => {});
+    fb.admin({ op: 'quemSou' }).then((r) => setNivel(r.nivel ?? null)).catch(() => setNivel(null));
     return fb.F.onSnapshot(fb.F.doc(fb.db, 'perfis', pessoa.uid), (d) => setPerfil(d.data() || null), () => setPerfil(null));
   }, [fb, pessoa]);
 
@@ -79,6 +79,7 @@ export function Exige({ children, admin }) {
   if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname + local.search }} replace />;
   if (perfil === undefined) return <main className="pagina"><p>Buscando seu perfil…</p></main>;
   if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname + local.search }} replace />;
+  if (admin && nivel === undefined) return <main className="pagina"><p>Abrindo o porto…</p></main>;
   if (admin && !nivel) return <main className="pagina estreita"><h1>Área restrita</h1><p>Só administradores entram aqui.</p><Link to="/">Voltar ao início</Link></main>;
   return children;
 }

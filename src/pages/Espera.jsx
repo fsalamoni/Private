@@ -21,17 +21,18 @@ export const regrasDaSala = (p) => `${MODOS[p.modo].nome}, até ${p.meta} pontos
 // ------------------------------------------------------------ conversa
 
 /** Recados da mesa, do mais novo ao mais antigo, e quantos chegaram desde a última vez que a conversa foi aberta. */
-export function useRecados(id) {
+export function useRecados(id, dentro) {
   const { fb, uid } = useConta();
   const [lista, setLista] = useState([]);
   const [lido, setLido] = useState(null);
   const [mudos, setMudos] = useState(() => lembrado('mudos') || []);
   const col = useMemo(() => fb.F.collection(fb.db, 'partidas', id, 'recados'), [fb, id]);
-  useEffect(() => fb.F.onSnapshot(fb.F.query(col, fb.F.orderBy('em', 'desc'), fb.F.limit(50)), (s) => {
+  // Só membro lê os recados: abrir antes de entrar faz a regra negar e a escuta morrer de vez.
+  useEffect(() => (dentro ? fb.F.onSnapshot(fb.F.query(col, fb.F.orderBy('em', 'desc'), fb.F.limit(50)), (s) => {
     const l = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     setLista(l);
     setLido((x) => x ?? l[0]?.id ?? ''); // o que já estava lá quando a tela abriu não conta como novo
-  }, () => {}), [col, fb]);
+  }, () => {}) : undefined), [col, fb, dentro]);
   const visiveis = lista.filter((r) => !mudos.includes(r.uid));
   const corte = visiveis.findIndex((r) => r.id === lido);
   const novos = lido == null ? 0 : (corte < 0 ? visiveis : visiveis.slice(0, corte)).filter((r) => r.uid !== uid).length;
@@ -131,6 +132,7 @@ export function Espera({ p, id, recados }) {
   const op = (nome, x) => fazer(() => fb.partida({ op: nome, id, ...x }));
   const falta = p.vagas - p.assentos.length;
   const pronta = jogadores.includes(p.assentos.length);
+  const minimo = (jogadores.find((n) => n > p.assentos.length) ?? p.vagas) - p.assentos.length; // quantos faltam para poder zarpar
   const nomeDono = p.assentos.find((a) => a.id === p.dono)?.nome;
   const minha = p.assentos.find((a) => a.id === uid)?.cor;
   const copiar = async () => setCopiou(await compartilhar(`Vem jogar Maré de Saque! Código da sala: ${p.codigo}`, `${window.location.origin}/salas?codigo=${p.codigo}`));
@@ -160,7 +162,7 @@ export function Espera({ p, id, recados }) {
       <div className="acao-fixa">
         {dono ? (
           <>
-            {!pronta && <p>Faltam {falta} para este modo. Chame alguém ou complete com a IA.</p>}
+            {!pronta && <p>{minimo === 1 ? 'Falta 1' : `Faltam ${minimo}`} para este modo. Chame alguém ou complete com a IA.</p>}
             {pronta && falta > 0 && <p>Já dá para zarpar com {p.assentos.length}, ou espere mais gente.</p>}
             <div className="botoes">
               <button type="button" disabled={ocupado} onClick={() => op('sair').then((r) => r && ir('/salas'))}>Sair</button>

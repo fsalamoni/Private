@@ -63,6 +63,7 @@ export async function convidar(db, perfil, { id, uid }) {
     if (!p?.membros.includes(perfil.uid) || p.status !== 'sala') nega('Essa sala não está esperando gente.');
     if (par.data()?.estado !== 'amigos') nega('Só dá para convidar amigos.');
     if (p.membros.includes(outro) || p.convidados?.includes(outro)) return { ok: true };
+    if (p.expulsos?.includes(outro) && p.dono !== perfil.uid) nega('Quem criou a sala tirou essa pessoa dela.', 'permission-denied');
     tx.update(ref, { convidados: FieldValue.arrayUnion(outro), expulsos: FieldValue.arrayRemove(outro) });
     avisar(tx, db, outro, 'convite', id, `${perfil.nome} chamou você para "${p.nome}".`, { url: `/sala/${id}` });
     return { ok: true };

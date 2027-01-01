@@ -183,7 +183,7 @@ test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', a
   await painel(como('ana'), { op: 'resolverDenuncia', id: d.id, motivo: 'Conta bloqueada' });
   await painel(como('ana'), { op: 'config', manutencao: true, aviso: 'Voltamos já', tempoTurno: 90 });
   await falha(partidas.criar(raiz, await ativo('bia'), {}), /manutenção/);
-  await painel(como('dona'), { op: 'remover', email: 'ana@teste.local' });
+  await painel(como('dona'), { op: 'remover', uid: 'ana', motivo: 'Saiu da equipe' });
   await falha(painel(como('ana'), { op: 'resumo' }), /restrita/);
   await painel(como('dona'), { op: 'apagarPartida', id: sala, motivo: 'Teste' });
   assert.equal((await raiz.collection(`partidas/${sala}/recados`).get()).size, 0);

@@ -109,28 +109,37 @@ function Sala({ id }) {
   const [antes] = useState(() => conquistasDe(perfil.feitos)); // para mostrar só as que vierem desta mesa
   const ir = useNavigate();
   const [p, setP] = useState(undefined);
-  const [meu, setMeu] = useState(null); // maos/{uid}: mão, missão e, na Névoa, os navios que esta pessoa vê
+  const [meu, setMeu] = useState(null); // maos/{uid}: mão, missão e, na Névoa, os navios e o diário que esta pessoa vê
   const [saindo, setSaindo] = useState(false);
   const { ocupado, erro, fazer } = useAcao();
   const cobrando = useRef(false);
-  const recados = useRecados(id);
+  const esteve = useRef(false); // separa "fui tirado" de "nunca entrei" quando a leitura da sala é negada
+  if (p?.membros.includes(uid)) esteve.current = true;
+  const recados = useRecados(id, Boolean(p?.membros.includes(uid)));
   useEffect(() => {
     const { doc, onSnapshot } = fb.F;
     const a = onSnapshot(doc(fb.db, 'partidas', id), (d) => setP(d.data() || null), () => setP(null));
     const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMeu(d.data() || null), () => {});
     return () => { a(); b(); };
   }, [fb, id, uid]);
+  const anterior = useRef(null);
   const s = useMemo(() => {
     if (!p?.visao) return null;
     const v = JSON.parse(p.visao);
     if (!p.membros.includes(uid)) return v; // plateia
     if (!meu?.mao) return null;
+    // Na Névoa o diário vem de maos/{uid}, por outra escuta: espera as duas chegarem na mesma versão,
+    // senão sons e animações (que seguem o seq) perdem ou repetem linhas.
+    if (meu.diario && meu.versao !== p.versao && anterior.current) return anterior.current;
     v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao: meu.mao, missao: meu.missao ?? null } : j));
     if (meu.navios) v.navios = meu.navios;
+    if (meu.diario) v.diario = JSON.parse(meu.diario);
+    anterior.current = v;
     return v;
-  }, [p?.visao, p?.membros, meu, uid]);
+  }, [p?.visao, p?.versao, p?.membros, meu, uid]);
 
   if (p === undefined) return <main className="pagina"><p>Abrindo a sala…</p></main>;
+  if (!p && esteve.current) return <main className="pagina estreita"><h1>Você não está mais nesta sala</h1><p>Você saiu desta sala, foi tirado dela ou ela foi encerrada.</p><Link className="botao forte" to="/salas">Ver outras salas</Link></main>;
   if (!p) return <main className="pagina estreita"><h1>Sala não encontrada</h1><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link to="/salas">Ver salas</Link></main>;
   const dentro = p.membros.includes(uid);
   if (!dentro && s) {
@@ -157,7 +166,7 @@ function Sala({ id }) {
   return (
     <>
       <Mesa s={s} eu={uid} ocupado={ocupado} prazo={p.prazo} cobrar={cobrar} erroExterno={erro}
-        agir={(acao) => fazer(() => fb.partida({ op: 'agir', id, acao, versao: p.versao }))}
+        agir={(acao) => (acao.tipo === 'tempoEsgotado' ? fb.partida({ op: 'agir', id, acao }).catch(() => null) : fazer(() => fb.partida({ op: 'agir', id, acao, versao: p.versao })))}
         fimExtra={s.fim && <Depois p={p} id={id} novas={conquistasDe(perfil.feitos).filter((c) => !antes.includes(c))} />}
         novidades={recados.novos} conversa={<Conversa id={id} assentos={p.assentos} recados={recados} />} aoSair={() => (s.fim ? ir('/salas') : setSaindo(true))} />
       {saindo && (

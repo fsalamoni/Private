@@ -385,7 +385,7 @@ export function novaPartida({
   };
 
   const nx = (duelo ? 2 : jogadores.length >= 5 ? 4 : 3) + (MAPAS[tema].xExtra || 0);
-  for (let i = 0; i < nx; i += 1) s.xs.push(roleta(s, rand));
+  for (let i = 0; i < nx; i += 1) s.xs.push(roletaX(s, rand));
   const portos1 = s.ilhas.filter((i) => i.caveiras === 1).flatMap((i) => i.portos);
   // Em mapa apertado pode não haver canto sem porto inicial: depois de 300 tentativas, fica onde caiu.
   let tentativas = 0;
@@ -423,6 +423,13 @@ export function novaPartida({
 }
 
 const roleta = (s, rand) => sorteio(rand, LINHAS * s.colunas);
+/** Casa para um X: mar, ou terra com mar encostado. Miolo de ilha (só em mapa do editor) ninguém alcança para cavar. */
+function roletaX(s, rand) {
+  let c;
+  let tentativas = 0;
+  do { c = roleta(s, rand); tentativas += 1; } while (tentativas < 300 && s.casas[c] >= 0 && !vizinhas(s, c).some((v) => s.casas[v] < 0 && ligadas(s, c, v)));
+  return c;
+}
 
 function anotar(s, tipo, texto, dados = {}) {
   s.seq += 1;
@@ -471,7 +478,7 @@ function sortearEvento(s, rand) {
   s.evento = { id, rodada: s.rodada };
   anotar(s, 'evento', `${EVENTOS[id].titulo}. ${EVENTOS[id].efeito}`, { evento: id });
   if (id === 'generosa') for (const j of s.jogadores) comprar(s, j, rand);
-  if (id === 'mares') s.xs = s.xs.map(() => roleta(s, rand));
+  if (id === 'mares') s.xs = s.xs.map(() => roletaX(s, rand));
   if (id === 'tormenta') moverTempestade(s, rand);
   if (id === 'kraken') {
     const alvos = s.navios.filter((n) => n.vidas > 1); // o Kraken fere, mas não afunda
@@ -793,14 +800,14 @@ const ACOES = {
     const nevoa = s.mapa === 'nevoa';
     for (const [k, c] of passos.entries()) {
       if (n.parado) erro(encalhado);
-      const ocupada = Number.isInteger(c) && Boolean(navioEm(s, c));
-      // Na Névoa o caminho foi traçado sem ver tudo: se surge um navio à frente, o seu para onde está.
-      if (nevoa && ocupada && k > 0) {
+      // O passo é conferido antes de olhar quem está na casa: só a casa vizinha pode revelar um navio.
+      if (!Number.isInteger(c) || s.casas[c] !== -1 || !ligadas(s, n.casa, c)) erro('O navio não passa por aí.');
+      if (navioEm(s, c)) {
+        if (!nevoa) erro('O navio não passa por aí.');
+        if (k === 0) erro('Um navio surgiu da névoa no caminho.');
+        // Na Névoa o caminho foi traçado sem ver tudo: se surge um navio à frente, o seu para onde está.
         anotar(s, 'nevoa', `Um navio de ${j.nome} parou ao avistar outro na névoa.`, { quem: j.id, casa: n.casa });
         break;
-      }
-      if (!Number.isInteger(c) || s.casas[c] !== -1 || ocupada || !ligadas(s, n.casa, c)) {
-        erro(nevoa && ocupada ? 'Um navio surgiu da névoa no caminho.' : 'O navio não passa por aí.');
       }
       if (n.vento + s.turno.pontos < 1) erro('Acabaram os movimentos.');
       if (naTempestade(s, n.casa) !== naTempestade(s, c)) {
@@ -834,7 +841,7 @@ const ACOES = {
     if (!tesourosDe(s, n).includes(x)) erro('Não há um X ao alcance deste navio.');
     marcar(s, j.id, 'cavou');
     const acabou = resolverTesouro(s, n, rand);
-    s.xs[x] = roleta(s, rand);
+    s.xs[x] = roletaX(s, rand);
     if (acabou) { conferirVitoria(s); if (!s.fim) passarVez(s, rand); }
   },
 
@@ -861,6 +868,8 @@ const ACOES = {
     if (soma(a) + soma(b) === 0) erro('A proposta está vazia.');
     conferirTrocaAliada(s, j.id, para, a, b);
     if (!tem(j.mao, a)) erro('Você não tem essas cartas.');
+    // Teto por turno, como o da contraproposta e o do suborno: 6 dá uma proposta por rival na mesa cheia.
+    if (s.turno.ofertas >= 6) erro('Você já fez propostas demais neste turno.');
     s.turno.ofertas += 1;
     s.pendente = { tipo: 'troca', quem: para, de: j.id, da: a, quer: b, ameaca: Boolean(ameaca), vezes: 0 };
     anotar(s, 'proposta', `${j.nome} ${ameaca ? 'ameaçou' : 'fez uma proposta a'} ${o.nome}: dá ${textoCartas(a)} e quer ${textoCartas(b)}.`, { quem: j.id, rival: para });
@@ -886,7 +895,7 @@ const ACOES = {
     } else if (p.tipo === 'doar') {
       if (a.aceita) {
         s.ilhas[p.ilha].dono = p.para;
-        anotar(s, 'conquista', `${j.nome} cedeu ${s.ilhas[p.ilha].nome} a ${jogador(s, p.para).nome}.`, { quem: p.para, ilha: p.ilha });
+        anotar(s, 'conquista', `${j.nome} cedeu ${s.ilhas[p.ilha].nome} a ${jogador(s, p.para).nome}.`, { quem: p.para, ilha: p.ilha, cedida: true });
       }
     } else if (p.tipo === 'troca') {
       const outro = p.de;
@@ -988,7 +997,8 @@ export function aplicar(estado, quem, acao, { rand = Math.random, agora = Date.n
   if (estado.fim) erro('A partida já terminou.');
   const s = structuredClone(estado);
   if (acao?.tipo === 'tempoEsgotado') {
-    if (!s.terminaEm || agora < s.terminaEm || s.fase === 'escolha') erro('O tempo ainda não acabou.');
+    if (!s.terminaEm || agora < s.terminaEm) erro('O tempo ainda não acabou.');
+    if (s.fase === 'escolha') erro('A partida só termina por tempo depois da escolha das ilhas.');
     // Desempate (o manual não define): mais Cartas de Ponto de Saque, depois mais navios.
     const ordem = s.jogadores.map((j) => j.id).sort((a, b) => pontosDoLado(s, b) - pontosDoLado(s, a)
       || jogador(s, b).saque - jogador(s, a).saque || naviosDe(s, b).length - naviosDe(s, a).length);
@@ -1010,8 +1020,8 @@ export function visao(estado, id) {
   const { baralho, tesouros, ...resto } = estado;
   const vistas = casasVistas(estado, id);
   // Na Névoa, o que acontece com navios longe dos seus olhos não chega ao seu diário.
-  const longe = (d) => ['batalha', 'nevoa', 'construiu', 'kraken'].includes(d.tipo) && d.ilha == null && d.casa != null
-    && !vistas.has(d.casa) && ![d.quem, d.rival].some((x) => x && id && aliados(estado, x, id));
+  const longe = (d) => ['batalha', 'nevoa', 'construiu', 'kraken', 'afundou'].includes(d.tipo) && d.ilha == null && d.casa != null
+    && !vistas.has(d.casa) && ![d.quem, d.rival, d.por].some((x) => x && id && aliados(estado, x, id));
   return {
     ...resto,
     ...(vistas ? { diario: estado.diario.filter((d) => !longe(d)) } : {}),

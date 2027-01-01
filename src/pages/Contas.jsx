@@ -73,8 +73,14 @@ function Punicao({ perfil }) {
   const { fb, uid } = useConta();
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState('');
+  // O motivo fica fora do perfil, que qualquer conta lê. Punição antiga ainda pode trazer no perfil.
+  const [motivo, setMotivo] = useState(perfil.situacaoMotivo || '');
+  useEffect(() => {
+    fb.F.getDoc(fb.F.doc(fb.db, 'perfis', uid, 'privado', 'punicao')).then((d) => { if (d.data()?.motivo) setMotivo(d.data().motivo); }, () => {});
+  }, [fb, uid]);
   const pedir = async (e) => {
     e.preventDefault();
+    if (texto.trim().length < 5) { setEstado('curto'); return; } // a regra conta as letras sem os espaços das pontas
     try {
       await fb.F.addDoc(fb.F.collection(fb.db, 'denuncias'), { porUid: uid, alvo: uid, alvoNome: perfil.nome, partida: '', motivo: texto.trim(), aberta: true, em: fb.F.serverTimestamp() });
       setEstado('enviado');
@@ -82,11 +88,11 @@ function Punicao({ perfil }) {
   };
   return (
     <section className="aviso">
-      <p><b>Sua conta está {perfil.situacao}{perfil.situacaoAte ? ` até ${new Date(perfil.situacaoAte).toLocaleDateString('pt-BR')}` : ''}.</b> Motivo: {perfil.situacaoMotivo}</p>
+      <p><b>Sua conta está {perfil.situacao}{perfil.situacaoAte ? ` até ${new Date(perfil.situacaoAte).toLocaleDateString('pt-BR')}` : ''}.</b>{motivo && ` Motivo: ${motivo}`}</p>
       <p>Você não joga online enquanto isso, mas a IA, a campanha e a turma no aparelho continuam liberadas.</p>
       {estado === 'enviado' ? <p role="status">Pedido enviado. A resposta chega no sino.</p> : (
         <details><summary>Pedir revisão</summary><form onSubmit={pedir}><label>O que a equipe precisa saber?<textarea rows={3} minLength={5} maxLength={300} required value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
-          {estado === 'erro' && <p role="alert">Não foi possível enviar. Tente de novo.</p>}<button type="submit">Enviar pedido</button></form></details>)}
+          {estado === 'curto' && <p role="alert">Escreva pelo menos 5 letras.</p>}{estado === 'erro' && <p role="alert">Não foi possível enviar. Tente de novo.</p>}<button type="submit">Enviar pedido</button></form></details>)}
     </section>
   );
 }
@@ -114,7 +120,7 @@ function Perfil() {
   useEffect(() => { setMsg(''); }, [f]);
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
-    try { await c.salvarPerfil({ ...f, nome: f.nome.trim(), lema: f.lema.trim() }); if (de) ir(de); else setMsg('Perfil salvo.'); } catch { setErro('Não foi possível salvar. O nome precisa ter de 2 a 24 letras.'); }
+    try { await c.salvarPerfil({ ...f, nome: f.nome.trim(), lema: f.lema.trim() }); if (de) ir(de); else setMsg('Perfil salvo.'); } catch { setErro(fechada ? 'Conta suspensa ou bloqueada não troca nome, rosto nem lema.' : 'Não foi possível salvar. O nome precisa ter de 2 a 24 letras.'); }
   };
   const fechada = perfil?.situacao && perfil.situacao !== 'ativa' && !(perfil.situacaoAte < Date.now() && perfil.situacaoAte);
   const [confirmou, setConfirmou] = useState('');
@@ -128,7 +134,8 @@ function Perfil() {
         <label>Nome de capitão<input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></label>
         <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
-        <button type="submit" className="forte">{perfil ? 'Salvar perfil' : 'Entrar no porto'}</button>
+        {fechada && <p className="nota">Conta suspensa ou bloqueada não troca nome, rosto nem lema.</p>}
+        <button type="submit" className="forte" disabled={!!fechada}>{perfil ? 'Salvar perfil' : 'Entrar no porto'}</button>
       </form>
       {perfil && (
         <>

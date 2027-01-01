@@ -13,6 +13,7 @@ import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { projetar, U } from './Tabuleiro.jsx';
 import { paleta } from './Tema.jsx';
+import { criarVista } from './vista.js';
 import { velaDe } from './visuais.jsx';
 
 const ELEV = (52 * Math.PI) / 180; // inclinação da câmera: de cima, mas vendo o costado
@@ -35,7 +36,7 @@ function bolha() {
   return new CanvasTexture(c);
 }
 
-function criarCena(canvas, aoMata) {
+function criarCena(canvas, aoMata, aoCasa) {
   const render = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   const cena = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
@@ -56,9 +57,11 @@ function criarCena(canvas, aoMata) {
   let deitado = false;
   let agora = 0;
   let clarao = 0;
+  let est = SEN; // na vista de cima o Z é esticado; na vista livre as casas são quadradas (1)
+  const vista = criarVista(cena, render, canvas, (c) => aoCasa(c));
 
   /** Centro da casa no chão 3D. O eixo Z é esticado para a projeção cair exatamente sobre o SVG. */
-  const chao = (casa) => { const [x, y] = projetar(estado, casa, deitado); return [x + U / 2, (y + U / 2 + 3) / SEN]; };
+  const chao = (casa) => { const [x, y] = projetar(estado, casa, deitado); return [x + U / 2, (y + U / 2 + 3 * (est < 1)) / est]; };
   const depois = (ms, fn) => agenda.push([agora + ms / 1000, fn]);
 
   // ---------------------------------------------------------------- partículas
@@ -217,14 +220,14 @@ function criarCena(canvas, aoMata) {
   let tintas = {};
   function plantar() {
     if (!prontas || !estado) return;
-    const chave = `${estado.mapa}|${deitado}|${estado.casas.join('')}|${estado.gelo || ''}|${estado.ilhas.map((i) => i.dono || '')}`;
+    const chave = `${vista.ligada}|${estado.mapa}|${deitado}|${estado.casas.join('')}|${estado.gelo || ''}|${estado.ilhas.map((i) => i.dono || '')}`;
     if (chave === plantado) return;
     plantado = chave;
     if (mata) { cena.remove(mata); mata.children.forEach((o) => Object.values(o.userData.materiais || {}).forEach((m) => m.dispose())); }
     mata = new Group();
     const por = (nome, x, z, escala, giro = 0) => {
       const o = copia(nome);
-      o.position.set(x, 0, z); o.scale.setScalar(escala); o.rotation.y = giro;
+      o.position.set(x, vista.ligada ? vista.altura(x, z) : 0, z); o.scale.setScalar(escala); o.rotation.y = giro;
       mata.add(o);
       return o;
     };
@@ -254,8 +257,8 @@ function criarCena(canvas, aoMata) {
       if (ilha.tipo !== 'normal' && ilha.casas.indexOf(c) === 0) return; // ali ficam caveiras, barril e bandeira
       const [x, y] = projetar(estado, c, deitado);
       // mesmo lugar da palmeira desenhada
-      por(pinheiro ? 'pinheiro_neve' : c % 2 ? 'palmeira_a' : 'palmeira_b', x + 13 + ((c * 7) % 14), (y + 24 + ((c * 5) % 7)) / SEN, 1.5 + ((c * 3) % 5) * 0.08, c * 1.7);
-      if (c % 3 === 0) por(c % 2 ? 'pedra_a' : 'arbusto', x + 30 - ((c * 5) % 9), (y + 12 + ((c * 7) % 8)) / SEN, 1);
+      por(pinheiro ? 'pinheiro_neve' : c % 2 ? 'palmeira_a' : 'palmeira_b', x + 13 + ((c * 7) % 14), (y + 24 + ((c * 5) % 7)) / est, 1.5 + ((c * 3) % 5) * 0.08, c * 1.7);
+      if (c % 3 === 0) por(c % 2 ? 'pedra_a' : 'arbusto', x + 30 - ((c * 5) % 9), (y + 12 + ((c * 7) % 8)) / est, 1);
     });
     // Cais na beira do porto, apontando para a ilha.
     estado.ilhas.forEach((ilha) => ilha.portos.forEach((c) => {
@@ -275,7 +278,7 @@ function criarCena(canvas, aoMata) {
     aoMata(true);
   }
   let fechada = false;
-  carregar('ilhas', 'pecas').then(() => { prontas = !fechada; plantar(); }, () => {});
+  carregar('ilhas', 'pecas').then(() => { prontas = !fechada; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas); plantar(); }, () => {});
 
   // ---------------------------------------------------------------- estado → cena
   const maisPerto = (dono, alvo) => {
@@ -317,12 +320,23 @@ function criarCena(canvas, aoMata) {
     }
   }
 
-  function sincronizar(s, cores, emPe) {
+  /** Troca entre a vista de cima, alinhada ao mapa desenhado, e a vista livre com relevo. */
+  function modo(livre) {
+    if (livre === vista.ligada) return;
+    est = livre ? 1 : SEN;
+    vista.ligar(livre);
+    render.setClearColor(0, 0);
+    if (estado) sincronizar(estado, tintas, deitado, true);
+    if (medida) ajustar(...medida);
+  }
+
+  function sincronizar(s, cores, emPe, trocou = false) {
     const antes = estado;
-    const virou = deitado !== emPe;
+    const virou = trocou || deitado !== emPe;
     estado = s;
     deitado = emPe;
     tintas = cores;
+    if (vista.ligada) vista.montar(s, emPe, caixa, prontas);
     plantar();
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');
@@ -402,15 +416,16 @@ function criarCena(canvas, aoMata) {
     }
     nuvens.forEach((n) => {
       const u = (agora * n.userData.vel + n.userData.fase) % 1;
-      n.position.set(caixa.x + (u * 1.6 - 0.3) * caixa.w, 0, (caixa.y + n.userData.faixa * caixa.h) / SEN);
+      n.position.set(caixa.x + (u * 1.6 - 0.3) * caixa.w, 0, (caixa.y + n.userData.faixa * caixa.h) / est);
       n.scale.set(caixa.w * 0.45, caixa.h * 0.5, 1);
     });
     clarao = Math.max(0, clarao - dt * 2.2);
     sol.intensity = 2.2 + clarao * 6 * (Math.sin(agora * 40) > 0 ? 1 : 0.3);
     // mar calmo e nada acontecendo: meia taxa de quadros poupa bateria
     pula = !pula;
-    if (parado && !agenda.length && vivos.length < 4 && pula) return;
-    render.render(cena, camera);
+    vista.quadro(dt, agora);
+    if (!vista.ligada && parado && !agenda.length && vivos.length < 4 && pula) return;
+    render.render(cena, vista.ligada ? vista.camera : camera);
   }
 
   /** Enquadra como o SVG: mesmo viewBox, mesmo "meet" centralizado. */
@@ -422,6 +437,7 @@ function criarCena(canvas, aoMata) {
     const dpr = Math.min(window.devicePixelRatio || 1, qualidade < 1 ? 1 : 2,Math.sqrt(2.2e6 / (larg * alt)));
     render.setPixelRatio(dpr);
     render.setSize(larg, alt, false);
+    vista.ajustar(larg, alt);
     const e = Math.min(larg / vb.w, alt / vb.h);
     camera.left = -larg / e / 2; camera.right = larg / e / 2; camera.top = alt / e / 2; camera.bottom = -alt / e / 2;
     const cx = vb.x + vb.w / 2;
@@ -449,8 +465,11 @@ function criarCena(canvas, aoMata) {
   return {
     sincronizar,
     ajustar,
+    modo,
+    pintar: vista.pintar,
     fechar() {
       fechada = true;
+      vista.fechar();
       cancelAnimationFrame(laco);
       navios.forEach((o) => o.modelo.descartar());
       textura.dispose();
@@ -462,16 +481,21 @@ function criarCena(canvas, aoMata) {
   };
 }
 
-export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () => {} }) {
+/** `livre` liga a vista que a pessoa gira; `svg` é o mapa desenhado, fotografado para cobrir o relevo; `aoCasa` recebe o toque. */
+export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () => {}, livre = false, svg, aoCasa }) {
   const ref = useRef(null);
   const cena = useRef(null);
   const caixa = useRef(vb);
   caixa.current = vb;
+  const toque = useRef(aoCasa);
+  toque.current = aoCasa;
+
+  useEffect(() => { if (livre) cena.current?.pintar(svg?.current); }); // a cada desenho do mapa, foto nova se algo mudou
 
   useEffect(() => {
     const canvas = ref.current;
     let c;
-    try { c = criarCena(canvas, aoMata); } catch { aoPronto(false); return undefined; }
+    try { c = criarCena(canvas, aoMata, (casa) => toque.current?.(casa)); } catch { aoPronto(false); return undefined; }
     cena.current = c;
     const medir = () => c.ajustar(canvas.clientWidth, canvas.clientHeight, caixa.current);
     const olho = new ResizeObserver(medir);
@@ -486,7 +510,9 @@ export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () =>
     if (!c) return;
     c.ajustar(ref.current.clientWidth, ref.current.clientHeight, vb);
     c.sincronizar(s, cores, deitado);
-  }, [s, cores, deitado, vb.w, vb.h]); // eslint-disable-line react-hooks/exhaustive-deps
+    c.modo(livre);
+    if (livre) c.pintar(svg?.current);
+  }, [s, cores, deitado, vb.w, vb.h, livre]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} className="cena3d" aria-hidden="true" />;
 }

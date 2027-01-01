@@ -9,8 +9,10 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, WebGLRenderer,
 } from 'three';
 import { TESOUROS } from '../engine/data.js';
+import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { projetar, U } from './Tabuleiro.jsx';
+import { paleta } from './Tema.jsx';
 import { velaDe } from './visuais.jsx';
 
 const ELEV = (52 * Math.PI) / 180; // inclinação da câmera: de cima, mas vendo o costado
@@ -33,7 +35,7 @@ function bolha() {
   return new CanvasTexture(c);
 }
 
-function criarCena(canvas) {
+function criarCena(canvas, aoMata) {
   const render = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   const cena = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
@@ -170,7 +172,17 @@ function criarCena(canvas) {
     eixo.add(tampa, fecho);
     const feixe = new Mesh(geoFeixe, new MeshBasicMaterial({ color: new Color(brilho), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: 2 }));
     feixe.position.y = 22; feixe.rotation.x = Math.PI;
-    g.add(caixa3, cinta, eixo, feixe);
+    g.add(feixe);
+    let tampa3 = eixo; // o que gira para abrir
+    let giro = -1.9;
+    let tesouro = null;
+    if (prontas) { // miniatura pronta no lugar das caixas
+      const m = copia('bau');
+      m.scale.setScalar(0.55);
+      tampa3 = m.getObjectByName('bau_tampa'); giro = -1.7;
+      tesouro = copia('ouro'); tesouro.visible = false; m.add(tesouro);
+      g.add(m);
+    } else g.add(caixa3, cinta, eixo);
     g.position.set(x, 0, z);
     g.rotation.y = -0.45;
     cena.add(g);
@@ -183,7 +195,8 @@ function criarCena(canvas) {
       g.scale.setScalar(1.25 * (1 - (1 - sobe) ** 3) * (1 - some));
       g.position.y = -7 * (1 - sobe) + Math.sin(Math.min(1, t / 0.6) * Math.PI) * 3;
       const abre = Math.min(1, Math.max(0, (t - 0.6) / 0.35));
-      eixo.rotation.x = -1.9 * (1 - (1 - abre) ** 2);
+      tampa3.rotation.x = giro * (1 - (1 - abre) ** 2);
+      if (tesouro) tesouro.visible = abre > 0.2 && tom !== 'ruim';
       feixe.material.opacity = abre * 0.42 * (1 - some);
       if (abre > 0.3 && !abriu) {
         abriu = true;
@@ -196,6 +209,41 @@ function criarCena(canvas) {
       return false;
     });
   }
+
+  // ---------------------------------------------------------------- mata das ilhas (miniaturas prontas)
+  let prontas = false; // 'ilhas' e 'pecas' já baixaram
+  let mata = null;
+  let plantado = '';
+  function plantar() {
+    if (!prontas || !estado) return;
+    const chave = `${estado.mapa}|${deitado}|${estado.casas.join('')}`;
+    if (chave === plantado) return;
+    plantado = chave;
+    if (mata) cena.remove(mata);
+    mata = new Group();
+    const pinheiro = paleta(estado.mapa).pinheiro;
+    estado.casas.forEach((v, c) => {
+      if (v < 0) return;
+      const ilha = estado.ilhas[v];
+      if (ilha.tipo !== 'normal' && ilha.casas.indexOf(c) === 0) return; // ali ficam caveiras, barril e bandeira
+      const [x, y] = projetar(estado, c, deitado);
+      const arvore = copia(pinheiro ? 'pinheiro_neve' : c % 2 ? 'palmeira_a' : 'palmeira_b');
+      arvore.position.set(x + 13 + ((c * 7) % 14), 0, (y + 24 + ((c * 5) % 7)) / SEN); // mesmo lugar da palmeira desenhada
+      arvore.rotation.y = c * 1.7;
+      arvore.scale.setScalar(1.5 + ((c * 3) % 5) * 0.08);
+      mata.add(arvore);
+      if (c % 3 === 0) {
+        const extra = copia(c % 2 ? 'pedra_a' : 'arbusto');
+        extra.position.set(x + 30 - ((c * 5) % 9), 0, (y + 12 + ((c * 7) % 8)) / SEN);
+        extra.scale.setScalar(1);
+        mata.add(extra);
+      }
+    });
+    cena.add(mata);
+    aoMata(true);
+  }
+  let fechada = false;
+  carregar('ilhas', 'pecas').then(() => { prontas = !fechada; plantar(); }, () => {});
 
   // ---------------------------------------------------------------- estado → cena
   const maisPerto = (dono, alvo) => {
@@ -242,6 +290,7 @@ function criarCena(canvas) {
     const virou = deitado !== emPe;
     estado = s;
     deitado = emPe;
+    plantar();
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');
 
@@ -368,6 +417,7 @@ function criarCena(canvas) {
     sincronizar,
     ajustar,
     fechar() {
+      fechada = true;
       cancelAnimationFrame(laco);
       navios.forEach((o) => o.modelo.descartar());
       textura.dispose();
@@ -379,7 +429,7 @@ function criarCena(canvas) {
   };
 }
 
-export default function Cena3D({ s, cores, deitado, vb, aoPronto }) {
+export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () => {} }) {
   const ref = useRef(null);
   const cena = useRef(null);
   const caixa = useRef(vb);
@@ -388,14 +438,14 @@ export default function Cena3D({ s, cores, deitado, vb, aoPronto }) {
   useEffect(() => {
     const canvas = ref.current;
     let c;
-    try { c = criarCena(canvas); } catch { aoPronto(false); return undefined; }
+    try { c = criarCena(canvas, aoMata); } catch { aoPronto(false); return undefined; }
     cena.current = c;
     const medir = () => c.ajustar(canvas.clientWidth, canvas.clientHeight, caixa.current);
     const olho = new ResizeObserver(medir);
     olho.observe(canvas);
     medir();
     aoPronto(true);
-    return () => { olho.disconnect(); c.fechar(); cena.current = null; aoPronto(false); };
+    return () => { olho.disconnect(); c.fechar(); cena.current = null; aoPronto(false); aoMata(false); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

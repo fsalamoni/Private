@@ -19,3 +19,17 @@ test('cada vídeo tem a imagem final e cabe no celular', () => {
     assert.equal(mp4.readUInt32BE(i + 16) / mp4.readUInt32BE(i + 12), 5, `${a}: 5 segundos`);
   }
 });
+
+test('cada acontecimento do diário tem o seu vídeo', async () => {
+  const { TITULO, videosDe } = await import('../src/game/videos.js');
+  for (const a of videos) assert.ok(TITULO[a.slice(0, -4)], `${a} não está ligado a nada`);
+  const s = { navios: [{ casa: 7, dono: 'b' }], fim: { vencedores: ['a'] } };
+  const luta = { tipo: 'batalha', quem: 'a', rival: 'b', venceu: true, casa: 7, ilha: null };
+  assert.deepEqual(videosDe([luta], s, 'a'), ['abordagem', 'canhoes']);
+  assert.deepEqual(videosDe([luta], s, 'b'), ['abordagem', 'avaria', 'canhoes']);
+  assert.deepEqual(videosDe([luta], s, 'c'), [], 'batalha dos outros não interrompe');
+  assert.deepEqual(videosDe([{ ...luta, ilha: 3 }, { tipo: 'afundou', quem: 'b', por: 'a' }], s, 'a'), ['naufragio', 'conquista', 'canhoes']);
+  assert.deepEqual(videosDe([{ tipo: 'tesouro', quem: 'a' }, { tipo: 'tempestade' }], s, 'a'), ['tesouro', 'tempestade']);
+  assert.deepEqual(videosDe([luta, { tipo: 'fim' }], s, 'b'), ['derrota']);
+  assert.deepEqual(videosDe([{ tipo: 'fim' }], s, null), ['vitoria']);
+});

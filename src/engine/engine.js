@@ -12,6 +12,7 @@
 import {
   RECURSOS, CARTAS_RECURSO, PILHA_ABERTA, CUSTOS, LIMITES, MODOS, PLACAS, NOMES_ILHAS, TESOUROS,
 } from './data.js';
+import { contarFeito } from './premios.js';
 
 const LADO = 6;
 export const LINHAS = 12;
@@ -274,13 +275,13 @@ export function novaPartida({ modo = 'livre', jogadores, meta, minutos = 0 }, ra
     baralho: Object.fromEntries(RECURSOS.map((r) => [r, CARTAS_RECURSO[r] - PILHA_ABERTA])),
     tesouros: embaralhar(TESOUROS.flatMap((t) => Array(t.n).fill(t.id)), rand),
     jogadores: jogadores.map((j, i) => ({
-      id: j.id, nome: j.nome, ia: Boolean(j.ia), nivel: j.nivel || 2, cor: j.cor, avatar: j.avatar || 0,
+      id: j.id, nome: j.nome, ia: Boolean(j.ia), nivel: j.nivel || 2, cor: j.cor, avatar: j.avatar || 0, ...(j.visual && { visual: j.visual }),
       equipe: m.equipes ? i % m.equipes : i, mao: vazio(), saque: 0,
     })),
     navios: [], proximoNavio: 1,
     fase: 'escolha', ordemEscolha: [], rodada: 0,
     turno: { jogador: null, dado: null, pontos: 0, tratados: [], trocasAliado: [], ofertas: 0, tentou: false },
-    pendente: null, diario: [], seq: 0, fim: null,
+    pendente: null, diario: [], seq: 0, feitos: {}, fim: null,
   };
 
   const nx = duelo ? 2 : jogadores.length >= 5 ? 4 : 3;
@@ -306,6 +307,7 @@ const roleta = (s, rand) => sorteio(rand, LINHAS * s.colunas);
 function anotar(s, tipo, texto, dados = {}) {
   s.seq += 1;
   s.diario.push({ seq: s.seq, tipo, texto, ...dados });
+  contarFeito(s, tipo, dados);
   if (s.diario.length > 80) s.diario.shift();
 }
 
@@ -393,7 +395,7 @@ function ferir(s, n, premiado) {
   s.navios = s.navios.filter((x) => x.id !== n.id);
   const dono = jogador(s, n.dono);
   if (premiado) premiado.saque += 1;
-  anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premiado ? `. ${premiado.nome} ganhou 1 Ponto de Saque` : ''}.`, { quem: dono.id, casa: n.casa });
+  anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premiado ? `. ${premiado.nome} ganhou 1 Ponto de Saque` : ''}.`, { quem: dono.id, por: premiado?.id ?? null, casa: n.casa });
   return true;
 }
 

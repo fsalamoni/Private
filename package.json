@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "kit": "node scripts/kit-pdf.mjs",
     "test": "node --test tests/*.test.js",
-    "test:servidor": "npm --prefix functions run preparar && firebase emulators:exec --only firestore --project demo-mare \"node --test tests/servidor/*.test.js\""
+    "test:servidor": "npm --prefix functions run preparar && firebase emulators:exec --only firestore --project demo-mare \"node --test --test-concurrency=1 tests/servidor/*.test.js\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

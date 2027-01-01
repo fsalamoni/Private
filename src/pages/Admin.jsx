@@ -5,9 +5,9 @@ import { Exige, useConta } from '../core/conta.jsx';
 import { MODOS } from '../engine/data.js';
 import { Janela, Rosto } from '../game/pecas.jsx';
 
-const ABAS = { hoje: 'Hoje', pessoas: 'Pessoas', partidas: 'Partidas', denuncias: 'Denúncias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
+const ABAS = { hoje: 'Hoje', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', denuncias: 'Denúncias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
 const ACAO = {
-  conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', partida_apagada: 'Partida apagada',
+  conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', partida_apagada: 'Partida apagada', torneio_apagado: 'Torneio apagado',
   denuncia_resolvida: 'Denúncia resolvida', config_alterada: 'Configurações alteradas', admin_nomeado: 'Administrador nomeado', admin_removido: 'Administrador removido',
 };
 const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -73,18 +73,19 @@ function Pessoas() {
   );
 }
 
-function Partidas() {
-  const { r, erro, fazer } = usePainel('partidas');
+function Partidas({ torneio }) {
+  const { r, erro, fazer } = usePainel(torneio ? 'torneios' : 'partidas');
   const [alvo, setAlvo] = useState(null);
-  const S = { sala: 'Esperando gente', jogando: 'Em andamento', fim: 'Terminada' };
+  const S = { sala: 'Esperando gente', inscricoes: 'Inscrições abertas', jogando: 'Em andamento', fim: 'Terminada' };
   return (
     <>
-      <Estado r={r} erro={erro} vazio={r && !r.lista.length && 'Nenhuma partida nos últimos 30 dias.'} />
-      <ul className="salas">{r?.lista.map((p) => <li key={p.id}><div><b>{p.nome}</b><small>{S[p.status]}, {MODOS[p.modo].nome}, {quando(p.atualizadaEm)}. {p.pessoas.join(', ')}</small></div><button type="button" onClick={() => setAlvo(p)}>Apagar</button></li>)}</ul>
-      {alvo && <Motivo titulo="Apagar partida" texto={`"${alvo.nome}" some para todos, com a conversa. Não tem volta.`} fechar={() => setAlvo(null)} confirmar={(x) => fazer({ op: 'apagarPartida', id: alvo.id, ...x })} />}
+      <Estado r={r} erro={erro} vazio={r && !r.lista.length && (torneio ? 'Nenhum torneio ainda.' : 'Nenhuma partida nos últimos 30 dias.')} />
+      <ul className="salas">{r?.lista.map((p) => <li key={p.id}><div><b>{p.nome}</b><small>{S[p.status]}, {torneio ? `${p.pessoas.length} de ${p.vagas} vagas` : MODOS[p.modo].nome}, {quando(p.atualizadaEm)}. {p.pessoas.join(', ')}</small></div><button type="button" onClick={() => setAlvo(p)}>Apagar</button></li>)}</ul>
+      {alvo && <Motivo titulo={torneio ? 'Apagar torneio' : 'Apagar partida'} texto={`"${alvo.nome}" some para todos, ${torneio ? 'com as mesas' : 'com a conversa'}. Não tem volta.`} fechar={() => setAlvo(null)} confirmar={(x) => fazer({ op: torneio ? 'apagarTorneio' : 'apagarPartida', id: alvo.id, ...x })} />}
     </>
   );
 }
+const Torneios = () => <Partidas torneio />;
 
 function Denuncias() {
   const { r, erro, fazer } = usePainel('denuncias');
@@ -134,7 +135,7 @@ function Auditoria() {
     <ol className="diario">{r?.lista.map((a) => <li key={a.id}><b>{ACAO[a.acao] || a.acao}</b> por {a.porNome}, {quando(a.em)}{a.dados?.motivo ? `. ${a.dados.motivo}` : ''}</li>)}</ol></>);
 }
 
-const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, denuncias: Denuncias, config: Config, equipe: Equipe, auditoria: Auditoria };
+const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, config: Config, equipe: Equipe, auditoria: Auditoria };
 
 export default function Admin() {
   const [q, setQ] = useSearchParams();

@@ -1,6 +1,7 @@
 /** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
 import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { coord, LINHAS } from '../engine/engine.js';
+import { Simbolo, velaDe } from './visuais.jsx';
 import { useAjustes } from './som.js';
 
 const Cena3D = lazy(() => import('./Cena3D.jsx'));
@@ -111,7 +112,7 @@ export const Terra = memo(({ s, deitado }) => {
 });
 
 /** Com o 3D ligado (`base`), sobra a ficha: dono, seleção, vidas e canhões. O casco vem da Cena3D. */
-const Navio = ({ n, cor, selecionado, meu, base }) => (base ? (
+const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }) => (base ? (
   <g className="navio-arte">
     {selecionado && <ellipse rx="21" ry="15" cy="5" fill="none" stroke="#fff" strokeWidth="2.500" strokeDasharray="5 4" />}
     <ellipse rx="17.500" ry="12" cy="5" fill={cor} fillOpacity=".3" stroke={cor} strokeWidth={meu ? 2.6 : 1.6} />
@@ -128,7 +129,8 @@ const Navio = ({ n, cor, selecionado, meu, base }) => (base ? (
       const cx = a.length === 1 ? 0 : x;
       return (
         <g key={x}><path d={`M${cx} 4v-17`} stroke="#3c200c" strokeWidth="1.600" />
-          <path d={`M${cx + 0.8}-12q${a.length === 1 ? 10 : 7} 5 0 13z M${cx - 0.8}-11q-6 5 0 11z`} fill={n.mastros ? '#fffaf0' : '#d8d1c0'} stroke={cor} strokeWidth="1.300" /></g>
+          <path d={`M${cx + 0.8}-12q${a.length === 1 ? 10 : 7} 5 0 13z M${cx - 0.8}-11q-6 5 0 11z`} fill={vela.cor} fillOpacity={n.mastros ? 1 : 0.8} stroke={cor} strokeWidth="1.300" />
+          {vela.faixa && <path d={`M${cx + 1}-7h${a.length === 1 ? 6 : 4.5}M${cx - 1}-6.500h-3`} stroke={vela.faixa} strokeWidth="2.600" />}</g>
       );
     })}
     {Array.from({ length: n.canhoes }, (_, i) => <circle key={i} cx={-5 + i * 9} cy="8.500" r="2.200" fill="#111" stroke="#f0c75e" strokeWidth=".9" />)}
@@ -141,6 +143,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
   const H = (deitado ? s.colunas : LINHAS) * U;
   const M = 18;
   const p = (c) => projetar(s, c, deitado);
+  const visual = (id) => s.jogadores.find((j) => j.id === id)?.visual;
   const casas = useMemo(() => s.casas.map((_, i) => i), [s.casas]);
   const rot = (i, lado) => (lado ? LETRAS[i] : i + 1);
   const nome = (c) => {
@@ -177,7 +180,8 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         const w = 8 + i.caveiras * 10;
         return (
           <g key={i.id} transform={`translate(${x + 20} ${y + 20})`}>
-            {cor && <g className="bandeira"><path d="M0-4v-19" stroke="#2c1708" strokeWidth="2" /><path d="M1-23h16l-4 5 4 5H1z" fill={cor} stroke="#14202a" strokeWidth="1" /></g>}
+            {cor && <g className="bandeira"><path d="M0-4v-24" stroke="#2c1708" strokeWidth="2" /><path d="M1-28h21l-4 7 4 7H1z" fill={cor} stroke="#14202a" strokeWidth="1" />
+              <g transform="translate(2.500 -27) scale(.5)"><Simbolo visual={visual(i.dono)} cor="#14202a" /></g></g>}
             <rect x={-w / 2} y="-7" width={w} height="14" rx="7" fill="#7a1f18" stroke={cor || '#ffe7a6'} strokeWidth="1.500" />
             {Array.from({ length: i.caveiras }, (_, k) => <Caveira key={k} x={(k - (i.caveiras - 1) / 2) * 10} y={0} />)}
           </g>
@@ -201,7 +205,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         const [x, y] = p(n.casa);
         return (
           <g key={n.id} className="navio" style={{ transform: `translate(${x + 20}px, ${y + 18}px)` }}>
-            <Navio n={n} cor={cores[n.dono]} meu={n.dono === eu} selecionado={n.id === selecionado} base={tresD && pronto} />
+            <Navio n={n} cor={cores[n.dono]} meu={n.dono === eu} visual={visual(n.dono)} selecionado={n.id === selecionado} base={tresD && pronto} />
           </g>
         );
       })}

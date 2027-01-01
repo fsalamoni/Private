@@ -623,7 +623,32 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       mundo.add(marcas);
     }
     if (tromba && s.tempestade != null) { const [x, z] = meio(s.tempestade); tromba.userData.x = x; tromba.userData.z = z; }
+    sombrear();
   }
+
+  // Sombra de verdade só na vista livre e em aparelho que aguenta: morros, árvores, pedras, cercas e
+  // marcas escurecem o chão. Ali o sol desce um pouco, para a sombra ficar comprida e dar para ver.
+  function sombrear() {
+    const sol = cena.getObjectByName('sol');
+    if (!sol) return;
+    const forcar = import.meta.env.DEV && sessionStorage.getItem('mare:sombra'); // para conferir em máquina sem placa de vídeo
+    sol.castShadow = ligada && (!leve || Boolean(forcar)) && vb.w > 1;
+    if (!sol.castShadow) { sol.position.set(-60, 120, 90); sol.target.position.set(0, 0, 0); return; }
+    const m = Math.max(vb.w, vb.h) * 0.62;
+    const cx = vb.x + vb.w / 2; const cz = vb.y + vb.h / 2;
+    sol.target.position.set(cx, 0, cz);
+    sol.position.set(cx - m * 2, m * 1.8, cz + m * 1.4);
+    Object.assign(sol.shadow.camera, { left: -m, right: m, top: m, bottom: -m, near: 1, far: m * 6 });
+    sol.shadow.camera.updateProjectionMatrix();
+    sol.shadow.mapSize.set(2048, 2048);
+    sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6;
+    mundo.traverse((o) => {
+      if (!o.isMesh) return;
+      o.receiveShadow = true;
+      o.castShadow = Boolean(o.material.isMeshStandardMaterial && !o.material.transparent);
+    });
+  }
+
 
   // ---------------------------------------------------------------- câmera e toques
   const centro = new Vector3();
@@ -806,6 +831,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       mundo.visible = on;
       cena.fog = on ? nevoa : null;
       ultimo = ''; visto = '';
+      sombrear();
       if (on && querCalma()) Object.assign(atual, alvo, { dist: alvo.dist || recuo });
       else if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || recuo) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
     },

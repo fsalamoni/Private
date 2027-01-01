@@ -317,7 +317,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   };
 
   // No celular com zoom, leva a vista até o navio escolhido.
-  const foco = guia != null && ilhaInicial == null ? guia : escolhendo ? (ilhaInicial != null ? s.ilhas[ilhaInicial]?.portos[0] : null) : null;
+  const foco = (escolhendo && s.ilhas[ilhaInicial]?.portos[0]) || (guia ?? null);
   useEffect(() => {
     const el = palco.current;
     if (!el || zoom === 1 || !navio) return;

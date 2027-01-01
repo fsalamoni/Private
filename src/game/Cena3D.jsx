@@ -302,6 +302,14 @@ function criarCena(canvas, aoMata, aoCasa) {
         return false;
       });
     }));
+    // as velas dos dois ficam translúcidas enquanto a tripulação luta, para ninguém sumir atrás do pano
+    let tv = 0;
+    vivos.push((dt) => {
+      tv += dt;
+      const op = tv < 3.6 && vivo() ? 1 - 0.72 * Math.min(1, tv / 0.4, (3.6 - tv) / 0.4) : 1;
+      a.modelo.velar(op); b.modelo.velar(op);
+      return op < 1 || tv < 0.1;
+    });
     // tripulação: cada pirata toma impulso, pula em arco, cai no convés do outro e luta até o saque sair
     const turma = Math.floor(Math.random() * PERSONAGENS.length);
     for (let i = 0; i < Math.ceil(5 * qualidade); i += 1) depois(450 + i * 170, () => {

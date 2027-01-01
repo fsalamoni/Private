@@ -99,7 +99,7 @@ O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o
 | `NN_nome.glb.gz` | até 12 mil | 1024 px | até 700 KB |
 | `NN_nome.leve.glb.gz` | até 2,5 mil | 512 px | até 200 KB |
 
-Todos medem 1 de altura, pisam na origem e olham para +Z. Levam um material só, com a textura de cor em WebP dentro do arquivo, sem transparência. O esqueleto é o mesmo: `raiz`, `quadril`, `tronco`, `cabeca` e, de cada lado (`_e` e `_d`), `braco`, `antebraco`, `coxa` e `canela`. As animações são `parado`, `andar`, `pular`, `lutar`, `comemorar`, `cavar` e `cair`, a 24 quadros por segundo; `pular` e `cair` não são em laço. O que o personagem leva na mão faz parte da malha. Os braços nascem colados ao corpo, como nas figuras, então quase não giram: quem faz o gesto é o corpo inteiro.
+Todos medem 1 de altura, pisam na origem e olham para +Z. Levam um material só, com a textura de cor em WebP dentro do arquivo, sem transparência. O esqueleto é o mesmo: `raiz`, `quadril`, `tronco`, `cabeca` e, de cada lado (`_e` e `_d`), `braco`, `antebraco`, `coxa` e `canela`. As animações são `parado`, `andar`, `pular`, `lutar`, `comemorar`, `cavar` e `cair`, a 24 quadros por segundo; `pular` e `cair` não são em laço. As figuras de origem são as de frente e braços abertos (pose em A), por isso os braços giram no ombro. Sabre e colher são peças pequenas somadas à malha, presas ao antebraço direito e pintadas num canto da mesma textura.
 
 A malha e a pintura vêm do Hunyuan3D-2mini, que roda no motor local do Gerador3D. A licença dele não vale na União Europeia, no Reino Unido e na Coreia do Sul, e este jogo é de uso particular. O caminho, em `scripts/modelos/gerados`:
 
@@ -108,7 +108,7 @@ python scripts/modelos/gerados/gerar.py figura.png brutos/NN_nome.glb hunyuan-mi
 BLENDER=blender bash scripts/modelos/gerados/tudo.sh brutos                                  # reduz, prende ao esqueleto, anima e exporta
 ```
 
-`reduzir.py` solda a malha, corta para 12 mil triângulos e copia a pintura para um UV novo. `armar.py` cria os ossos com as alturas de `juntas.json` (pescoço, quadril e joelho de cada figura), grava as animações de `scripts/modelos/personagens.py` e exporta as duas versões. O `.glb` bruto de cada personagem tem uns 4 MB e não fica no repositório. `tests/personagens.test.js` confere esqueleto, animações, textura, peso e altura.
+`reduzir.py` solda a malha, corta para 12 mil triângulos e copia a pintura para um UV novo. `armar.py` cria os ossos com as alturas de `juntas.json` (pescoço, quadril e joelho de cada figura), acha ombro e mão na própria malha, grava as animações de `scripts/modelos/personagens.py` e exporta as duas versões. O `.glb` bruto de cada personagem tem uns 4 MB e não fica no repositório. `tests/personagens.test.js` confere esqueleto, animações, textura, peso e altura.
 
 ### Vídeos das situações
 

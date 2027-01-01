@@ -604,7 +604,7 @@ def fumaca(t0, p, dire=(0, 0, 1), n=18, forca=8, r=(0.5, 1.3), vida=(1.4, 2.8), 
 # ------------------------------------------------------------------ piratas
 
 PIRATAS = sorted(f.name[:-7] for f in (RAIZ / 'public/modelos/personagens').glob('*.glb.gz') if '.leve.' not in f.name)
-BRACO = 0.3  # os braços nascem colados ao corpo; girar mais que isso rasga a roupa
+BRACO = 1.0  # abaixe para figuras de braços colados ao corpo
 
 
 class Pirata:

@@ -6,6 +6,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { apagar } from './partidas.js';
+import { apagarTorneio } from './torneios.js';
 
 const nega = (msg, codigo = 'failed-precondition') => { throw new HttpsError(codigo, msg); };
 const ms = (t) => t?.toMillis?.() ?? null;
@@ -74,6 +75,21 @@ export async function admin({ db, auth, contas, donoEmail }, d) {
       if (!/^[\w-]{1,40}$/.test(d.id || '')) nega('Partida inválida.');
       await apagar(db, d.id);
       await auditar('partida_apagada', { id: d.id, motivo });
+      return { ok: true };
+    case 'torneios': {
+      const s = await db.collection('torneios').orderBy('criadoEm', 'desc').limit(50).get();
+      return {
+        lista: s.docs.map((x) => {
+          const { nome, status, inscritos, vagas, codigo, atualizadoEm } = x.data();
+          return { id: x.id, nome, status, codigo, vagas, pessoas: inscritos.map((a) => a.nome), atualizadaEm: ms(atualizadoEm) };
+        }),
+      };
+    }
+    case 'apagarTorneio':
+      if (!motivo) nega('Diga o motivo.');
+      if (!/^[\w-]{1,40}$/.test(d.id || '')) nega('Torneio inválido.');
+      await apagarTorneio(db, d.id);
+      await auditar('torneio_apagado', { id: d.id, motivo });
       return { ok: true };
     case 'denuncias': {
       const s = await db.collection('denuncias').where('aberta', '==', true).limit(50).get();

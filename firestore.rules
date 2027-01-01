@@ -33,8 +33,14 @@ service cloud.firestore {
     }
 
     match /partidas/{id} {
-      allow read: if logado() && (resource.data.publica == true || request.auth.uid in resource.data.membros);
+      // Sala pública qualquer pessoa logada assiste; a visão dela já vem sem segredo.
+      function podeVer(p) {
+        return logado() && (p.publica == true || request.auth.uid in p.membros || request.auth.uid in p.get('convidados', []));
+      }
+      allow read: if podeVer(resource.data);
       match /maos/{uid} { allow read: if eu(uid); }
+      // Fita do replay: só quadros da visão pública.
+      match /lances/{n} { allow read: if podeVer(get(/databases/$(database)/documents/partidas/$(id)).data); }
       match /recados/{r} {
         allow read: if membro(id);
         allow create: if membro(id) && novo().keys().hasOnly(['uid', 'nome', 'texto', 'em'])
@@ -53,6 +59,16 @@ service cloud.firestore {
         && novo().partida is string && novo().partida.size() <= 40
         && novo().motivo is string && novo().motivo.size() >= 5 && novo().motivo.size() <= 300;
     }
+
+    // Amizades, torneios e temporadas: a pessoa lê o que é dela ou público; gravar é com o servidor.
+    match /amizades/{a} { allow read: if logado() && request.auth.uid in resource.data.pessoas; }
+    match /torneios/{t} { allow read: if logado() && (resource.data.publico == true || request.auth.uid in resource.data.membros); }
+    match /temporadas/{t} {
+      allow read: if logado();
+      match /capitaes/{uid} { allow read: if logado(); }
+    }
+    match /avisos/{a} { allow read, delete: if logado() && resource.data.para == request.auth.uid; }
+    // aparelhos/{uid}: endereços de notificação. Sem regra, então ninguém lê.
 
     match /config/global { allow read: if true; }
   }

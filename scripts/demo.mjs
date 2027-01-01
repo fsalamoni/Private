@@ -13,7 +13,7 @@ const css = output.filter((o) => o.fileName.endsWith('.css')).map((o) => o.sourc
 const js = output.filter((o) => o.type === 'chunk').map((o) => o.code).join('\n')
   .replaceAll('/mapa.jpg', foto).replaceAll('</script', '<\\/script');
 const modelos = {};
-for (const m of ['navio', 'navio-mapa', 'ilhas', 'pecas']) modelos[m] = await readFile(`public/modelos/${m}.glb.gz`, 'base64');
+for (const m of ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario']) modelos[m] = await readFile(`public/modelos/${m}.glb.gz`, 'base64');
 const fontes = (await readFile('index.html', 'utf8')).match(/<link rel="stylesheet"[^>]+>/)[0];
 await rm('dist-demo', { recursive: true, force: true });
 await mkdir('dist-demo');

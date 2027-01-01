@@ -5,8 +5,8 @@
  */
 import { CUSTOS, LIMITES, RECURSOS } from './data.js';
 import {
-  alcance, alvosDe, aliados, caminho, cartasDe, casasParaNavio, chance, emTratado, ilhasDe, jogador, maisAbundantes,
-  movimentosDe, naTempestade, naviosDe, noMercante, podeNegociar, podePagar, pontosDoLado, tesourosDe,
+  alcance, alvosDe, aliados, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, emTratado, ilhasDe, jogador,
+  maisAbundantes, movimentosDe, naTempestade, naviosDe, podeBanco, podeNegociar, podePagar, pontosDoLado, tesourosDe,
   totalCartas, vizinhas,
 } from './engine.js';
 
@@ -51,20 +51,20 @@ function valorAtaque(v, n, alvo, nivel) {
   const risco = nivel === 1 ? 0.1 : n.vidas === 1 ? 1.7 : 0.3;
   if (alvo.navio != null) {
     const o = v.navios.find((x) => x.id === alvo.navio);
-    const p = chance(n.canhoes, o.canhoes);
+    const p = chanceDe(v, n, alvo);
     const lider = pontosDoLado(v, o.dono) >= v.meta - 2 ? 0.5 : 0;
     return p * ((o.vidas === 1 ? 1.8 : 0.45) + lider) - (1 - p) * risco;
   }
   const i = v.ilhas[alvo.ilha];
-  const p = chance(n.canhoes, i.caveiras);
-  return p * (i.dono ? 1.7 : 1.4) - (1 - p) * risco;
+  const p = chanceDe(v, n, alvo);
+  return p * (i.dono ? 1.7 : 1.4) * (v.vulcao === i.id ? 1.6 : 1) - (1 - p) * risco; // o Vulcão vale 2 pontos
 }
 
 function tarefas(v, eu, n) {
   const out = [];
   const livre = (c) => c === n.casa || !v.navios.some((x) => x.casa === c);
   for (const i of v.ilhas) {
-    if (i.tipo === 'recurso' && !(i.dono && (aliados(v, i.dono, eu.id) || emTratado(v, i.dono))) && !n.atacou.includes(`i${i.id}`)) {
+    if (i.tipo === 'recurso' && v.evento?.id !== 'patrulha' && !(i.dono && (aliados(v, i.dono, eu.id) || emTratado(v, i.dono))) && !n.atacou.includes(`i${i.id}`)) {
       const nota = valorAtaque(v, n, { ilha: i.id }, eu.nivel);
       for (const casa of i.portos) if (livre(casa)) out.push({ casa, nota, acao: { tipo: 'atacar', navio: n.id, alvo: { ilha: i.id } } });
     }
@@ -91,7 +91,7 @@ function agir(v, eu) {
   let escolha;
   for (const n of naviosDe(v, eu.id)) {
     const mov = movimentosDe(v, n);
-    const mapa = alcance(v, n.casa, { cartas: totalCartas(eu.mao) });
+    const mapa = alcance(v, n.casa, { cartas: cartasDeTravessia(eu) });
     for (const t of tarefas(v, eu, n)) {
       const a = mapa.get(t.casa);
       if (!a) continue;
@@ -124,7 +124,7 @@ function negociar(v, eu) {
   const quer = falta(eu, item);
   const extra = sobra(eu, item);
   if (!quer.length) return null;
-  if (noMercante(v, eu.id) && totalCartas(extra) >= 2 && v.banco[quer[0]] > 0) {
+  if (podeBanco(v, eu.id) && totalCartas(extra) >= 2 && v.banco[quer[0]] > 0) {
     return { tipo: 'banco', da: maisAbundantes(extra, 2), quer: quer[0] };
   }
   if (eu.nivel < 2 || v.turno.ofertas || quer.length > 1 || !totalCartas(extra)) return null;
@@ -156,7 +156,7 @@ function responder(v, eu, rand) {
   if (p.etapa === 'resposta') return r({ aceita: totalCartas(p.da) >= (eu.nivel === 1 ? 1 : 2) });
   const meu = p.alvo.navio != null ? v.navios.find((n) => n.id === p.alvo.navio) : null;
   const atq = v.navios.find((n) => n.id === p.navio);
-  const perigo = meu ? (meu.vidas === 1 ? chance(atq.canhoes, meu.canhoes) : 0) : chance(atq.canhoes, v.ilhas[p.alvo.ilha].caveiras);
+  const perigo = meu && meu.vidas > 1 ? 0 : chanceDe(v, atq, p.alvo);
   const oferta = Math.min(totalCartas(eu.mao), 2);
   if (eu.nivel > 1 && !p.vezes && perigo > 0.55 && oferta === 2 && rand() < 0.6) return r({ da: maisAbundantes(eu.mao, 2) });
   return r({ da: {} });

@@ -12,6 +12,7 @@
 import {
   RECURSOS, CARTAS_RECURSO, PILHA_ABERTA, CUSTOS, LIMITES, MODOS, PLACAS, NOMES_ILHAS, TESOUROS,
 } from './data.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from './extras.js';
 import { contarFeito } from './premios.js';
 
 const LADO = 6;
@@ -65,7 +66,37 @@ export function girar(face, vezes) {
 
 const muroId = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
-export function montarMapa(disposicao, colunas) {
+/** Lê uma grade de letras: preenche `casas` e acrescenta as ilhas, com os portos encostados nelas. */
+function lerGrade(g, pos, casas, ilhas) {
+  const visto = new Set();
+  const viz = (r, c) => [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]
+    .filter(([y, x]) => y >= 0 && x >= 0 && y < g.length && x < g[0].length);
+  for (let r = 0; r < g.length; r += 1) {
+    for (let c = 0; c < g[0].length; c += 1) {
+      const ch = g[r][c];
+      if (ch === '.' || ch === 'P' || visto.has(`${r},${c}`)) continue;
+      const id = ilhas.length;
+      const ilha = {
+        id, tipo: ch === 'n' ? 'normal' : ch === 'm' ? 'mercante' : 'recurso',
+        caveiras: Number(ch) || 0, casas: [], portos: [], dono: null, nome: '',
+      };
+      const fila = [[r, c]];
+      visto.add(`${r},${c}`);
+      while (fila.length) {
+        const [y, x] = fila.pop();
+        ilha.casas.push(pos(y, x));
+        casas[pos(y, x)] = id;
+        for (const [a, b] of viz(y, x)) {
+          if (g[a][b] === ch && !visto.has(`${a},${b}`)) { visto.add(`${a},${b}`); fila.push([a, b]); }
+          if (g[a][b] === 'P' && ch !== 'n' && !ilha.portos.includes(pos(a, b))) ilha.portos.push(pos(a, b));
+        }
+      }
+      ilhas.push(ilha);
+    }
+  }
+}
+
+export function montarMapa(disposicao, colunas, placas = PLACAS) {
   const casas = Array(LINHAS * colunas).fill(-1);
   const ilhas = [];
   const muros = [];
@@ -73,34 +104,9 @@ export function montarMapa(disposicao, colunas) {
   disposicao.forEach(({ placa, face, giro }, i) => {
     const dr = Math.floor(i / porTile) * LADO;
     const dc = (i % porTile) * LADO;
-    const { casas: g, muros: m } = girar(PLACAS[placa][face], giro);
+    const { casas: g, muros: m } = girar(placas[placa][face], giro);
     const pos = (r, c) => (r + dr) * colunas + c + dc;
-    const visto = new Set();
-    const viz = (r, c) => [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]
-      .filter(([y, x]) => y >= 0 && x >= 0 && y < LADO && x < LADO);
-    for (let r = 0; r < LADO; r += 1) {
-      for (let c = 0; c < LADO; c += 1) {
-        const ch = g[r][c];
-        if (ch === '.' || ch === 'P' || visto.has(`${r},${c}`)) continue;
-        const id = ilhas.length;
-        const ilha = {
-          id, tipo: ch === 'n' ? 'normal' : ch === 'm' ? 'mercante' : 'recurso',
-          caveiras: Number(ch) || 0, casas: [], portos: [], dono: null, nome: '',
-        };
-        const fila = [[r, c]];
-        visto.add(`${r},${c}`);
-        while (fila.length) {
-          const [y, x] = fila.pop();
-          ilha.casas.push(pos(y, x));
-          casas[pos(y, x)] = id;
-          for (const [a, b] of viz(y, x)) {
-            if (g[a][b] === ch && !visto.has(`${a},${b}`)) { visto.add(`${a},${b}`); fila.push([a, b]); }
-            if (g[a][b] === 'P' && ch !== 'n' && !ilha.portos.includes(pos(a, b))) ilha.portos.push(pos(a, b));
-          }
-        }
-        ilhas.push(ilha);
-      }
-    }
+    lerGrade(g, pos, casas, ilhas);
     for (const [a, b] of m) muros.push(muroId(pos(...a), pos(...b)));
   });
   return { colunas, casas, ilhas, muros };
@@ -108,19 +114,59 @@ export function montarMapa(disposicao, colunas) {
 
 function mapaNavegavel(m) {
   const mar = m.casas.flatMap((v, i) => (v < 0 ? [i] : []));
-  return alcance({ ...m, navios: [] }, mar[0], {}).size === mar.length;
+  return mar.length > 0 && alcance({ ...m, navios: [] }, mar[0], {}).size === mar.length;
 }
 
-function sortearMapa(duelo, rand) {
+function sortearMapa(duelo, rand, placas) {
   const colunas = duelo ? 12 : 18;
   for (let t = 0; t < 500; t += 1) {
     const usadas = duelo ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
     const disposicao = embaralhar(usadas, rand)
       .map((placa) => ({ placa, face: rand() < 0.5 ? 'a' : 'b', giro: sorteio(rand, 4) }));
-    const m = montarMapa(disposicao, colunas);
+    const m = montarMapa(disposicao, colunas, placas);
     if (mapaNavegavel(m)) return { ...m, disposicao };
   }
   return erro('Não foi possível montar o mapa.');
+}
+
+/**
+ * Mapa desenhado no editor: 12 linhas de 12 ou 18 letras, com a legenda das placas e sem barreiras.
+ * Só lê; quem confere se dá para jogar é `validarDesenho`.
+ */
+export function lerDesenho(linhas) {
+  if (!Array.isArray(linhas) || linhas.length !== LINHAS || linhas.some((l) => typeof l !== 'string')) erro('O mapa precisa ter 12 linhas.');
+  const colunas = linhas[0].length;
+  if (![12, 18].includes(colunas) || linhas.some((l) => l.length !== colunas || /[^.P123nm]/.test(l))) {
+    erro('Cada linha do mapa precisa ter 12 ou 18 casas, só com as letras da legenda.');
+  }
+  const casas = Array(LINHAS * colunas).fill(-1);
+  const ilhas = [];
+  lerGrade(linhas.map((l) => [...l]), (r, c) => r * colunas + c, casas, ilhas);
+  return { colunas, casas, ilhas, muros: [] };
+}
+
+/** Confere um mapa desenhado e diz quantos capitães cabem nele. A frase do erro aponta o que corrigir. */
+export function validarDesenho(linhas) {
+  const m = lerDesenho(linhas);
+  const portos = m.ilhas.flatMap((i) => i.portos);
+  const solto = [...linhas.join('')].findIndex((ch, c) => ch === 'P' && !portos.includes(c));
+  if (solto >= 0) erro(`O porto em ${coord(m, solto)} não encosta em ilha de recursos nem em Ilha Mercante.`);
+  const duplo = portos.find((p, i) => portos.indexOf(p) !== i);
+  if (duplo != null) erro(`O porto em ${coord(m, duplo)} encosta em duas ilhas. Cada porto serve a uma ilha só.`);
+  const sem = m.ilhas.find((i) => i.tipo !== 'normal' && !i.portos.length);
+  if (sem) erro(`A ilha em ${coord(m, sem.casas[0])} está sem porto.`);
+  const vagas = Math.min(6, m.ilhas.filter((i) => i.caveiras === 1).length);
+  if (vagas < 2) erro('Desenhe pelo menos duas ilhas de 1 caveira: é nelas que os capitães começam.');
+  if (!mapaNavegavel(m)) erro('Há mar fechado. Todo o mar precisa estar ligado.');
+  return { ...m, vagas };
+}
+
+/** Caminho de volta: as 12 linhas de letras de um mapa montado (as barreiras ficam de fora). */
+export function desenhoDe(m) {
+  const portos = new Set(m.ilhas.flatMap((i) => i.portos));
+  const letra = (v, c) => (v < 0 ? (portos.has(c) ? 'P' : '.') : ({ normal: 'n', mercante: 'm' }[m.ilhas[v].tipo] || String(m.ilhas[v].caveiras)));
+  const tudo = m.casas.map(letra).join('');
+  return Array.from({ length: LINHAS }, (_, r) => tudo.slice(r * m.colunas, (r + 1) * m.colunas));
 }
 
 // ---------------------------------------------------------------- consultas (servem ao motor, à IA e à tela)
@@ -151,12 +197,36 @@ export const jogador = (s, id) => s.jogadores.find((j) => j.id === id);
 export const naviosDe = (s, id) => s.navios.filter((n) => n.dono === id);
 export const ilhasDe = (s, id) => s.ilhas.filter((i) => i.dono === id);
 export const navioEm = (s, casa) => s.navios.find((n) => n.casa === casa);
-export const pontos = (s, id) => naviosDe(s, id).length + ilhasDe(s, id).length + jogador(s, id).saque;
+/** Na Névoa a visão esconde navios, então ela manda a contagem em `frota`. A Ilha do Vulcão vale 2. */
+export const pontos = (s, id) => (jogador(s, id).frota ?? naviosDe(s, id).length) + ilhasDe(s, id).length + jogador(s, id).saque
+  + (s.vulcao != null && s.ilhas[s.vulcao].dono === id ? 1 : 0);
 export const aliados = (s, a, b) => a === b || (s.equipes > 0 && jogador(s, a)?.equipe === jogador(s, b)?.equipe);
 export const pontosDoLado = (s, id) => s.jogadores.filter((j) => aliados(s, j.id, id)).reduce((t, j) => t + pontos(s, j.id), 0);
 export const emTratado = (s, id) => s.turno.tratados.some((t) => aliados(s, t, id));
 export const cartasDe = (j) => (j.mao ? soma(j.mao) : j.cartas);
 export const movimentosDe = (s, n) => (n.parado || s.fase !== 'livre' ? 0 : s.turno.pontos + n.vento);
+const eventoAtual = (s) => s.evento?.id;
+/** Quantas cartas o jogador tem para pagar travessias da Tempestade (o Filho da Tempestade não paga). */
+export const cartasDeTravessia = (j) => (j.capitao === 'tempestade' ? Infinity : cartasDe(j));
+
+const VISTA = 3;
+/** Névoa: casas que o jogador enxerga, ou null quando ele vê o mapa todo. */
+export function casasVistas(s, id) {
+  if (s.mapa !== 'nevoa' || s.fim) return null;
+  const fontes = [
+    ...s.navios.filter((n) => aliados(s, n.dono, id)).map((n) => n.casa),
+    ...s.ilhas.filter((i) => i.dono && aliados(s, i.dono, id)).flatMap((i) => i.casas),
+  ];
+  const vistas = new Set();
+  for (const f of fontes) {
+    const r0 = Math.floor(f / s.colunas);
+    const c0 = f % s.colunas;
+    for (let r = Math.max(0, r0 - VISTA); r <= Math.min(LINHAS - 1, r0 + VISTA); r += 1) {
+      for (let c = Math.max(0, c0 - VISTA); c <= Math.min(s.colunas - 1, c0 + VISTA); c += 1) vistas.add(r * s.colunas + c);
+    }
+  }
+  return vistas;
+}
 
 /** Casas alcançáveis → { dist, de }. Navios bloqueiam. `cartas` limita as travessias da Tempestade. */
 export function alcance(s, origem, { max = Infinity, cartas = Infinity } = {}) {
@@ -166,7 +236,7 @@ export function alcance(s, origem, { max = Infinity, cartas = Infinity } = {}) {
     const prox = [];
     for (const a of fila) {
       const v = vis.get(a);
-      if (v.dist >= max) continue;
+      if (v.dist >= max || (a !== origem && s.gelo?.includes(a))) continue; // no gelo o navio encalha
       for (const b of vizinhas(s, a)) {
         if (vis.has(b) || s.casas[b] >= 0 || !ligadas(s, a, b) || navioEm(s, b)) continue;
         const cruza = naTempestade(s, a) !== naTempestade(s, b);
@@ -200,6 +270,9 @@ export function casasParaNavio(s, id) {
 const noPorto = (s, id, ilha) => naviosDe(s, id).some((n) => ilha.portos.includes(n.casa) && !naTempestade(s, n.casa));
 
 export const noMercante = (s, id) => s.ilhas.some((i) => i.tipo === 'mercante' && noPorto(s, id, i));
+/** Trocar 2 por 1 com o banco: Ilha Mercante, Feira de contrabando ou o Mercador em porto próprio. */
+export const podeBanco = (s, id) => noMercante(s, id) || eventoAtual(s) === 'feira'
+  || (jogador(s, id).capitao === 'mercador' && ilhasDe(s, id).some((i) => noPorto(s, id, i)));
 
 /** As 5 posições de comércio do manual. */
 export function podeNegociar(s, a, b) {
@@ -226,7 +299,8 @@ export function alvosDe(s, n) {
     if (!aliados(s, o.dono, n.dono) && !emTratado(s, o.dono) && interagem(s, n.casa, o.casa)) out.push({ navio: o.id });
   }
   for (const i of s.ilhas) {
-    if (i.tipo === 'recurso' && i.portos.includes(n.casa) && !(i.dono && (aliados(s, i.dono, n.dono) || emTratado(s, i.dono)))) {
+    if (i.tipo === 'recurso' && eventoAtual(s) !== 'patrulha' && i.portos.includes(n.casa)
+      && !(i.dono && (aliados(s, i.dono, n.dono) || emTratado(s, i.dono)))) {
       out.push({ ilha: i.id });
     }
   }
@@ -249,6 +323,17 @@ export function chance(bonusAtaque, bonusDefesa) {
   return v / 36;
 }
 
+/** Bônus dos dois lados de um ataque, [ataque, defesa], já com capitães e evento. Vale para o motor, a IA e a tela. */
+export function forcas(s, n, alvo) {
+  const canhoes = (x) => (eventoAtual(s) === 'polvora' ? 0 : x.canhoes);
+  if (alvo.navio != null) {
+    return [canhoes(n) + (jogador(s, n.dono).capitao === 'artilheira' ? 1 : 0), canhoes(s.navios.find((x) => x.id === alvo.navio))];
+  }
+  const i = s.ilhas[alvo.ilha];
+  return [canhoes(n), i.caveiras + (i.dono && jogador(s, i.dono).capitao === 'guardia' ? 1 : 0)];
+}
+export const chanceDe = (s, n, alvo) => chance(...forcas(s, n, alvo));
+
 /** De quem é a vez de decidir agora (pode não ser o dono do turno). */
 export function quemDecide(s) {
   if (s.fim) return null;
@@ -259,17 +344,29 @@ export function quemDecide(s) {
 
 // ---------------------------------------------------------------- partida nova
 
-export function novaPartida({ modo = 'livre', jogadores, meta, minutos = 0 }, rand = Math.random, agora = Date.now()) {
+/**
+ * Sem as opções extras, é a partida do manual. `mapa` escolhe o tema (MAPAS), `desenho` troca as placas
+ * por um mapa do editor, e `capitaes`, `eventos` e `missoes` ligam cada variedade.
+ */
+export function novaPartida({
+  modo = 'livre', jogadores, meta, minutos = 0, mapa, desenho, capitaes, eventos, missoes,
+}, rand = Math.random, agora = Date.now()) {
   const m = MODOS[modo] || erro('Modo de jogo inválido.');
   if (!m.jogadores.includes(jogadores?.length)) erro('Número de jogadores inválido para este modo.');
+  const tema = mapa || 'classico';
+  if (!Object.hasOwn(MAPAS, tema)) erro('Mapa desconhecido.');
   const duelo = jogadores.length === 2;
-  const mapa = sortearMapa(duelo, rand);
+  const { vagas, ...terreno } = desenho ? validarDesenho(desenho) : sortearMapa(duelo, rand, MAPAS[tema].placas);
+  if (terreno.ilhas.filter((i) => i.caveiras === 1).length < jogadores.length) erro('Este mapa não tem ilha de 1 caveira para todos os capitães.');
   const nomes = embaralhar(NOMES_ILHAS, rand);
-  mapa.ilhas.forEach((i) => { i.nome = nomes[i.id % nomes.length]; });
+  terreno.ilhas.forEach((i) => { i.nome = nomes[i.id % nomes.length]; });
+  const capitaesLivres = capitaes ? embaralhar(Object.keys(CAPITAES).filter((c) => !jogadores.some((j) => j.capitao === c)), rand) : [];
 
   const s = {
     v: 1, modo, equipes: m.equipes, meta: meta || m.meta, terminaEm: minutos ? agora + minutos * 60000 : null,
-    ...mapa,
+    ...terreno,
+    mapa: tema, gelo: [], vulcao: null, evento: null,
+    opcoes: { capitaes: Boolean(capitaes), eventos: Boolean(eventos), missoes: Boolean(missoes) },
     xs: [], tempestade: null,
     banco: Object.fromEntries(RECURSOS.map((r) => [r, PILHA_ABERTA])),
     baralho: Object.fromEntries(RECURSOS.map((r) => [r, CARTAS_RECURSO[r] - PILHA_ABERTA])),
@@ -277,6 +374,9 @@ export function novaPartida({ modo = 'livre', jogadores, meta, minutos = 0 }, ra
     jogadores: jogadores.map((j, i) => ({
       id: j.id, nome: j.nome, ia: Boolean(j.ia), nivel: j.nivel || 2, cor: j.cor, avatar: j.avatar || 0, ...(j.visual && { visual: j.visual }),
       equipe: m.equipes ? i % m.equipes : i, mao: vazio(), saque: 0,
+      // Quem não escolheu capitão recebe um sorteado, sem repetir.
+      capitao: capitaes ? (Object.hasOwn(CAPITAES, j.capitao) ? j.capitao : capitaesLivres.pop()) : null,
+      missao: null, missoes: [],
     })),
     navios: [], proximoNavio: 1,
     fase: 'escolha', ordemEscolha: [], rodada: 0,
@@ -284,10 +384,30 @@ export function novaPartida({ modo = 'livre', jogadores, meta, minutos = 0 }, ra
     pendente: null, diario: [], seq: 0, feitos: {}, fim: null,
   };
 
-  const nx = duelo ? 2 : jogadores.length >= 5 ? 4 : 3;
+  const nx = (duelo ? 2 : jogadores.length >= 5 ? 4 : 3) + (MAPAS[tema].xExtra || 0);
   for (let i = 0; i < nx; i += 1) s.xs.push(roleta(s, rand));
   const portos1 = s.ilhas.filter((i) => i.caveiras === 1).flatMap((i) => i.portos);
-  do { s.tempestade = roleta(s, rand); } while (portos1.some((p) => naTempestade(s, p)));
+  // Em mapa apertado pode não haver canto sem porto inicial: depois de 300 tentativas, fica onde caiu.
+  let tentativas = 0;
+  do { s.tempestade = roleta(s, rand); tentativas += 1; } while (tentativas < 300 && portos1.some((p) => naTempestade(s, p)));
+
+  if (tema === 'gelo') {
+    const perto = new Set(s.ilhas.flatMap((i) => i.portos).flatMap((p) => [p, ...vizinhas(s, p)]));
+    const livres = embaralhar(s.casas.flatMap((v, i) => (v < 0 && !perto.has(i) ? [i] : [])), rand);
+    const alvo = Math.round(s.casas.length * 0.09);
+    for (const c of livres) {
+      if (s.gelo.length >= alvo) break;
+      // O mar sem gelo continua todo ligado: ninguém é obrigado a encalhar para chegar a um porto.
+      const casas = s.casas.map((v, i) => (i === c || s.gelo.includes(i) ? 99 : v));
+      if (mapaNavegavel({ ...s, casas })) s.gelo.push(c);
+    }
+  }
+  if (tema === 'vulcao') {
+    const meio = (c) => Math.abs(Math.floor(c / s.colunas) - (LINHAS - 1) / 2) + Math.abs((c % s.colunas) - (s.colunas - 1) / 2);
+    const v = s.ilhas.filter((i) => i.caveiras >= 2).sort((a, b) => meio(a.casas[0]) - meio(b.casas[0]))[0]; // a mais central
+    if (v) { s.vulcao = v.id; v.nome = 'Ilha do Vulcão'; }
+  }
+  if (missoes) for (const j of s.jogadores) novaMissao(s, j, rand);
 
   let rolagens;
   let maior;
@@ -309,6 +429,66 @@ function anotar(s, tipo, texto, dados = {}) {
   s.diario.push({ seq: s.seq, tipo, texto, ...dados });
   contarFeito(s, tipo, dados);
   if (s.diario.length > 80) s.diario.shift();
+}
+
+// ---------------------------------------------------------------- missões e eventos
+
+const FEITO = {
+  frota: (s, j) => naviosDe(s, j.id).length >= 3,
+  armada: (s, j) => naviosDe(s, j.id).some((n) => n.canhoes >= 2 && n.mastros >= 2),
+  imperio: (s, j) => ilhasDe(s, j.id).length >= 3,
+  fortaleza: (s, j) => ilhasDe(s, j.id).some((i) => i.caveiras >= 2),
+  fartura: (s, j) => RECURSOS.every((r) => j.mao[r] >= 2),
+};
+const cumpriu = (s, j, m) => (MISSOES[m.id].conta ? m.n >= MISSOES[m.id].alvo : FEITO[m.id](s, j));
+
+/** Sorteia uma missão que o jogador ainda não fez e que não esteja cumprida de saída. */
+function novaMissao(s, j, rand) {
+  const livres = Object.keys(MISSOES).filter((id) => !j.missoes.includes(id) && !cumpriu(s, j, { id, n: 0 }));
+  j.missao = j.missoes.length < MAX_MISSOES && livres.length ? { id: livres[sorteio(rand, livres.length)], n: 0 } : null;
+}
+
+/** Soma um feito (cavou, afundou, trocou, cruzou) na missão de quem o fez, se for o que ela pede. */
+function marcar(s, id, feito) {
+  const m = jogador(s, id)?.missao;
+  if (m && MISSOES[m.id].conta === feito) m.n += 1;
+}
+
+function conferirMissoes(s, rand) {
+  if (s.fim) return;
+  for (const j of s.jogadores) {
+    if (!j.missao || !cumpriu(s, j, j.missao)) continue;
+    j.missoes.push(j.missao.id);
+    j.saque += 1;
+    anotar(s, 'missao', `${j.nome} cumpriu a missão "${MISSOES[j.missao.id].titulo}" e ganhou 1 Ponto de Saque.`, { quem: j.id, missao: j.missao.id });
+    novaMissao(s, j, rand);
+  }
+}
+
+function sortearEvento(s, rand) {
+  const ids = Object.keys(EVENTOS).filter((id) => id !== s.evento?.id);
+  const id = ids[sorteio(rand, ids.length)];
+  s.evento = { id, rodada: s.rodada };
+  anotar(s, 'evento', `${EVENTOS[id].titulo}. ${EVENTOS[id].efeito}`, { evento: id });
+  if (id === 'generosa') for (const j of s.jogadores) comprar(s, j, rand);
+  if (id === 'mares') s.xs = s.xs.map(() => roleta(s, rand));
+  if (id === 'tormenta') moverTempestade(s, rand);
+  if (id === 'kraken') {
+    const alvos = s.navios.filter((n) => n.vidas > 1); // o Kraken fere, mas não afunda
+    if (!alvos.length) return;
+    const n = alvos[sorteio(rand, alvos.length)];
+    n.vidas -= 1;
+    anotar(s, 'kraken', `O Kraken arrancou 1 vida de um navio de ${jogador(s, n.dono).nome}.`, { quem: n.dono, casa: n.casa });
+  }
+}
+
+function erupcao(s) {
+  const ilha = s.ilhas[s.vulcao];
+  const perto = new Set(ilha.casas.flatMap((c) => vizinhas(s, c)));
+  const atingidos = s.navios.filter((n) => perto.has(n.casa));
+  const quantos = atingidos.length ? ` e atingiu ${atingidos.length} ${atingidos.length === 1 ? 'navio' : 'navios'}` : '';
+  anotar(s, 'erupcao', `A Ilha do Vulcão entrou em erupção${quantos}.`, { casa: ilha.casas[0] });
+  for (const n of atingidos) ferir(s, n, null);
 }
 
 // ---------------------------------------------------------------- cartas
@@ -372,7 +552,8 @@ export function maisAbundantes(mao, n) {
 
 function porNavio(s, j, casa) {
   const parado = s.fase === 'livre';
-  s.navios.push({ id: s.proximoNavio, dono: j.id, casa, vidas: 3, mastros: 0, canhoes: 0, vento: 0, parado, atacou: [] });
+  const mastros = j.capitao === 'carpinteiro' ? 1 : 0;
+  s.navios.push({ id: s.proximoNavio, dono: j.id, casa, vidas: 3, mastros, canhoes: 0, vento: 0, parado, atacou: [] });
   s.proximoNavio += 1;
 }
 
@@ -394,7 +575,7 @@ function ferir(s, n, premiado) {
   if (n.vidas > 0) return false;
   s.navios = s.navios.filter((x) => x.id !== n.id);
   const dono = jogador(s, n.dono);
-  if (premiado) premiado.saque += 1;
+  if (premiado) { premiado.saque += 1; marcar(s, premiado.id, 'afundou'); }
   anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premiado ? `. ${premiado.nome} ganhou 1 Ponto de Saque` : ''}.`, { quem: dono.id, por: premiado?.id ?? null, casa: n.casa });
   return true;
 }
@@ -403,7 +584,10 @@ function ferir(s, n, premiado) {
 
 function comecarTurno(s, id, rand) {
   const j = jogador(s, id);
-  if (id === s.primeiro) s.rodada += 1;
+  if (id === s.primeiro) {
+    s.rodada += 1;
+    if (s.opcoes?.eventos && s.rodada > 1) sortearEvento(s, rand);
+  }
   s.turno = { jogador: id, dado: null, pontos: 0, tratados: [], trocasAliado: [], ofertas: 0, tentou: false };
   s.pendente = null;
   s.navios.forEach((x) => { x.atacou = []; x.vento = 0; x.parado = false; });
@@ -456,10 +640,10 @@ function conferirNaufragio(s, rand) {
 function dadosDoAlvo(s, alvo) {
   if (alvo.navio != null) {
     const n = s.navios.find((x) => x.id === alvo.navio);
-    return { dono: n.dono, bonus: n.canhoes, nome: `um navio de ${jogador(s, n.dono).nome}`, casa: n.casa };
+    return { dono: n.dono, nome: `um navio de ${jogador(s, n.dono).nome}`, casa: n.casa };
   }
   const i = s.ilhas[alvo.ilha];
-  return { dono: i.dono, bonus: i.caveiras, nome: i.nome, casa: i.casas[0] };
+  return { dono: i.dono, nome: i.nome, casa: i.casas[0] };
 }
 
 function batalhar(s, navioId, alvo, rand) {
@@ -470,13 +654,20 @@ function batalhar(s, navioId, alvo, rand) {
   n.atacou.push(chave(alvo));
   const a = dado(rand);
   const b = dado(rand);
-  const venceu = a + n.canhoes >= b + d.bonus;
-  anotar(s, 'batalha', `${eu.nome} atacou ${d.nome}: ${a + n.canhoes} contra ${b + d.bonus}. ${venceu ? 'Ataque venceu' : 'Defesa venceu'}.`, {
-    quem: eu.id, rival: d.dono, ilha: alvo.ilha ?? null, ataque: [a, n.canhoes], defesa: [b, d.bonus], venceu, casa: d.casa,
+  const [fa, fd] = forcas(s, n, alvo);
+  const venceu = a + fa >= b + fd;
+  anotar(s, 'batalha', `${eu.nome} atacou ${d.nome}: ${a + fa} contra ${b + fd}. ${venceu ? 'Ataque venceu' : 'Defesa venceu'}.`, {
+    quem: eu.id, rival: d.dono, ilha: alvo.ilha ?? null, ataque: [a, fa], defesa: [b, fd], venceu, casa: d.casa,
   });
   if (!venceu) ferir(s, n, rival);
-  else if (alvo.navio != null) ferir(s, s.navios.find((x) => x.id === alvo.navio), eu);
-  else {
+  else if (alvo.navio != null) {
+    const carta = eu.capitao === 'abordadora' ? tirar(rival, rand) : null;
+    if (carta) {
+      eu.mao[carta] += 1;
+      anotar(s, 'roubo', `${eu.nome} abordou o navio e levou 1 carta de ${rival.nome}.`, { quem: eu.id, rival: rival.id });
+    }
+    ferir(s, s.navios.find((x) => x.id === alvo.navio), eu);
+  } else {
     s.ilhas[alvo.ilha].dono = eu.id;
     anotar(s, 'conquista', `${eu.nome} fincou bandeira em ${d.nome}.`, { quem: eu.id, ilha: alvo.ilha });
   }
@@ -491,6 +682,10 @@ function resolverTesouro(s, n, rand) {
   const t = TESOUROS.find((x) => x.id === id);
   const { fx } = t;
   anotar(s, 'tesouro', `${j.nome} cavou "${t.titulo}": ${t.efeito}`, { quem: j.id, carta: id });
+  if (t.tom === 'ruim' && j.capitao === 'cacadora') {
+    anotar(s, 'escapou', `${j.nome} é Caça-Tesouros: a carta ruim não fez efeito.`, { quem: j.id });
+    return false;
+  }
   if (fx.ganha) receber(s, j, fx.ganha);
   if (fx.saque) j.saque += fx.saque;
   if (fx.peca && n[fx.peca] < LIMITES[fx.peca]) n[fx.peca] += 1;
@@ -507,7 +702,8 @@ function resolverTesouro(s, n, rand) {
     if (opcoes.length) s.pendente = { tipo: 'roubar', quem: j.id, n: fx.roubar, opcoes };
   }
   if (fx.tiro) {
-    const opcoes = s.navios.filter((x) => rivais.some((o) => o.id === x.dono)).map((x) => x.id);
+    const vistas = casasVistas(s, j.id); // na Névoa, só dá para mirar no que se vê
+    const opcoes = s.navios.filter((x) => rivais.some((o) => o.id === x.dono) && (!vistas || vistas.has(x.casa))).map((x) => x.id);
     if (opcoes.length) s.pendente = { tipo: 'tiro', quem: j.id, opcoes };
   }
   return Boolean(fx.fim);
@@ -579,29 +775,46 @@ const ACOES = {
     if (s.fase !== 'antes') erro('O dado de navegação já foi rolado.');
     const d = dado(rand);
     s.fase = 'livre';
+    const ev = eventoAtual(s);
     s.turno.dado = d;
-    s.turno.pontos = d;
+    s.turno.pontos = Math.max(1, d + (j.capitao === 'navegador' ? 1 : 0) + (ev === 'ventos' ? 2 : 0) - (ev === 'calmaria' ? 1 : 0));
     naviosDe(s, j.id).forEach((n) => { n.vento = n.mastros; });
     anotar(s, 'dado', `${j.nome} tirou ${d} na navegação.`, { quem: j.id, dado: d });
     if (d === 1) moverTempestade(s, rand);
+    if (d === 6 && s.vulcao != null) erupcao(s);
   },
 
   mover(s, j, { navio, caminho: passos, paga }) {
     if (s.fase !== 'livre') erro('Role o dado de navegação antes de mover.');
     const n = s.navios.find((x) => x.id === navio && x.dono === j.id) || erro('Escolha um navio seu.');
-    if (n.parado) erro('Navio construído depois do dado só se move no próximo turno.');
+    const encalhado = 'O navio encalhou no gelo e só volta a andar no próximo turno.';
+    if (n.parado) erro(s.gelo?.includes(n.casa) ? encalhado : 'Navio construído depois do dado só se move no próximo turno.');
     if (!Array.isArray(passos) || !passos.length || passos.length > 40) erro('Caminho inválido.');
-    for (const c of passos) {
-      if (!Number.isInteger(c) || s.casas[c] !== -1 || navioEm(s, c) || !ligadas(s, n.casa, c)) erro('O navio não passa por aí.');
+    const nevoa = s.mapa === 'nevoa';
+    for (const [k, c] of passos.entries()) {
+      if (n.parado) erro(encalhado);
+      const ocupada = Number.isInteger(c) && Boolean(navioEm(s, c));
+      // Na Névoa o caminho foi traçado sem ver tudo: se surge um navio à frente, o seu para onde está.
+      if (nevoa && ocupada && k > 0) {
+        anotar(s, 'nevoa', `Um navio de ${j.nome} parou ao avistar outro na névoa.`, { quem: j.id, casa: n.casa });
+        break;
+      }
+      if (!Number.isInteger(c) || s.casas[c] !== -1 || ocupada || !ligadas(s, n.casa, c)) {
+        erro(nevoa && ocupada ? 'Um navio surgiu da névoa no caminho.' : 'O navio não passa por aí.');
+      }
       if (n.vento + s.turno.pontos < 1) erro('Acabaram os movimentos.');
       if (naTempestade(s, n.casa) !== naTempestade(s, c)) {
-        const custo = paga ? limpar(paga) : maisAbundantes(j.mao, 2);
-        if (soma(custo) !== 2) erro('Cruzar a borda da Tempestade custa 2 cartas.');
-        pagar(s, j, custo);
-        anotar(s, 'pedagio', `${j.nome} pagou 2 cartas para cruzar a Tempestade.`, { quem: j.id });
+        marcar(s, j.id, 'cruzou');
+        if (j.capitao !== 'tempestade') {
+          const custo = paga ? limpar(paga) : maisAbundantes(j.mao, 2);
+          if (soma(custo) !== 2) erro('Cruzar a borda da Tempestade custa 2 cartas.');
+          pagar(s, j, custo);
+          anotar(s, 'pedagio', `${j.nome} pagou 2 cartas para cruzar a Tempestade.`, { quem: j.id });
+        }
       }
       if (n.vento) n.vento -= 1; else s.turno.pontos -= 1;
       n.casa = c;
+      if (s.gelo?.includes(c)) n.parado = true;
     }
   },
 
@@ -619,6 +832,7 @@ const ACOES = {
   cavar(s, j, { navio, x }, rand) {
     const n = s.navios.find((k) => k.id === navio && k.dono === j.id) || erro('Escolha um navio seu.');
     if (!tesourosDe(s, n).includes(x)) erro('Não há um X ao alcance deste navio.');
+    marcar(s, j.id, 'cavou');
     const acabou = resolverTesouro(s, n, rand);
     s.xs[x] = roleta(s, rand);
     if (acabou) { conferirVitoria(s); if (!s.fim) passarVez(s, rand); }
@@ -626,12 +840,13 @@ const ACOES = {
 
   banco(s, j, { da, quer }) {
     if (!['livre', 'naufrago'].includes(s.fase)) erro('Role o dado antes de negociar.');
-    if (!noMercante(s, j.id)) erro('Atraque em uma Ilha Mercante para trocar com o banco.');
+    if (!podeBanco(s, j.id)) erro('Atraque em uma Ilha Mercante para trocar com o banco.');
     const custo = limpar(da);
     if (soma(custo) !== 2) erro('O banco troca 2 cartas por 1.');
     if (!RECURSOS.includes(quer)) erro('Escolha o recurso que quer receber.');
     pagar(s, j, custo);
     if (!soma(receber(s, j, { [quer]: 1 }))) erro('O banco está sem esse recurso.');
+    marcar(s, j.id, 'trocou');
     anotar(s, 'troca', `${j.nome} trocou ${textoCartas(custo)} por 1 ${NOME[quer]} no banco.`, { quem: j.id });
   },
 
@@ -677,6 +892,8 @@ const ACOES = {
       const outro = p.de;
       if (a.aceita) {
         transferir(s, p);
+        marcar(s, p.de, 'trocou');
+        marcar(s, j.id, 'trocou');
         const parceiro = p.de === s.turno.jogador ? p.quem : p.de;
         if (aliados(s, parceiro, s.turno.jogador)) s.turno.trocasAliado.push(parceiro);
         else s.turno.tratados.push(parceiro);
@@ -782,17 +999,27 @@ export function aplicar(estado, quem, acao, { rand = Math.random, agora = Date.n
   if (quemDecide(s) !== quem) erro('Não é a sua vez.');
   if (s.pendente && acao.tipo !== 'responder') erro('Responda primeiro à situação aberta.');
   ACOES[acao.tipo](s, jogador(s, quem), acao, rand);
+  conferirMissoes(s, rand);
   conferirNaufragio(s, rand);
   conferirVitoria(s);
   return s;
 }
 
-/** Estado sem os segredos: mão dos outros, baralhos fechados. */
+/** Estado sem os segredos: mão e missão dos outros, baralhos fechados e, na Névoa, os navios longe da vista. */
 export function visao(estado, id) {
   const { baralho, tesouros, ...resto } = estado;
+  const vistas = casasVistas(estado, id);
+  // Na Névoa, o que acontece com navios longe dos seus olhos não chega ao seu diário.
+  const longe = (d) => ['batalha', 'nevoa', 'construiu', 'kraken'].includes(d.tipo) && d.ilha == null && d.casa != null
+    && !vistas.has(d.casa) && ![d.quem, d.rival].some((x) => x && id && aliados(estado, x, id));
   return {
     ...resto,
+    ...(vistas ? { diario: estado.diario.filter((d) => !longe(d)) } : {}),
     noBaralho: soma(baralho),
-    jogadores: estado.jogadores.map(({ mao, ...j }) => ({ ...j, cartas: soma(mao), mao: j.id === id ? mao : null })),
+    navios: vistas ? estado.navios.filter((n) => vistas.has(n.casa)) : estado.navios,
+    jogadores: estado.jogadores.map(({ mao, missao, ...j }) => ({
+      ...j, cartas: soma(mao), mao: j.id === id ? mao : null, missao: j.id === id ? missao ?? null : null,
+      ...(vistas ? { frota: naviosDe(estado, j.id).length } : {}),
+    })),
   };
 }

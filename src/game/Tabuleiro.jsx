@@ -1,6 +1,7 @@
 /** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
 import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { coord, LINHAS } from '../engine/engine.js';
+import { paleta, Tema } from './Tema.jsx';
 import { Simbolo, velaDe } from './visuais.jsx';
 import { useAjustes } from './som.js';
 
@@ -16,7 +17,7 @@ export function projetar(s, casa, deitado) {
 }
 
 /** Efeito "goo": junta quadrados vizinhos em uma costa contínua. */
-export const Filtros = () => (
+export const Filtros = ({ tema }) => (
   <defs>
     <filter id="costa" x="-10%" y="-10%" width="120%" height="120%">
       <feGaussianBlur stdDeviation="5" result="b" />
@@ -26,7 +27,7 @@ export const Filtros = () => (
       <feDropShadow dx="0" dy="2" stdDeviation="1.6" floodColor="#04121d" floodOpacity=".55" />
     </filter>
     <radialGradient id="mar" cx="45%" cy="40%" r="80%">
-      <stop offset="0" stopColor="#1f6f8f" /><stop offset=".6" stopColor="#155270" /><stop offset="1" stopColor="#0d3a55" />
+      <stop offset="0" stopColor={paleta(tema).mar[0]} /><stop offset=".6" stopColor={paleta(tema).mar[1]} /><stop offset="1" stopColor={paleta(tema).mar[2]} />
     </radialGradient>
     <pattern id="ondas" width="80" height="40" patternUnits="userSpaceOnUse">
       <path d="M6 13q6-6 12 0t12 0M46 32q6-6 12 0t12 0" fill="none" stroke="#bfe6ee" strokeOpacity=".13" strokeWidth="1.6" strokeLinecap="round" />
@@ -34,12 +35,18 @@ export const Filtros = () => (
   </defs>
 );
 
-const Palmeira = ({ x, y, k = 1 }) => (
+const Palmeira = ({ x, y, k = 1, pinheiro }) => (pinheiro ? (
+  <g transform={`translate(${x} ${y}) scale(${k})`}>
+    <path d="M0 10V4" stroke="#5a3a22" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M0-12l6 8H3l5 7H-8l5-7h-3z" fill="#2f6b62" stroke="#1d4a45" strokeWidth=".8" strokeLinejoin="round" />
+    <path d="M0-12l3 4-3 1-3-1z" fill="#fff" />
+  </g>
+) : (
   <g transform={`translate(${x} ${y}) scale(${k})`}>
     <path d="M0 9Q1 2 -1 -4" stroke="#6d4524" strokeWidth="2.2" fill="none" strokeLinecap="round" />
     <path d="M-1-4q-8-3-10 3 5-3 10-3zM-1-4q8-4 11 2-5-2-11-2zM-1-4q-5-8-10-6 6 1 10 6zM-1-4q3-8 9-7-5 2-9 7z" fill="#1c6b3c" />
   </g>
-);
+));
 
 const Caveira = ({ x, y }) => (
   <g transform={`translate(${x} ${y})`} fill="#fff7e2">
@@ -57,6 +64,7 @@ export const Ancora = ({ x, y, k = 1 }) => (
 /** Terra, portos e barreiras. Não muda durante a partida, por isso é memo. */
 export const Terra = memo(({ s, deitado }) => {
   const p = (c) => projetar(s, c, deitado);
+  const cor = paleta(s.mapa);
   const terra = s.casas.flatMap((v, i) => (v >= 0 ? [i] : []));
   // Entre casas vizinhas da mesma ilha entra um elo, para a costa não abrir fresta.
   const quad = (folga, cor) => s.ilhas.flatMap((ilha) => ilha.casas.flatMap((c) => {
@@ -72,9 +80,9 @@ export const Terra = memo(({ s, deitado }) => {
   }));
   return (
     <g>
-      <g filter="url(#costa)" opacity=".5">{quad(-6, '#3fb6bd')}</g>
-      <g filter="url(#costa)">{quad(1, '#ecd59c')}</g>
-      <g filter="url(#costa)">{quad(7, '#5f9b4d')}</g>
+      <g filter="url(#costa)" opacity=".5">{quad(-6, cor.raso)}</g>
+      <g filter="url(#costa)">{quad(1, cor.areia)}</g>
+      <g filter="url(#costa)">{quad(7, cor.mata)}</g>
       {s.muros.map((m) => {
         const [[ax, ay], [bx, by]] = m.split('|').map((c) => p(Number(c)));
         const vert = ax !== bx;
@@ -92,7 +100,7 @@ export const Terra = memo(({ s, deitado }) => {
         const ilha = s.ilhas[s.casas[c]];
         const k = ilha.casas.indexOf(c);
         return ilha.tipo === 'normal' || k > 0
-          ? <Palmeira key={c} x={x + 13 + ((c * 7) % 14)} y={y + 20 + ((c * 5) % 7)} k={0.95} /> : null;
+          ? <Palmeira key={c} x={x + 13 + ((c * 7) % 14)} y={y + 20 + ((c * 5) % 7)} k={0.95} pinheiro={cor.pinheiro} /> : null;
       })}
       {s.ilhas.filter((i) => i.tipo === 'mercante').map((i) => {
         const [x, y] = p(i.casas[0]);
@@ -160,7 +168,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
   return (
     <div className="tabuleiro-caixa">
     <svg className="tabuleiro" viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
-      <Filtros />
+      <Filtros tema={s.mapa} />
       <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
       <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
       <rect width={W} height={H} fill="url(#mar)" /><rect width={W} height={H} fill="url(#ondas)" />
@@ -173,6 +181,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
       <path d={[...Array(Math.round(W / U) - 1).keys()].map((i) => `M${(i + 1) * U} 0V${H}`).join('') + [...Array(Math.round(H / U) - 1).keys()].map((i) => `M0 ${(i + 1) * U}H${W}`).join('')}
         stroke="#d5f1f5" strokeOpacity=".1" fill="none" />
       <Terra s={s} deitado={deitado} />
+      <Tema s={s} eu={eu} p={p} u={U} />
 
       {s.ilhas.filter((i) => i.tipo === 'recurso').map((i) => {
         const [x, y] = p(i.casas[0]);

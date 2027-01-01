@@ -30,10 +30,12 @@ export default function Inicio() {
       </section>
       <section className="modos pagina">
         <article><h2>Sozinho contra a IA</h2><p>Escolha de 1 a 5 capitães do computador, em três níveis. Não precisa de conta.</p><Link to="/nova">Montar partida</Link></article>
+        <article><h2>Campanha</h2><p>Oito capítulos contra a IA, com mapas de gelo, vulcão e névoa, capitães com poderes e missões secretas.</p><Link to="/campanha">Seguir a rota</Link></article>
         <article><h2>Com a turma, no mesmo aparelho</h2><p>Cada um joga na sua vez e passa o celular. As cartas ficam escondidas na troca.</p><Link to="/nova?turma=1">Reunir a turma</Link></article>
         <article><h2>Online</h2><p>Abra uma sala, mande o código e complete os lugares vazios com IA.</p><Link to="/salas">Ver salas</Link></article>
         <article><h2>No tabuleiro de verdade</h2><p>Imprima placas, cartas, navios e roletas em papel A4 e jogue na mesa.</p><Link to="/imprimir">Imprimir o jogo</Link></article>
         <article><h2>Aprender jogando</h2><p>Uma partida curta, com uma lição por vez: navegar, cavar, atacar e enterrar ouro.</p><Link to="/tutorial">{novato ? 'Começar o tutorial' : 'Refazer o tutorial'}</Link></article>
+        <article><h2>Seu próprio mar</h2><p>Desenhe um mapa casa por casa, jogue nele contra a IA ou online e mande o código para a turma.</p><Link to="/editor">Abrir o editor</Link></article>
         <article><h2>Torneios</h2><p>Mata-mata de 3 a 32 capitães, com chave, avisos e vela Dourada para quem vencer.</p><Link to="/torneios">Ver torneios</Link></article>
         <article><h2>Conquistas e visual</h2><p>Cada feito libera velas e bandeiras novas para o seu navio.</p><Link to="/conquistas">Montar meu navio</Link></article>
         <article><h2>Temporada do mês</h2><p>O ranking recomeça todo mês. Os três primeiros ganham a bandeira Coroa.</p><Link to="/ranking">Ver ranking</Link></article>

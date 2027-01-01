@@ -140,6 +140,27 @@ test('sair no meio: a IA assume e a sala troca de dono', async () => {
   assert.equal((await raiz.doc(`partidas/${id}`).get()).data().status, 'fim');
 });
 
+test('variedades: capitão na sala, missão e navios da Névoa só para o dono', async () => {
+  await falha(partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, desenho: ['............'] }), /./);
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 5, mapa: 'nevoa', capitaes: true, eventos: true, missoes: true });
+  await partidas.entrar(raiz, await ativo('bia'), { id });
+  await falha(partidas.capitao(raiz, await ativo('caio'), { id, capitao: 'guardia' }), /./);
+  await falha(partidas.capitao(raiz, await ativo('bia'), { id, capitao: 'rei' }), /desconhecido/);
+  await partidas.capitao(raiz, await ativo('bia'), { id, capitao: 'guardia' });
+  await nega(updateDoc(doc(bia, `partidas/${id}`), { capitaes: false }));
+  await partidas.iniciar(raiz, await ativo('ana'), { id });
+  const p = (await getDoc(doc(ana, `partidas/${id}`))).data();
+  const v = JSON.parse(p.visao);
+  assert.equal(v.mapa, 'nevoa');
+  assert.equal(v.jogadores.find((j) => j.id === 'bia').capitao, 'guardia');
+  assert.ok(v.jogadores.every((j) => j.missao === null), 'missão escondida na visão pública');
+  assert.deepEqual(v.navios, [], 'na Névoa a visão pública não tem navios');
+  const minha = (await getDoc(doc(ana, `partidas/${id}/maos/ana`))).data();
+  assert.ok(minha.missao.id && Array.isArray(minha.navios));
+  await nega(getDoc(doc(ana, `partidas/${id}/maos/bia`)));
+  await falha(partidas.capitao(raiz, await ativo('ana'), { id, capitao: 'mercador' }), /Agora não/);
+});
+
 test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', async () => {
   const contas = {
     getUser: async (uid) => ({ uid, email: `${uid}@teste.local`, emailVerified: true }),

@@ -8,7 +8,8 @@ import { gzipSync } from 'node:zlib';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES, MODOS } from './engine/data.js';
-import { aplicar, jogador, novaPartida, pontos, quemDecide, visao } from './engine/engine.js';
+import { aplicar, jogador, novaPartida, pontos, quemDecide, validarDesenho, visao } from './engine/engine.js';
+import { CAPITAES, MAPAS } from './engine/extras.js';
 import { decidir } from './engine/ai.js';
 import { feitosDaPartida, pontosDeTemporada, temporadaDe, visualValido } from './engine/premios.js';
 import { quadro } from './engine/replay.js';
@@ -53,9 +54,14 @@ export async function criar(db, perfil, d) {
   await conferirLimite(db, perfil);
   const modo = Object.hasOwn(MODOS, d.modo) ? d.modo : 'livre';
   const vagas = MODOS[modo].jogadores.includes(d.vagas) ? d.vagas : MODOS[modo].jogadores[0];
+  // Mapa do editor: o servidor confere de novo, porque o desenho vem do cliente.
+  let desenho = null;
+  if (d.desenho) { try { validarDesenho(d.desenho); desenho = d.desenho; } catch (e) { nega(e instanceof TypeError ? 'Mapa inválido.' : e.message); } }
   const ref = db.collection('partidas').doc();
   await ref.set({
     ...salaVazia(perfil),
+    mapa: Object.hasOwn(MAPAS, d.mapa) ? d.mapa : 'classico', desenho,
+    capitaes: d.capitaes === true, eventos: d.eventos === true, missoes: d.missoes === true,
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
     modo, vagas,
@@ -138,6 +144,20 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
   return { ok: true };
 });
 
+/** Cada pessoa escolhe o próprio capitão na sala de espera. Sem escolha, ele é sorteado na largada. */
+export const capitao = (db, perfil, { id, capitao: escolhido }) => db.runTransaction(async (tx) => {
+  const { ref, p } = await ler(tx, db, perfil.uid, id);
+  if (p.status !== 'sala' || !p.capitaes) nega('Agora não dá para escolher capitão.');
+  if (escolhido && !Object.hasOwn(CAPITAES, escolhido)) nega('Capitão desconhecido.');
+  const assentos = p.assentos.map((a) => {
+    if (a.id !== perfil.uid) return a;
+    const { capitao: _antigo, ...resto } = a;
+    return escolhido ? { ...resto, capitao: escolhido } : resto;
+  });
+  tx.update(ref, { assentos, atualizadaEm: FieldValue.serverTimestamp() });
+  return { ok: true };
+});
+
 /** Aplica uma ação e guarda o quadro dela na fita do replay. */
 function passo(fita, s, id, acao) {
   const e = aplicar(s, id, acao, { rand });
@@ -175,7 +195,12 @@ function gravar(tx, db, ref, p, estado, fita) {
   }
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
   const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
-  for (const j of gente) tx.set(ref.collection('maos').doc(j.id), { mao: j.mao });
+  // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios que ela enxerga.
+  for (const j of gente) {
+    tx.set(ref.collection('maos').doc(j.id), {
+      mao: j.mao, missao: j.missao ?? null, ...(estado.mapa === 'nevoa' ? { navios: visao(estado, j.id).navios } : {}),
+    });
+  }
   if (!estado.fim) return;
   // Ranking só conta partida com pelo menos duas pessoas até o fim, para ninguém subir jogando só contra IA.
   // Conquistas e temporada seguem a mesma regra.
@@ -218,7 +243,13 @@ export const iniciar = (db, perfil, { id }) => db.runTransaction(async (tx) => {
   if (p.dono !== perfil.uid) nega('Só quem criou a sala pode começar.');
   if (p.status !== 'sala') nega('A partida já começou.');
   if (!MODOS[p.modo].jogadores.includes(p.assentos.length)) nega('Complete os lugares deste modo antes de começar.');
-  const s = novaPartida({ modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos }, rand);
+  let s;
+  try {
+    s = novaPartida({
+      modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
+      mapa: p.mapa, desenho: p.desenho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+    }, rand);
+  } catch (e) { nega(e.message); } // por exemplo, mapa desenhado sem ilha inicial para todos
   const fita = [quadro(null, s)];
   gravar(tx, db, ref, p, rodarIAs(s, fita), fita);
   return { ok: true };

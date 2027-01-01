@@ -1,4 +1,5 @@
 import { CUSTOS, MODOS } from '../engine/data.js';
+import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES } from '../engine/extras.js';
 import { chance } from '../engine/engine.js';
 import { Custo } from '../game/pecas.jsx';
 
@@ -60,6 +61,21 @@ export default function Regras({ embutida }) {
         <li><b>Equipes.</b> Os pontos dos aliados se somam: {MODOS['2x2'].meta} em 2 contra 2 e 3 contra 3, {MODOS['2x2x2'].meta} em três duplas. Aliados trocam uma vez por turno, com ganho de no máximo 1 carta, e podem ceder ilhas. O tratado vale para a equipe inteira.</li>
         <li><b>Por tempo.</b> Quando o relógio zera, vence quem tem mais pontos.</li>
       </ul>
+
+      <h2>Variedades</h2>
+      <p>São opcionais e você liga ao montar a partida ou a sala. Sem elas, vale só o que está acima.</p>
+      <h3>Mapas</h3>
+      <ul>{Object.values(MAPAS).filter((m) => m.regra).map((m) => <li key={m.nome}><b>{m.nome}.</b> {m.regra}</li>)}</ul>
+      <p>No tabuleiro impresso, marque as casas de gelo com moedas. A Névoa só existe no jogo digital. No editor você desenha o próprio mapa e escolhe qual dessas regras ele usa.</p>
+      <h3>Capitães</h3>
+      <p>Cada jogador escolhe um capitão ou recebe um sorteado. O poder vale a partida inteira.</p>
+      <ul>{Object.values(CAPITAES).map((c) => <li key={c.nome}><b>{c.nome}, {c.titulo}.</b> {c.poder}</li>)}</ul>
+      <h3>Eventos no mar</h3>
+      <p>A partir da segunda rodada, cada rodada começa com um evento sorteado, que vale para todos.</p>
+      <ul>{Object.values(EVENTOS).map((e) => <li key={e.titulo}><b>{e.titulo}.</b> {e.efeito}</li>)}</ul>
+      <h3>Missões secretas</h3>
+      <p>Cada capitão recebe uma missão que só ele vê. Quem cumpre ganha 1 Carta de Ponto de Saque e recebe outra missão, até {MAX_MISSOES} por partida. Feitos contam a partir do momento em que a missão chega.</p>
+      <ul>{Object.values(MISSOES).map((m) => <li key={m.titulo}><b>{m.titulo}.</b> {m.texto}</li>)}</ul>
     </Fora>
   );
 }

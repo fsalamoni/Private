@@ -9,14 +9,16 @@ const CHAVE = 'mare:partida:v1';
 let naMemoria = null; // sem localStorage (janela anônima, por exemplo) a partida vive só aqui
 const guardar = (s) => { naMemoria = s.fim ? null : s; try { if (!s.fim) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: joga sem salvar */ } };
 export const partidaSalva = () => { try { return naMemoria || JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } };
-export function comecar(config) { const s = novaPartida(config); lembrar('config', config); guardar(s); iniciarFita(s); return s; }
+/** `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca. */
+export function comecar(config, capitulo = null) { const s = novaPartida(config); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); return s; }
+export const capituloEmJogo = () => lembrado('capitulo') ?? null;
 /** Passa a jogar um estado pronto, como o que sobra do tutorial. */
-export function adotar(s, config) { lembrar('config', config); guardar(s); iniciarFita(s); }
-/** Mesma mesa, mapa novo. */
-export const revancheLocal = () => comecar(lembrado('config'));
+export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); }
+/** Mesma mesa, mapa novo. Num capítulo da campanha, o mesmo capítulo. */
+export const revancheLocal = () => comecar(lembrado('config'), capituloEmJogo());
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).
-export const PAUSA = { batalha: 3100, tesouro: 3700, tempestade: 1800, sorte: 1800, dado: 1100, turno: 500 };
+export const PAUSA = { batalha: 3100, tesouro: 3700, tempestade: 1800, sorte: 1800, evento: 2700, missao: 1800, erupcao: 1800, kraken: 1800, dado: 1100, turno: 500 };
 
 export function useLocal(inicial, ritmo = 1) {
   const [s, setS] = useState(inicial);

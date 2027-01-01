@@ -48,9 +48,9 @@ Para publicar pelo GitHub, configure os segredos listados em `.github/workflows/
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/engine` | Regras, dados do jogo e IA. Sem tela e sem rede |
-| `src/game` | Mesa, tabuleiro e partida local |
-| `src/pages` | Páginas do site e painel |
+| `src/engine` | Regras, dados do jogo e IA. Sem tela e sem rede. As variedades (mapas, capitães, eventos e missões) ficam em `extras.js` e só valem quando ligadas |
+| `src/game` | Mesa, tabuleiro, partida local, visual dos mapas (`Tema.jsx`) e capítulos da campanha (`campanha.js`) |
+| `src/pages` | Páginas do site, campanha, editor de mapas e painel |
 | `src/core` | Firebase, conta, perfil, amigos, avisos e o que fica guardado no aparelho |
 | `functions` | Servidor: partidas, amigos, torneios, avisos, painel, exclusão de conta e faxina |
 | `firestore.rules` | O que cada pessoa pode ler e gravar |

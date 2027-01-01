@@ -114,6 +114,19 @@ test('partida online soma feitos e temporada, e o replay refaz a mesa sem segred
   assert.ok(!JSON.stringify(fita).includes('"baralho"'));
 });
 
+test('Névoa: a fita mostra todos os navios e só abre quando a partida acaba', async () => {
+  const { id } = await partidas.criar(raiz, await ativo(lia), { modo: 'livre', vagas: 2, meta: 5, mapa: 'nevoa' });
+  await partidas.entrar(raiz, await ativo(rui), { id });
+  await partidas.iniciar(raiz, await ativo(lia), { id });
+  const lances = () => getDocs(collection(c[rui], `partidas/${id}/lances`));
+  await nega(lances());
+  await terminar(id);
+  const partes = (await lances()).docs.flatMap((d) => d.data().partes).sort((x, y) => x.v - y.v);
+  const vistas = montarFita(partes.flatMap((x) => JSON.parse(gunzipSync(x.gz.toUint8Array()).toString())));
+  assert.ok(vistas.some((v) => !v.fim && v.navios.length >= 2), 'navios aparecem no meio da partida');
+  assert.ok(!JSON.stringify(vistas).includes('"baralho"'));
+});
+
 test('revanche: quem pede abre, o outro entra na mesma sala', async () => {
   await falha(partidas.revanche(raiz, await ativo(ivo), { id: sala }), /participa/);
   const r1 = await partidas.revanche(raiz, await ativo(rui), { id: sala });
@@ -154,7 +167,7 @@ test('repartir: mesas equilibradas e, no máximo, um passa direto', () => {
 });
 
 test('torneio: inscrição, fases, abandono e campeão premiado uma vez só', async () => {
-  const { id } = await torneios.criarTorneio(raiz, await ativo(lia), { vagas: 5, porMesa: 2, meta: 5, publico: false });
+  const { id } = await torneios.criarTorneio(raiz, await ativo(lia), { vagas: 5, porMesa: 2, meta: 5, publico: false, mapa: 'gelo', eventos: true, capitaes: true, desenho: ['x'] });
   await falha(torneios.entrarTorneio(raiz, await ativo(rui), { id }), /código/);
   await nega(getDoc(doc(c[rui], `torneios/${id}`)));
   await falha(torneios.iniciarTorneio(raiz, await ativo(lia), { id }), /pelo menos 3/);
@@ -165,6 +178,10 @@ test('torneio: inscrição, fases, abandono e campeão premiado uma vez só', as
   await nega(updateDoc(doc(c[lia], `torneios/${id}`), { campeao: lia }));
   let t = await ler(`torneios/${id}`);
   assert.equal(t.mesas.length, 3);
+  const mesa = await ler(`partidas/${t.mesas.find((m) => m.partida).partida}`);
+  const aberta = JSON.parse(mesa.visao);
+  assert.deepEqual([mesa.mapa, aberta.mapa, aberta.opcoes], ['gelo', 'gelo', { capitaes: true, eventos: true, missoes: false }]);
+  assert.ok(aberta.jogadores.every((j) => j.capitao), 'capitão sorteado para todos');
   assert.equal(t.mesas.filter((m) => m.fechada).length, 1, 'cinco pessoas em duplas: uma passa direto');
 
   // Na primeira mesa alguém abandona: o outro passa na hora.

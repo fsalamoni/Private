@@ -212,7 +212,7 @@ export const cartasDeTravessia = (j) => (j.capitao === 'tempestade' ? Infinity :
 const VISTA = 3;
 /** Névoa: casas que o jogador enxerga, ou null quando ele vê o mapa todo. */
 export function casasVistas(s, id) {
-  if (s.mapa !== 'nevoa' || s.fim) return null;
+  if (s.mapa !== 'nevoa' || s.fim || s.revelada) return null; // `revelada` só existe nos quadros do replay
   const fontes = [
     ...s.navios.filter((n) => aliados(s, n.dono, id)).map((n) => n.casa),
     ...s.ilhas.filter((i) => i.dono && aliados(s, i.dono, id)).flatMap((i) => i.casas),

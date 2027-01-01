@@ -39,8 +39,11 @@ service cloud.firestore {
       }
       allow read: if podeVer(resource.data);
       match /maos/{uid} { allow read: if eu(uid); }
-      // Fita do replay: só quadros da visão pública.
-      match /lances/{n} { allow read: if podeVer(get(/databases/$(database)/documents/partidas/$(id)).data); }
+      // Fita do replay: nunca tem mão nem baralho. Na Névoa ela mostra todos os navios, então só abre no fim.
+      match /lances/{n} {
+        function liberada(p) { return podeVer(p) && (p.get('mapa', 'classico') != 'nevoa' || p.status == 'fim'); }
+        allow read: if liberada(get(/databases/$(database)/documents/partidas/$(id)).data);
+      }
       match /recados/{r} {
         allow read: if membro(id);
         allow create: if membro(id) && novo().keys().hasOnly(['uid', 'nome', 'texto', 'em'])

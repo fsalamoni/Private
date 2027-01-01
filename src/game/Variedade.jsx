@@ -72,9 +72,9 @@ const LIGAS = [
   ['missoes', 'Missões secretas', 'Cada missão cumprida vale 1 Ponto de Saque.'],
 ];
 
-/** Mapa e variedades. Usa e devolve `mapa`, `desenho`, `meu`, `capitaes`, `eventos` e `missoes` dentro de `v`. */
-export function OpcoesVariedade({ v, mudar }) {
-  const meus = meusMapas();
+/** Mapa e variedades. Usa e devolve `mapa`, `desenho`, `meu`, `capitaes`, `eventos` e `missoes` dentro de `v`. `fixos` deixa de fora os mapas desenhados. */
+export function OpcoesVariedade({ v, mudar, fixos }) {
+  const meus = fixos ? [] : meusMapas();
   const set = (x) => mudar({ ...v, ...x });
   const meu = v.meu != null && meus[v.meu] ? meus[v.meu] : null;
   const tema = MAPAS[v.mapa] ? v.mapa : 'classico';

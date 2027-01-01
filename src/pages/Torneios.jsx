@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { compartilhar, useAcao } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { Icone, Janela, Rosto } from '../game/pecas.jsx';
+import { OpcoesVariedade, resumoVariedade } from '../game/Variedade.jsx';
 import { Bandeira } from '../game/visuais.jsx';
 
 const ESTADO = { inscricoes: 'Inscrições abertas', jogando: 'Em andamento', fim: 'Encerrado' };
@@ -28,7 +29,7 @@ function Lista() {
   }, [fb, uid]);
   const abrir = (r) => r && ir(`/torneio/${r.id}`);
   const linha = (t) => (
-    <li key={t.id}><div><b>{t.nome}</b><small>{ESTADO[t.status]}, {t.inscritos.length} de {t.vagas} capitães, mesas de até {t.porMesa}</small></div>
+    <li key={t.id}><div><b>{t.nome}</b><small>{ESTADO[t.status]}, {t.inscritos.length} de {t.vagas} capitães, mesas de até {t.porMesa}{resumoVariedade(t) && `, com ${resumoVariedade(t)}`}</small></div>
       <Link className="botao" to={`/torneio/${t.id}`}>{t.status === 'inscricoes' && !t.membros.includes(uid) ? 'Ver e entrar' : 'Abrir'}</Link></li>
   );
   const outros = publicos?.filter((t) => !t.membros.includes(uid) && t.status !== 'fim') || [];
@@ -38,7 +39,7 @@ function Lista() {
       <h1>Torneios</h1>
       <p>Mata-mata: os capitães são sorteados em mesas e quem vence passa de fase. O campeão ganha a vela Dourada.</p>
       <div className="barra-salas">
-        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNovo({ nome: '', vagas: 8, porMesa: 2, meta: 10, tempoTurno: 86400, publico: true })}>Criar torneio</button>
+        <button type="button" className="forte" disabled={config.manutencao} onClick={() => setNovo({ nome: '', vagas: 8, porMesa: 2, meta: 10, tempoTurno: 86400, publico: true, mapa: 'classico', capitaes: false, eventos: false, missoes: false })}>Criar torneio</button>
         <form onSubmit={(e) => { e.preventDefault(); fazer(() => fb.partida({ op: 'entrarTorneio', codigo })).then(abrir); }}>
           <label className="sr" htmlFor="codigo-t">Código do torneio</label>
           <input id="codigo-t" placeholder="Código do torneio" value={codigo} maxLength={6} autoCapitalize="characters" onChange={(e) => setCodigo(e.target.value.toUpperCase())} />
@@ -59,6 +60,8 @@ function Lista() {
               <label>Pontos para vencer<input type="number" min="5" max="25" required value={novo.meta} onChange={(e) => setNovo({ ...novo, meta: Number(e.target.value) })} /></label>
               <label>Tempo por jogada<select value={novo.tempoTurno} onChange={(e) => setNovo({ ...novo, tempoTurno: Number(e.target.value) })}>{Object.entries(TEMPO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
             </div>
+            <OpcoesVariedade v={novo} mudar={setNovo} fixos />
+            {novo.capitaes && <p className="nota">No torneio, o capitão de cada um é sorteado a cada mesa.</p>}
             <p className="nota">Quem estoura o tempo tem a jogada feita pela IA. Na terceira vez seguida, perde o lugar.</p>
             <label className="marcar"><input type="checkbox" checked={novo.publico} onChange={(e) => setNovo({ ...novo, publico: e.target.checked })} /> Mostrar na lista e deixar qualquer pessoa assistir</label>
             {erro && <p className="aviso" role="alert">{erro}</p>}
@@ -115,7 +118,7 @@ function Torneio({ id }) {
   return (
     <main className="pagina">
       <h1>{t.nome}</h1>
-      <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {t.meta} pontos para vencer, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada.</p>
+      <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {t.meta} pontos para vencer, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada{resumoVariedade(t) && `, com ${resumoVariedade(t)}`}.</p>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {campeao && <div className="campeao"><Rosto n={campeao.avatar} t={72} /><div><h2>{campeao.nome}</h2><p>Venceu o torneio</p></div><Bandeira visual={campeao.visual} t={56} /></div>}
       {t.status === 'fim' && !campeao && <p>Terminou sem campeão: todos abandonaram as mesas.</p>}

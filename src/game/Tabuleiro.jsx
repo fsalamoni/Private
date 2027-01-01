@@ -80,9 +80,9 @@ export const Terra = memo(({ s, deitado, semMata }) => {
   }));
   return (
     <g>
-      <g filter="url(#costa)" opacity=".5">{quad(-6, cor.raso)}</g>
-      <g filter="url(#costa)">{quad(1, cor.areia)}</g>
-      <g filter="url(#costa)">{quad(7, cor.mata)}</g>
+      <g className="base" filter="url(#costa)" opacity=".5">{quad(-6, cor.raso)}</g>
+      <g className="base" filter="url(#costa)">{quad(1, cor.areia)}</g>
+      <g className="base" filter="url(#costa)">{quad(7, cor.mata)}</g>
       {s.muros.map((m) => {
         const [[ax, ay], [bx, by]] = m.split('|').map((c) => p(Number(c)));
         const vert = ax !== bx;
@@ -105,7 +105,7 @@ export const Terra = memo(({ s, deitado, semMata }) => {
       {s.ilhas.filter((i) => i.tipo === 'mercante').map((i) => {
         const [x, y] = p(i.casas[0]);
         return (
-          <g key={i.id} transform={`translate(${x + 20} ${y + 20})`}>
+          <g key={i.id} className="base" transform={`translate(${x + 20} ${y + 20})`}>
             <ellipse cy="0" rx="9" ry="11" fill="#a4622d" stroke="#5f3414" strokeWidth="1.500" />
             <path d="M-8-5H8M-8 5H8" stroke="#f0c75e" strokeWidth="2.200" /><path d="M0-10V10" stroke="#5f3414" />
           </g>
@@ -186,9 +186,12 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
     <div className={livre ? 'tabuleiro-caixa livre' : 'tabuleiro-caixa'}>
     <svg ref={desenho} className="tabuleiro" onFocus={(e) => { if (livre && e.target.matches(':focus-visible')) ajustar({ vista: false }); }} viewBox={`${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`} role="group" aria-label="Mapa da partida">
       <Filtros tema={s.mapa} />
-      <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
-      <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
-      <rect width={W} height={H} fill="url(#mar)" /><rect width={W} height={H} fill="url(#ondas)" />
+      {/* `base` é o desenho do mar e da terra; na vista 3D livre ele dá lugar à água e ao relevo de verdade */}
+      <g className="base">
+        <rect x={-M} y={-M} width={W + 2 * M} height={H + 2 * M} rx="8" fill="#4a2d18" />
+        <rect x="-3" y="-3" width={W + 6} height={H + 6} fill="#d9a441" />
+        <rect width={W} height={H} fill="url(#mar)" /><rect width={W} height={H} fill="url(#ondas)" />
+      </g>
       {Array.from({ length: deitado ? LINHAS : s.colunas }, (_, i) => [-7, H + 13].map((y) => (
         <text key={`x${i}${y}`} x={i * U + 20} y={y} className="regua">{rot(i, deitado)}</text>
       )))}

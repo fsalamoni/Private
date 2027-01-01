@@ -52,6 +52,7 @@ export function ProvedorConta({ children }) {
     entrar: com((email, senha) => fb.A.signInWithEmailAndPassword(fb.auth, email, senha)),
     criar: com(async (email, senha) => { const r = await fb.A.createUserWithEmailAndPassword(fb.auth, email, senha); await fb.A.sendEmailVerification(r.user); }),
     esqueci: com((email) => fb.A.sendPasswordResetEmail(fb.auth, email)),
+    confirmarEmail: com(() => fb.A.sendEmailVerification(fb.auth.currentUser)),
     sair: com(() => fb.A.signOut(fb.auth)),
     salvarPerfil: async ({ nome, avatar, lema }) => {
       const ref = fb.F.doc(fb.db, 'perfis', pessoa.uid);

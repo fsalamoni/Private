@@ -10,7 +10,8 @@ import {
 } from '../engine/engine.js';
 import Tabuleiro from './Tabuleiro.jsx';
 import { Contador, Custo, Dado3D as Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
-import { ajustar, musica, tocar, useAjustes, vibrar } from './som.js';
+import { musica, querCalma, tocar, useAjustes, vibrar } from './som.js';
+import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -76,7 +77,7 @@ function useVoo(mao) {
   useEffect(() => {
     const a = antes.current;
     antes.current = mao;
-    if (!a || !mao || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!a || !mao || querCalma()) return;
     const palco = document.querySelector('.palco')?.getBoundingClientRect();
     let fila = 0;
     Object.keys(ZERO).forEach((r) => {
@@ -327,7 +328,7 @@ function Naufrago({ s, eu, agir }) {
 const PLATEIA = { id: null, mao: null, saque: 0 };
 
 /** Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar. */
-export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, aoSair, rodape, erroExterno, fimExtra, guia }) {
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia }) {
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
@@ -438,7 +439,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           return (
             <li key={j.id} className={j.id === decide ? 'vez' : ''} style={{ '--cor': COR[j.cor] }}>
               <Rosto n={j.avatar} cor={COR[j.cor]} t={34} />
-              <span className="quem"><b>{j.id === euId ? 'Você' : j.nome}</b>
+              <span className="quem"><b>{gosto.marcas && `${s.jogadores.indexOf(j) + 1}. `}{j.id === euId ? 'Você' : j.nome}</b>
                 <small><Icone nome="navio" t={14} />{naviosDe(s, j.id).length}<Icone nome="ilha" t={14} />{ilhasDe(s, j.id).length}<Icone nome="saque" t={14} />{j.saque}<Icone nome="carta" t={14} />{cartasDe(j)}</small></span>
               <strong aria-label={`${t} de ${s.meta} pontos`}>{t}<small>/{s.meta}</small></strong>
               {s.equipes > 0 && <em className="equipe">Equipe {j.equipe + 1}: {pontos(s, j.id)} seus</em>}
@@ -458,7 +459,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       <div className="ferramentas">
         <button type="button" onClick={() => setZoom(zoom === 1 ? 1.7 : zoom === 1.7 ? 2.6 : 1)} aria-label="Mudar o zoom do mapa">{zoom === 1 ? 'Ampliar' : zoom === 1.7 ? 'Ampliar mais' : 'Ver tudo'}</button>
         <button type="button" aria-pressed={aba === 'diario'} onClick={() => setAba('diario')}>Diário</button>
-        {conversa && <button type="button" onClick={() => setAba('conversa')}>Conversa</button>}
+        {conversa && <button type="button" onClick={() => setAba('conversa')}>Conversa{novidades > 0 && <b className="conta">{novidades}<span className="sr"> {novidades === 1 ? 'recado novo' : 'recados novos'}</span></b>}</button>}
         <button type="button" onClick={() => setAba('regras')}>Regras</button>
         <button type="button" onClick={() => setAba('ajustes')}>Ajustes</button>
         {s.terminaEm && !s.fim && <span className="tempo">Fim em {relogio(s.terminaEm - agora)}</span>}
@@ -520,10 +521,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {aba === 'regras' && <Janela titulo="Regras" className="larga" fechar={() => setAba(null)}><Regras embutida /></Janela>}
       {aba === 'ajustes' && (
         <Janela titulo="Ajustes" fechar={() => setAba(null)}>
-          {[['som', 'Sons do jogo'], ['musica', 'Música e som do mar'], ['vibra', 'Vibração no celular'], ['tresD', 'Navios e efeitos em 3D']].map(([k, t]) => (
-            <label key={k} className="marcar"><input type="checkbox" checked={gosto[k]} onChange={(e) => ajustar({ [k]: e.target.checked })} /> {t}</label>
-          ))}
-          <p className="nota">Se o jogo ficar lento no seu aparelho, desligue o 3D: o mapa volta ao desenho simples.</p>
+          <Controles />
         </Janela>
       )}
       {s.fim && !acont && !assistindo && (

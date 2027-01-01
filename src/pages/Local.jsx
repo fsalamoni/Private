@@ -39,6 +39,7 @@ export function Nova() {
     ...IAS.map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
   ]);
   const [erro, setErro] = useState('');
+  const [salva] = useState(partidaSalva);
   const muda = (i, x) => setLugares(lugares.map((l, k) => (k === i ? { ...l, ...x } : l)));
   const jogar = (e) => {
     e.preventDefault();
@@ -51,6 +52,7 @@ export function Nova() {
   return (
     <main className="pagina estreita">
       <h1>Montar partida</h1>
+      {salva && <p className="destaque-linha">Você tem uma partida pela metade. Começar outra apaga essa. <Link to="/partida">Continuar a partida</Link></p>}
       <form onSubmit={jogar}>
         <Opcoes v={v} mudar={setV} />
         <h2>Tripulação</h2>

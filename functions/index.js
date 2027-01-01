@@ -8,6 +8,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { admin as painel } from './admin.js';
 import * as partidas from './partidas.js';
+import * as salas from './salas.js';
 import * as social from './social.js';
 import * as torneios from './torneios.js';
 
@@ -18,10 +19,11 @@ const region = 'southamerica-east1';
 const DONO_EMAIL = defineString('DONO_EMAIL');
 
 const { criar, entrar, robo, iniciar, agir, cobrar, revanche } = partidas;
+const { ajustar, cor, subir, passarComando, lembrarDono, rapida } = salas;
 const { amizade, convidar, visual, aparelho } = social;
 const { criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio } = torneios;
 const OPS = {
-  criar, entrar, robo, iniciar, agir, cobrar, revanche, amizade, convidar, visual, aparelho, criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio,
+  criar, entrar, robo, iniciar, agir, cobrar, revanche, ajustar, cor, subir, passarComando, lembrarDono, rapida, amizade, convidar, visual, aparelho, criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio,
 };
 
 export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data }) => {

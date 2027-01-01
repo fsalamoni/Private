@@ -3,7 +3,12 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { soltarAparelho } from '../core/avisos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
+import { CORES, MODOS } from '../engine/data.js';
 import { QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
+import { Numeros } from './Capitao.jsx';
+
+/** Por que a conta foi pedida, conforme a página de onde a pessoa veio. */
+const PORQUE = [[/^\/sala|^\/salas/, 'Entre para jogar com outras pessoas.'], [/^\/torneio/, 'Entre para ver e disputar torneios.'], [/^\/amigos/, 'Entre para adicionar amigos.'], [/^\/(ranking|capitao)/, 'Entre para ver o ranking e os capitães.'], [/^\/admin/, 'Entre com a conta da equipe.']];
 
 function Entrar() {
   const c = useConta();
@@ -11,6 +16,7 @@ function Entrar() {
   const [criando, setCriando] = useState(false);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [ver, setVer] = useState(false);
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -20,19 +26,80 @@ function Entrar() {
   return (
     <main className="pagina estreita">
       <h1>{criando ? 'Criar conta' : 'Entrar'}</h1>
-      <p>A conta serve para salas online e ranking. Contra a IA você joga sem ela.</p>
+      <p>{PORQUE.find(([re]) => re.test(de))?.[1] || 'A conta serve para salas online, torneios e ranking.'} Contra a IA você <Link to="/nova">joga sem conta</Link>.</p>
       <button type="button" className="forte" disabled={ocupado || !c.fb} onClick={() => fazer(c.google)}>Continuar com Google</button>
       <form onSubmit={(e) => { e.preventDefault(); fazer(() => (criando ? c.criar(email, senha) : c.entrar(email, senha))); }}>
         <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>Senha<input type="password" required minLength={6} autoComplete={criando ? 'new-password' : 'current-password'} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+        <label>Senha{criando && <small> (6 letras ou números, no mínimo)</small>}<input type={ver ? 'text' : 'password'} required minLength={6} autoComplete={criando ? 'new-password' : 'current-password'} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+        <label className="marcar pequeno"><input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} /> Mostrar a senha</label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
         <button type="submit" disabled={ocupado || !c.fb}>{criando ? 'Criar conta' : 'Entrar'}</button>
       </form>
-      <p><button type="button" className="limpo link" onClick={() => setCriando(!criando)}>{criando ? 'Já tenho conta' : 'Criar conta com e-mail'}</button>{' '}
+      <p><button type="button" className="limpo link" onClick={() => { setCriando(!criando); setErro(''); }}>{criando ? 'Já tenho conta' : 'Criar conta com e-mail'}</button>{' '}
         {!criando && <button type="button" className="limpo link" onClick={() => (email ? fazer(async () => { await c.esqueci(email); setMsg('Se houver conta com esse e-mail, o link para trocar a senha chega em instantes.'); }) : setErro('Digite seu e-mail no campo acima primeiro.'))}>Esqueci a senha</button>}</p>
       <p className="nota">Ao entrar, você concorda com a <Link to="/privacidade">política de privacidade</Link>.</p>
     </main>
   );
+}
+
+const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
+
+/** Partidas online que terminaram nos últimos 30 dias, com o replay. */
+function Historico() {
+  const { fb, uid } = useConta();
+  const [lista, setLista] = useState(null);
+  const [quantas, setQuantas] = useState(10);
+  useEffect(() => {
+    const { collection, getDocs, limit, orderBy, query, where } = fb.F;
+    getDocs(query(collection(fb.db, 'partidas'), where('membros', 'array-contains', uid), where('status', '==', 'fim'), orderBy('atualizadaEm', 'desc'), limit(quantas)))
+      .then((s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setLista([]));
+  }, [fb, uid, quantas]);
+  if (!lista) return <p>Buscando partidas…</p>;
+  if (!lista.length) return <p>Nenhuma partida online terminada nos últimos 30 dias. <Link to="/salas">Jogar agora</Link></p>;
+  return (
+    <>
+      <ul className="salas">{lista.map((p) => (
+        <li key={p.id}><div><b>{p.vencedores.includes(uid) ? 'Vitória' : p.vencedores.length ? 'Derrota' : 'Encerrada'} em {p.nome}</b><small>{MODOS[p.modo].nome}, {p.atualizadaEm?.toDate().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</small></div>
+          <span className="rostos" role="img" aria-label={p.assentos.map((a) => a.nome).join(', ')}>{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={28} />)}</span>
+          <Link className="botao" to={`/replay/${p.id}`}>Replay</Link></li>
+      ))}</ul>
+      {lista.length === quantas && quantas < 50 && <button type="button" onClick={() => setQuantas(50)}>Ver mais partidas</button>}
+    </>
+  );
+}
+
+/** Conta punida: o motivo, o prazo e um pedido de revisão para a equipe. */
+function Punicao({ perfil }) {
+  const { fb, uid } = useConta();
+  const [texto, setTexto] = useState('');
+  const [estado, setEstado] = useState('');
+  const pedir = async (e) => {
+    e.preventDefault();
+    try {
+      await fb.F.addDoc(fb.F.collection(fb.db, 'denuncias'), { porUid: uid, alvo: uid, alvoNome: perfil.nome, partida: '', motivo: texto.trim(), aberta: true, em: fb.F.serverTimestamp() });
+      setEstado('enviado');
+    } catch { setEstado('erro'); }
+  };
+  return (
+    <section className="aviso">
+      <p><b>Sua conta está {perfil.situacao}{perfil.situacaoAte ? ` até ${new Date(perfil.situacaoAte).toLocaleDateString('pt-BR')}` : ''}.</b> Motivo: {perfil.situacaoMotivo}</p>
+      <p>Você não joga online enquanto isso, mas a IA, a campanha e a turma no aparelho continuam liberadas.</p>
+      {estado === 'enviado' ? <p role="status">Pedido enviado. A resposta chega no sino.</p> : (
+        <details><summary>Pedir revisão</summary><form onSubmit={pedir}><label>O que a equipe precisa saber?<textarea rows={3} minLength={5} maxLength={300} required value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
+          {estado === 'erro' && <p role="alert">Não foi possível enviar. Tente de novo.</p>}<button type="submit">Enviar pedido</button></form></details>)}
+    </section>
+  );
+}
+
+/** Cópia dos dados da própria pessoa, em um arquivo. */
+async function baixarDados(fb, pessoa, perfil) {
+  const { collection, getDocs, query, where } = fb.F;
+  const ler = async (nome, campo) => (await getDocs(query(collection(fb.db, nome), where(campo, 'array-contains', pessoa.uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const [amizades, partidas] = await Promise.all([ler('amizades', 'pessoas'), ler('partidas', 'membros')]);
+  const dados = { email: pessoa.email, perfil, amizades, partidas: partidas.map(({ visao: _v, ...p }) => p) };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
+  Object.assign(document.createElement('a'), { href: url, download: 'mare-de-saque-meus-dados.json' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Perfil() {
@@ -50,24 +117,31 @@ function Perfil() {
     try { await c.salvarPerfil({ ...f, nome: f.nome.trim(), lema: f.lema.trim() }); if (de) ir(de); else setMsg('Perfil salvo.'); } catch { setErro('Não foi possível salvar. O nome precisa ter de 2 a 24 letras.'); }
   };
   const fechada = perfil?.situacao && perfil.situacao !== 'ativa' && !(perfil.situacaoAte < Date.now() && perfil.situacaoAte);
+  const [confirmou, setConfirmou] = useState('');
   return (
     <main className="pagina estreita">
       <h1>{perfil ? 'Seu perfil' : 'Como quer ser chamado?'}</h1>
-      {fechada && <p className="aviso">Sua conta está {perfil.situacao}{perfil.situacaoAte ? ` até ${new Date(perfil.situacaoAte).toLocaleDateString('pt-BR')}` : ''}. Motivo: {perfil.situacaoMotivo}</p>}
+      {fechada && <Punicao perfil={perfil} />}
+      {!perfil && <p>É só isso para começar. Dá para mudar quando quiser.</p>}
       <form onSubmit={salvar}>
         <div className="escolhas rostinhos" role="radiogroup" aria-label="Rosto">{Array.from({ length: QTD_ROSTOS }, (_, i) => <button key={i} type="button" role="radio" aria-checked={f.avatar === i} aria-label={`Rosto ${i + 1}`} onClick={() => setF({ ...f, avatar: i })}><Rosto n={i} t={52} /></button>)}</div>
         <label>Nome de capitão<input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></label>
         <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
-        <button type="submit" className="forte">Salvar perfil</button>
+        <button type="submit" className="forte">{perfil ? 'Salvar perfil' : 'Entrar no porto'}</button>
       </form>
       {perfil && (
         <>
-          <dl className="numeros"><div><dt>Partidas</dt><dd>{perfil.partidas || 0}</dd></div><div><dt>Com outras pessoas</dt><dd>{perfil.disputadas || 0}</dd></div><div><dt>Vitórias</dt><dd>{perfil.vitorias || 0}</dd></div><div><dt>Pontos somados</dt><dd>{perfil.pontosSaque || 0}</dd></div></dl>
-          <p><Link to="/conquistas">Conquistas e visual do navio</Link></p>
+          <h2>Seus números</h2><Numeros p={perfil} />
+          <p className="fileira"><Link className="botao" to="/conquistas">Conquistas e visual do navio</Link><Link className="botao" to={`/capitao/${pessoa.uid}`}>Como os outros me veem</Link></p>
+          <h2>Partidas terminadas</h2><Historico />
           <h2>Conta</h2>
-          <p>Você entrou com {pessoa.email}. Só você e a equipe do jogo veem esse e-mail.</p>
+          <p>Você entrou com {pessoa.email}. Nenhum outro jogador vê esse e-mail.</p>
+          {!pessoa.emailVerified && <p>Seu e-mail ainda não foi confirmado. Confirme para recuperar a senha sem susto. {confirmou ? <span role="status">{confirmou}</span> : <button type="button" className="limpo link" onClick={() => c.confirmarEmail().then(() => setConfirmou('Link enviado para o seu e-mail.'), (e) => setConfirmou(e.message))}>Mandar o link de novo</button>}</p>}
+          <div className="fileira">
+          <button type="button" onClick={() => baixarDados(c.fb, pessoa, perfil).catch(() => setErro('Não foi possível juntar seus dados agora. Tente de novo.'))}>Baixar meus dados</button>
           <button type="button" onClick={async () => { await soltarAparelho(c.fb); await c.sair(); ir('/'); }}>Sair da conta</button>
+          </div>
           <details><summary>Excluir minha conta</summary>
             <p>Apaga perfil, conquistas, amizades, recados e partidas. Não tem volta. Digite EXCLUIR para confirmar.</p>
             <input aria-label="Digite EXCLUIR" value={excluir} onChange={(e) => setExcluir(e.target.value)} />
@@ -83,10 +157,10 @@ const Privacidade = () => (
     <h1>Privacidade</h1>
     <p>Este texto descreve o que o jogo guarda hoje. Precisa de revisão jurídica antes da abertura ao público.</p>
     <h2>O que guardamos</h2>
-    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias e registros de ações da administração.</li></ul>
+    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias, pedidos de revisão e registros de ações da administração. Ao analisar uma denúncia, a equipe pode ler a conversa daquela mesa.</li></ul>
     <h2>O que não fazemos</h2><p>Não mostramos seu e-mail a outros jogadores, não vendemos dados e não usamos anúncios.</p>
     <h2>Partida contra a IA</h2><p>Fica só no seu aparelho, com o replay e as conquistas dela.</p>
-    <h2>Seus direitos</h2><p>Você corrige seus dados e exclui sua conta na página do perfil.</p>
+    <h2>Seus direitos</h2><p>Na página do perfil você corrige, baixa e apaga seus dados. Nos ajustes você apaga o que ficou no aparelho.</p>
   </main>
 );
 

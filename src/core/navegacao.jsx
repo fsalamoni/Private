@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom'
 import { Janela, Rosto } from '../game/pecas.jsx';
 import { Sino } from './avisos.jsx';
 import { useConta } from './conta.jsx';
+import './instalar.js';
 
 const Traco = ({ d }) => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const ICONES = {
@@ -71,13 +72,6 @@ export function Navegacao() {
     </>
   );
 }
-
-const TITULOS = {
-  nova: 'Montar partida', campanha: 'Campanha', editor: 'Criar mapa', partida: 'Partida', tutorial: 'Tutorial', regras: 'Regras', imprimir: 'Tabuleiro para imprimir',
-  salas: 'Salas', sala: 'Sala', torneios: 'Torneios', torneio: 'Torneio', ranking: 'Ranking', amigos: 'Amigos', conquistas: 'Conquistas', replay: 'Replay',
-  entrar: 'Entrar', perfil: 'Seu perfil', capitao: 'Capitão', privacidade: 'Privacidade', ajustes: 'Ajustes', admin: 'Painel',
-};
-export const tituloDe = (pathname) => { const t = TITULOS[pathname.split('/')[1]]; return t ? `${t} | Maré de Saque` : 'Maré de Saque'; };
 
 /** Ao trocar de página: sobe a tela e leva o foco ao conteúdo, para o leitor de tela não ficar no menu antigo. */
 export function AoTrocarDePagina() {

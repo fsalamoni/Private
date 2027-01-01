@@ -4,6 +4,7 @@ import App from './App.jsx';
 import { DEMO } from './core/firebase.js';
 import './styles.css';
 import './comunidade.css';
+import './porto.css';
 
 const Rotas = DEMO ? MemoryRouter : BrowserRouter;
 createRoot(document.getElementById('raiz')).render(<Rotas><App /></Rotas>);

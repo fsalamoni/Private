@@ -1,13 +1,13 @@
 /** Amigos: pedidos, busca por nome e convite por link. */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { compartilhar, useAcao, useAmigos } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { Rosto } from '../game/pecas.jsx';
 import { Bandeira } from '../game/visuais.jsx';
 
-const Pessoa = ({ p, children }) => (
-  <li><Rosto n={p.avatar} t={44} /><div><b>{p.nome}</b><small>{p.lema || `${p.vitorias || 0} ${p.vitorias === 1 ? 'vitória' : 'vitórias'} online`}</small></div><Bandeira visual={p.visual} t={28} /><span className="fileira">{children}</span></li>
+const Pessoa = ({ p, id, children }) => (
+  <li><Rosto n={p.avatar} t={44} /><div><b><Link to={`/capitao/${id}`}>{p.nome}</Link></b><small>{p.lema || `${p.vitorias || 0} ${p.vitorias === 1 ? 'vitória' : 'vitórias'} online`}</small></div><Bandeira visual={p.visual} t={28} /><span className="fileira">{children}</span></li>
 );
 
 function Lista() {
@@ -53,13 +53,13 @@ function Lista() {
       <h1>Amigos</h1>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {convite && relacao(convite.uid)?.estado !== 'amigos' && (
-        <ul className="salas destaque"><Pessoa p={convite}>{adicionar(convite)}<button type="button" onClick={() => { setConvite(null); setQ({}); }}>Agora não</button></Pessoa></ul>
+        <ul className="salas destaque"><Pessoa p={convite} id={convite.uid}>{adicionar(convite)}<button type="button" onClick={() => { setConvite(null); setQ({}); }}>Agora não</button></Pessoa></ul>
       )}
       {pedidos.length > 0 && <><h2>Querem ser seus amigos</h2><ul className="salas">{pedidos.map((a) => (
-        <Pessoa key={a.uid} p={a.perfil}><button type="button" className="forte" disabled={ocupado} onClick={() => op('aceitar', a.uid)}>Aceitar</button><button type="button" disabled={ocupado} onClick={() => op('recusar', a.uid)}>Recusar</button></Pessoa>
+        <Pessoa key={a.uid} id={a.uid} p={a.perfil}><button type="button" className="forte" disabled={ocupado} onClick={() => op('aceitar', a.uid)}>Aceitar</button><button type="button" disabled={ocupado} onClick={() => op('recusar', a.uid)}>Recusar</button></Pessoa>
       ))}</ul></>}
 
-      {!amigos ? <p>Procurando a tripulação…</p> : ja.length ? <ul className="salas">{ja.map((a) => <Pessoa key={a.uid} p={a.perfil}><button type="button" disabled={ocupado} onClick={() => op('desfazer', a.uid)}>Desfazer amizade</button></Pessoa>)}</ul>
+      {!amigos ? <p>Procurando a tripulação…</p> : ja.length ? <ul className="salas">{ja.map((a) => <Pessoa key={a.uid} id={a.uid} p={a.perfil}><button type="button" disabled={ocupado} onClick={() => op('desfazer', a.uid)}>Desfazer amizade</button></Pessoa>)}</ul>
         : <p>Sua lista está vazia. Mande seu link para alguém ou procure pelo nome. Com amigos aqui, você chama para a sala com um toque.</p>}
       <button type="button" className="forte" onClick={async () => setCopiou(await compartilhar(`${perfil.nome} quer jogar Maré de Saque com você.`, `${window.location.origin}/amigos?com=${uid}`))}>{copiou ? 'Link copiado' : 'Mandar meu link'}</button>
 
@@ -69,8 +69,8 @@ function Lista() {
         <input id="busca" value={busca} minLength={2} maxLength={24} required placeholder="Começo do nome" onChange={(e) => setBusca(e.target.value)} />
         <button type="submit" disabled={ocupado}>Procurar</button>
       </form>
-      {achados && (achados.length ? <ul className="salas">{achados.map((p) => <Pessoa key={p.uid} p={p}>{adicionar(p)}</Pessoa>)}</ul> : <p>Ninguém com esse nome.</p>)}
-      {enviados.length > 0 && <><h2>Pedidos enviados</h2><ul className="salas">{enviados.map((a) => <Pessoa key={a.uid} p={a.perfil}><small>Esperando resposta</small></Pessoa>)}</ul></>}
+      {achados && (achados.length ? <ul className="salas">{achados.map((p) => <Pessoa key={p.uid} id={p.uid} p={p}>{adicionar(p)}</Pessoa>)}</ul> : <p>Ninguém com esse nome.</p>)}
+      {enviados.length > 0 && <><h2>Pedidos enviados</h2><ul className="salas">{enviados.map((a) => <Pessoa key={a.uid} id={a.uid} p={a.perfil}><small>Esperando resposta</small></Pessoa>)}</ul></>}
     </main>
   );
 }

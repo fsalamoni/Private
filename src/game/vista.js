@@ -788,10 +788,16 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     /** A câmera está em movimento (dedo na tela ou ainda chegando ao destino). */
     get mexendo() { return dedos.size > 0 || Math.abs(alvo.dist - atual.dist) > 2 || Math.abs(alvo.az - atual.az) + Math.abs(alvo.el - atual.el) > 0.01 || Math.abs(alvo.x - atual.x) + Math.abs(alvo.z - atual.z) > 2; },
     /** Chega perto de um ponto do mapa por alguns segundos (batalha, tesouro) e volta sozinha. */
-    focar(x, z, seg = 2.6) {
+    /** Aproxima a câmera de um ponto por `seg` segundos. `perto` é a fração do recuo; `rumo` é o ângulo da linha entre dois navios, para a câmera pegar os dois de lado. */
+    focar(x, z, seg = 2.6, perto = 0.42, rumo = null) {
       if (!ligada || dedos.size || querCalma()) return;
       volta ??= { ...alvo };
-      Object.assign(alvo, { x, z, dist: recuo * 0.42, el: 0.6 });
+      Object.assign(alvo, { x, z, dist: recuo * perto, el: 0.6 });
+      if (rumo != null) { // o giro mais curto até um dos quatro ângulos de três quartos
+        const giros = [0.8, -0.8, Math.PI + 0.8, Math.PI - 0.8].map((a) => { const d = rumo + Math.PI / 2 + a - alvo.az; return Math.atan2(Math.sin(d), Math.cos(d)); });
+        alvo.az += giros.reduce((m, d) => (Math.abs(d) < Math.abs(m) ? d : m));
+        alvo.el = 0.5;
+      }
       fimFoco = relogio + seg;
     },
     aliviar() { if (leve) return; leve = true; feito = ''; if (estado && ligada) montar(estado, deitado, vb, pecas); },

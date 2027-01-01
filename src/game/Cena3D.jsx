@@ -214,31 +214,63 @@ function criarCena(canvas, aoMata) {
   let prontas = false; // 'ilhas' e 'pecas' já baixaram
   let mata = null;
   let plantado = '';
+  let tintas = {};
   function plantar() {
     if (!prontas || !estado) return;
-    const chave = `${estado.mapa}|${deitado}|${estado.casas.join('')}`;
+    const chave = `${estado.mapa}|${deitado}|${estado.casas.join('')}|${estado.gelo || ''}|${estado.ilhas.map((i) => i.dono || '')}`;
     if (chave === plantado) return;
     plantado = chave;
-    if (mata) cena.remove(mata);
+    if (mata) { cena.remove(mata); mata.children.forEach((o) => Object.values(o.userData.materiais || {}).forEach((m) => m.dispose())); }
     mata = new Group();
+    const por = (nome, x, z, escala, giro = 0) => {
+      const o = copia(nome);
+      o.position.set(x, 0, z); o.scale.setScalar(escala); o.rotation.y = giro;
+      mata.add(o);
+      return o;
+    };
+    // Construções ocupam a segunda casa da ilha: a primeira guarda caveiras, barril e bandeira.
+    const obra = new Map(); // casa → [miniatura, ilha], ou null para deixar vazia
+    let maior = null;
+    estado.ilhas.forEach((ilha, i) => {
+      const vaga = ilha.casas[1];
+      if (i === estado.vulcao) ilha.casas.forEach((c) => obra.set(c, null)); // o vulcão toma a ilha toda
+      else if (vaga == null) return;
+      else if (ilha.tipo === 'recurso' && ilha.dono) obra.set(vaga, ['forte', ilha]);
+      else if (ilha.tipo === 'mercante') obra.set(vaga, ['mercado', ilha]);
+      else if (ilha.tipo === 'normal' && ilha.casas.length > (maior?.casas.length || 1)) maior = ilha;
+    });
+    if (maior) obra.set(maior.casas[0], ['farol', maior]);
     const pinheiro = paleta(estado.mapa).pinheiro;
     estado.casas.forEach((v, c) => {
       if (v < 0) return;
       const ilha = estado.ilhas[v];
+      if (obra.has(c)) {
+        if (!obra.get(c)) return;
+        const [nome] = obra.get(c);
+        const o = por(nome, ...chao(c), nome === 'farol' ? 1.5 : 1.3, -0.5);
+        if (nome === 'forte') Object.values(o.userData.materiais).forEach((m) => m.color.set(tintas[ilha.dono] || '#fff'));
+        return;
+      }
       if (ilha.tipo !== 'normal' && ilha.casas.indexOf(c) === 0) return; // ali ficam caveiras, barril e bandeira
       const [x, y] = projetar(estado, c, deitado);
-      const arvore = copia(pinheiro ? 'pinheiro_neve' : c % 2 ? 'palmeira_a' : 'palmeira_b');
-      arvore.position.set(x + 13 + ((c * 7) % 14), 0, (y + 24 + ((c * 5) % 7)) / SEN); // mesmo lugar da palmeira desenhada
-      arvore.rotation.y = c * 1.7;
-      arvore.scale.setScalar(1.5 + ((c * 3) % 5) * 0.08);
-      mata.add(arvore);
-      if (c % 3 === 0) {
-        const extra = copia(c % 2 ? 'pedra_a' : 'arbusto');
-        extra.position.set(x + 30 - ((c * 5) % 9), 0, (y + 12 + ((c * 7) % 8)) / SEN);
-        extra.scale.setScalar(1);
-        mata.add(extra);
-      }
+      // mesmo lugar da palmeira desenhada
+      por(pinheiro ? 'pinheiro_neve' : c % 2 ? 'palmeira_a' : 'palmeira_b', x + 13 + ((c * 7) % 14), (y + 24 + ((c * 5) % 7)) / SEN, 1.5 + ((c * 3) % 5) * 0.08, c * 1.7);
+      if (c % 3 === 0) por(c % 2 ? 'pedra_a' : 'arbusto', x + 30 - ((c * 5) % 9), (y + 12 + ((c * 7) % 8)) / SEN, 1);
     });
+    // Cais na beira do porto, apontando para a ilha.
+    estado.ilhas.forEach((ilha) => ilha.portos.forEach((c) => {
+      const terra = [1, -1, estado.colunas, -estado.colunas].map((d) => c + d)
+        .find((n) => ilha.casas.includes(n) && Math.abs((n % estado.colunas) - (c % estado.colunas)) < 2);
+      if (terra == null) return;
+      const [ax, az] = chao(c);
+      const [bx, bz] = chao(terra);
+      por('cais', ax + (bx - ax) * 0.42, az + (bz - az) * 0.42, 0.9, Math.atan2(-(bz - az), bx - ax));
+    }));
+    if (estado.vulcao != null) {
+      const casas = estado.ilhas[estado.vulcao].casas.map(chao);
+      por('vulcao', casas.reduce((a, p) => a + p[0], 0) / casas.length, casas.reduce((a, p) => a + p[1], 0) / casas.length, casas.length > 1 ? 0.8 : 0.5);
+    }
+    estado.gelo?.forEach((c) => por(c % 2 ? 'iceberg_a' : 'iceberg_b', ...chao(c), 1.5, c * 2.1));
     cena.add(mata);
     aoMata(true);
   }
@@ -290,6 +322,7 @@ function criarCena(canvas, aoMata) {
     const virou = deitado !== emPe;
     estado = s;
     deitado = emPe;
+    tintas = cores;
     plantar();
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');

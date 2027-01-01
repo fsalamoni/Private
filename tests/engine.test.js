@@ -134,6 +134,13 @@ test('peça construída depois do dado não anda; antes do dado, anda', () => {
   assert.equal(t.navios.find((n) => n.id === a).vento, 1);
 });
 
+test('a linha "construiu" do diário diz qual peça foi', () => {
+  const { s, a } = arena();
+  dar(s, 'p0', { madeira: 1, rum: 2 });
+  const d = aplicar(s, 'p0', { tipo: 'construir', item: 'mastro', navio: a }).diario.at(-1);
+  assert.deepEqual([d.tipo, d.item], ['construiu', 'mastro']);
+});
+
 test('ninguém joga fora da vez, e a visão não vaza segredo', () => {
   const { s } = arena();
   assert.throws(() => aplicar(s, 'p1', { tipo: 'passar' }), /vez/);

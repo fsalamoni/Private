@@ -16,13 +16,21 @@ export function Controles() {
   const caixa = (k, t, nota) => (
     <label key={k} className="marcar"><input type="checkbox" checked={Boolean(gosto[k])} onChange={(e) => ajustar({ [k]: e.target.checked })} /><span>{t}{nota && <small>{nota}</small>}</span></label>
   );
+  // Com "Menos movimento", as outras animações aparecem desligadas e presas, mas continuam focáveis para o leitor de tela dizer o motivo.
+  const anima = (k, t, nota) => (gosto.calmo
+    ? <label key={k} className="marcar"><input type="checkbox" checked={false} aria-disabled="true" onChange={() => {}} /><span>{t}<small>Sem efeito enquanto Menos movimento estiver ligado.</small></span></label>
+    : caixa(k, t, nota));
   return (
     <div className="controles">
       <section><h3>Som</h3>
         {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</section>
       <section><h3>Imagem</h3>
-        {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}
-        {caixa('videos', 'Vídeos das situações', 'Clipes de 5 segundos no fim da partida e na primeira vez de cada situação sua: canhões, avaria, abordagem, naufrágio, conquista, tesouro e tempestade. Um toque pula.')}
+        {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}</section>
+      <section><h3>Animações</h3>
+        <p className="nota">Menos movimento desliga todas de uma vez.</p>
+        {anima('cartas', 'Cartas chegando à mão')}
+        {anima('cena', 'Batalhas e efeitos na cena 3D', 'Batalha, abordagem, avaria, piratas, esteira e câmera que se aproxima.')}
+        {anima('videos', 'Vídeos das situações', 'Clipes de 5 segundos no fim da partida e na primeira vez de cada situação sua: canhões, avaria, abordagem, naufrágio, conquista, tesouro e tempestade. Um toque pula.')}
         {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</section>
       <section><h3>Leitura</h3>
         <div className="escolhas" role="radiogroup" aria-label="Tamanho da letra">{Object.entries(TEXTO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={gosto.texto === k} onClick={() => ajustar({ texto: k })}>{t}</button>)}</div>

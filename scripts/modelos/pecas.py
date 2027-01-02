@@ -3,7 +3,8 @@ import math
 
 from mathutils import Matrix, Vector, noise
 
-from malha import Malha
+import malha
+from malha import Malha, rgb
 from mata import MATA, arbusto, palmeira_a, palmeira_b, pedra_a, pedra_b, por_pedra  # noqa: F401 (os vídeos pedem por aqui)
 
 AREIA, ROCHA, MUSGO = '#ecd59c', '#8c8378', '#6ea04f'
@@ -63,11 +64,32 @@ def muro(m, a, b, alto, grosso=1.6, ameia=True):
 
 def caveira(m, g):
     """Caveira de frente para +X."""
-    m.pedra((0, 0, 1.75), (1.35, 1.2, 1.2), '#fff6df', rugas=0.04, liso=True, m=g, varia=0.02)
-    m.caixa((0.35, 0, 0.62), (1.5, 1.35, 1.0), '#f6ebd0', m=g, chanfro=-0.15)
-    for y in (-0.5, 0.5): m.pedra((1.08, y, 1.6), (0.34, 0.38, 0.42), '#1d120c', rugas=0, m=g)
-    m.pedra((1.3, 0, 1.08), (0.14, 0.17, 0.25), '#1d120c', rugas=0, detalhe=1, m=g)
-    for i in range(4): m.caixa((1.14, -0.42 + i * 0.28, 0.42), (0.1, 0.07, 0.5), '#1d120c', m=g)
+    if not malha.A_TINTA:
+        m.pedra((0, 0, 1.75), (1.35, 1.2, 1.2), '#fff6df', rugas=0.04, liso=True, m=g, varia=0.02)
+        m.caixa((0.35, 0, 0.62), (1.5, 1.35, 1.0), '#f6ebd0', m=g, chanfro=-0.15)
+        for y in (-0.5, 0.5): m.pedra((1.08, y, 1.6), (0.34, 0.38, 0.42), '#1d120c', rugas=0, m=g)
+        m.pedra((1.3, 0, 1.08), (0.14, 0.17, 0.25), '#1d120c', rugas=0, detalhe=1, m=g)
+        for i in range(4): m.caixa((1.14, -0.42 + i * 0.28, 0.42), (0.1, 0.07, 0.5), '#1d120c', m=g)
+        return
+    # altura, meia largura, frente e nuca; o rosto é uma figura de traco.py vista de frente
+    perfil = [(0.02, 0.02, 0.5, 0.4), (0, 0.55, 0.98, -0.1), (0.4, 0.68, 1.12, -0.2), (0.78, 0.76, 1.12, -0.35), (0.98, 0.98, 1.12, -0.9), (1.3, 1.13, 1.16, -1.25),
+              (1.62, 1.18, 1.2, -1.38), (2.0, 1.2, 1.32, -1.4), (2.4, 1.05, 1.18, -1.25), (2.75, 0.68, 0.78, -0.8), (2.95, 0.02, 0.05, -0.05)]
+    n = 16
+    pts = []
+    for z, w, fr, nu in perfil:
+        linha = []
+        for j in range(n + 1):
+            a = 2 * math.pi * (j % n) / n - math.pi
+            x, y = (fr + nu) / 2 + (fr - nu) / 2 * math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)), w * math.sin(a)
+            if x > 0.3: x -= 0.32 * max(0, 1 - math.hypot((abs(y) - 0.5) / 0.42, (z - 1.58) / 0.4))  # órbitas
+            linha.append((x, y, z))
+        pts.append(linha)
+    frente = lambda i, j: all(pts[a][b][0] > 0.28 for a, b in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
+    def fuv(f, a):
+        (i, j), (l, q) = divmod(f, n), divmod(a, n + 1)
+        y, z = pts[l][q][1:]
+        return ((y + 1.25) / 2.5, z / 3) if frente(i, j) else (q / n * 2 % 1 if q % (n // 2) else float(q > j), z / 3)
+    m.grade(pts, '#fff3d6', fig=lambda i, j: 'rosto' if frente(i, j) else 'osso', fuv=fuv, fora=lambda c: (g @ Vector((0, 0, max(0.6, min(2, (g.inverted() @ c).z))))), m=g, liso=True)
 
 
 def forte():
@@ -131,8 +153,8 @@ def mercado():
         cor = '#d8402f' if i % 2 else '#fff3dc'
         perfil = [(5.6, 11.0), (2.5, 10.5), (-1.5, 9.4), (-5.8, 7.9)]
         for dz, f in ((0, -50), (-0.18, 50)):
-            m.grade([[(x0, y, z + dz), ((x0 + x1) / 2, y, z + dz - 0.12), (x1, y, z + dz)] for y, z in perfil], cor, fora=lambda c, f=f: c + Vector((0, 0, f)))
-        m.caixa(((x0 + x1) / 2, -5.9, 7.2), (x1 - x0, 0.16, 1.5), cor)
+            m.grade([[(x0, y, z + dz), ((x0 + x1) / 2, y, z + dz - 0.12), (x1, y, z + dz)] for y, z in perfil], cor, fig='pano', fora=lambda c, f=f: c + Vector((0, 0, f)))
+        m.caixa(((x0 + x1) / 2, -5.9, 7.2), (x1 - x0, 0.16, 1.5), cor, fig='pano')
     m.caixa((0, -3.6, 1.7), (11.4, 2.4, 3.2), MADEIRA[2])
     for i in range(7): m.caixa((-4.9 + i * 1.63, -4.85, 1.6), (1.5, 0.2, 2.9), TABUA[i * 3 % 4])
     m.caixa((0, -3.7, 3.5), (12.4, 3.0, 0.4), TABUA[2])
@@ -186,10 +208,12 @@ def vulcao():
 
     def cor(i, j):
         q, (p, greta, miudo) = i / (l - 1), linhas[i][j]
-        if q > 0.84: return '#8a3a20' if q > 0.9 else '#4a3732'
-        if p.z < 3.4 + miudo * 3: return ('#5f7d3f', '#6f8f49', '#557238')[(i * 7 + j * 3) % 3]
-        return ('#3a2c2b', '#54443f', '#6b5850', '#7f6b60')[max(0, min(3, int((greta + 0.45) * 3.2 + miudo * 1.6 + 0.6)))]
-    m.grade([[x[0] for x in y] for y in linhas], cor, fora=lambda c: Vector((0, 0, c.z - 6)) if math.hypot(c.x, c.y) > 6.2 else Vector((c.x * 3, c.y * 3, c.z - 1)), varia=0.12, liso=True)
+        if p.z < 3.4 + miudo * 3: return '#7fa84c'
+        if q > 0.84: return '#b0532c' if q > 0.9 else '#6b4c42'
+        return ('#55403d', '#765f57', '#968072', '#b09a88')[max(0, min(3, int((greta + 0.45) * 3.2 + miudo * 1.6 + 0.6)))]
+    relva = lambda i, j: cor(i, j) == '#7fa84c'
+    cores = [rgb(cor(i, j)) for i in range(l) for j in range(n + 1)]
+    m.grade([[x[0] for x in y] for y in linhas], cor, cores=cores, rep=(4, 1), fig=lambda i, j: 'palha' if relva(i, j) else 'lasca', fora=lambda c: Vector((0, 0, c.z - 6)) if math.hypot(c.x, c.y) > 6.2 else Vector((c.x * 3, c.y * 3, c.z - 1)), varia=0.12, liso=True)
     m.torno([(4.9, 25.2), (0, 25.8)], '#ff7a22', lados=12, mat='luz')
     for a0, comp in ((-1.25, 0.92), (-2.2, 0.55), (0.35, 0.68), (2.4, 0.75)):  # rios de lava que descem a encosta
         esq, dire = [], []
@@ -204,7 +228,7 @@ def vulcao():
         m.grade([esq, [(x + y) / 2 + Vector((0, 0, 0.3)) for x, y in zip(esq, dire)], dire], lambda i, j: ('#ffb53a', '#ff7a22', '#f2521b')[min(2, j // 8)], mat='luz', fora=(0, 0, -20), liso=True)
     for i in range(9):
         a = i * 0.72
-        m.pedra((math.cos(a) * 22, math.sin(a) * 22, 0.8), (2 + i % 3, 2, 1.8), '#4a3a35', semente=i, corte=-0.8, detalhe=1, rugas=0.5)
+        m.pedra((math.cos(a) * 22, math.sin(a) * 22, 0.8), (2 + i % 3, 2, 1.8), '#8a7068', semente=i, corte=-0.8, detalhe=1, rugas=0.5)
     return [m]
 
 
@@ -221,7 +245,7 @@ def gelo(nome, picos, semente):
             pts.append(linha + [linha[0]])
         ponta = sum(pts[-1][:lados], Vector()) / lados + Vector((0, 0, h * 0.06))
         pts.append([ponta] * (lados + 1))
-        m.grade(pts, lambda l, j: ('#5fb4dc', '#8fd0ec', '#bfe6f7', '#f4fbff', '#ffffff')[l], fora=lambda c: Vector((x, y, 0)) + pende * (c.z / h) + Vector((0, 0, min(c.z, h * 0.8) * 0.8)), varia=0.08)
+        m.grade(pts, fig='gelo', cor=lambda l, j: ('#5fb4dc', '#8fd0ec', '#bfe6f7', '#f4fbff', '#ffffff')[l], fora=lambda c: Vector((x, y, 0)) + pende * (c.z / h) + Vector((0, 0, min(c.z, h * 0.8) * 0.8)), varia=0.08)
     m.pedra((0, 0, 0.5), (12, 10.5, 1.3), '#a9dcf2', semente=semente, rugas=0.35, topo='#ffffff', corte=-0.5)
     for i in range(4):
         a = i * 1.6 + semente
@@ -390,5 +414,30 @@ def osso_caveira():
     return [m]
 
 
+def cranio():
+    """Caveira das placas do mapa: olha para cima e para a frente, para contar de qualquer ângulo."""
+    m = Malha('cranio')
+    caveira(m, Matrix.Rotation(-0.75, 4, 'X') @ em(0, 0, -3.7, -math.pi / 2, 3))
+    return [m]
+
+
+def placa():
+    """Tábuas da placa das caveiras, com 10 de comprido: a cena estica em X."""
+    m = Malha('placa')
+    for i in range(3): m.caixa((0, -4 + i * 4, 1.5), (10, 3.9, 3), ('#a8432f', '#93382a', '#a03e2c')[i], varia=0.05, fig='tabua')
+    return [m]
+
+
+def cerca():
+    """Barreira: três estacas apontadas, duas travessas e as amarras de corda."""
+    m = Malha('cerca')
+    for i in range(3):
+        x, h, t = -14 + i * 14, 8.4 + 1.6 * (i % 2), (i - 1) * 0.07
+        m.torno([(1.8, -1), (1.55, h - 2), (0, h)], '#8f6a42', lados=7, m=Matrix.Translation((x, 0, 0)) @ Matrix.Rotation(t, 4, 'Y'))
+        for z in (3.2, 6.6): m.tubo([(x + 1.9 * math.cos(a), 1.9 * math.sin(a), z + 0.5 * math.cos(a)) for a in (q * math.pi / 4 for q in range(9))], 0.34, '#c9a066', lados=4, tampa=False)
+    for z in (3.2, 6.6): m.caixa((0, -1.5, z), (32, 0.9, 1.9), '#c08a4e', giro=(0, 0.03 * (z - 5), 0))
+    return [m]
+
+
 def PECAS():
-    return [bau(), ouro(), xis(), bala(), barril(), rum(), madeira(), ferro(), ancora(), osso_caveira()]
+    return [cranio(), placa(), cerca(), bau(), ouro(), xis(), bala(), barril(), rum(), madeira(), ferro(), ancora(), osso_caveira()]

@@ -90,8 +90,10 @@ As palmeiras, pedras e plantas das ilhas têm pintura. `mata.py` modela cada fol
 
 ```bash
 blender --background --factory-startup --python scripts/modelos/mata.py
-blender --background --factory-startup --python scripts/modelos/gerar.py -- ilhas
+blender --background --factory-startup --python scripts/modelos/gerar.py -- figuras
 ```
+
+Construções, icebergs, baús, moldura e as outras peças seguem o traço das figuras dos navios e personagens: contorno a tinta, veio na madeira, lasca na pedra e brilho no metal. `traco.py` desenha um quadro para cada matéria em `traco.webp`, e `malha.py` leva cada tábua, bloco ou aro ao quadro dele pela cor da peça. Os quadros são claros, e a cor continua vindo da peça. `figuras.glb.gz` carrega as três figuras até o jogo uma vez só; os arquivos `ilhas`, `pecas` e `cenario` saem apenas com o nome do material. Para mudar o desenho, rode `traco.py` e depois `gerar.py -- figuras`. Os vídeos e as cartas não usam esse traço.
 
 O relevo das ilhas é feito em `src/game/vista.js`, que também espalha capim, samambaias, moitas e pedrinhas, em menor número nos aparelhos simples. O vento que balança as folhas está em `src/game/modelos.js` e para quando a pessoa pede menos movimento.
 

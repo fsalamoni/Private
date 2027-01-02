@@ -4,6 +4,7 @@
  * Com menos movimento fica só a imagem parada, até a pessoa fechar.
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Logotipo } from './capa.jsx';
 import { musica, querCalma, useAjustes } from './som.js';
 import { fonte } from './videos.js';
 
@@ -32,11 +33,10 @@ export default function Abertura({ aoFim }) {
       {filme && !calma && <video src={fonte('abertura', 'mp4')} poster={fonte('abertura', 'webp')} muted playsInline autoPlay preload="auto" aria-hidden="true" onEnded={() => setAcabou(true)} onError={() => setFalhou(true)} />}
       {!filme && <Suspense fallback={null}><Abertura3D aoFim={aoFim} /></Suspense>}
       <div className="letreiro">
-        <p>De 2 a 6 capitães</p>
-        <h1>Maré de Saque</h1>
+        <h1><Logotipo /></h1>
         <p>Conquiste ilhas. Afunde rivais. Enterre ouro.</p>
       </div>
-      <button type="button" className="forte" autoFocus onClick={aoFim}>{calma ? 'Fechar' : 'Pular abertura'}</button>
+      <button type="button" autoFocus onClick={aoFim}>{calma ? 'Fechar' : 'Pular abertura'}</button>
     </div>
   );
 }

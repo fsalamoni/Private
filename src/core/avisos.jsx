@@ -1,7 +1,8 @@
 /** Sino do topo e aviso "sua vez" em qualquer tela. Com o aparelho ligado, chega até com o jogo fechado. */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Janela } from '../game/pecas.jsx';
+import { Fechar, Janela } from '../game/pecas.jsx';
+import { Vazio } from '../game/visuais.jsx';
 import { lembrado } from './aparelho.js';
 import { useConta } from './conta.jsx';
 import { tituloDe } from './titulos.js';
@@ -78,7 +79,7 @@ export function ProvedorAvisos({ children }) {
     <Ctx.Provider value={valor}>
       {children}
       {toque && toque.url !== pathname && [...vezes, ...avisos].some((x) => x.id === toque.id) && (
-        <div className="toque-aviso" role="status"><span>{toque.texto}</span><Link className="botao forte" to={toque.url} onClick={() => setToque(null)}>Ir</Link><button type="button" className="mini" aria-label="Fechar aviso" onClick={() => setToque(null)}>×</button></div>
+        <div className="toque-aviso" role="status"><span>{toque.texto}</span><Link className="botao forte" to={toque.url} onClick={() => setToque(null)}>Ir</Link><Fechar rotulo="Fechar aviso" onClick={() => setToque(null)} /></div>
       )}
     </Ctx.Provider>
   );
@@ -114,16 +115,16 @@ export function Sino() {
   return (
     <>
       <button type="button" className="sino" aria-label={n ? `Avisos: ${n}` : 'Avisos'} onClick={() => setAberto(true)}>
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a2 2 0 0 1 2 2c3 .8 5 3.500 5 7v4l2 3H3l2-3v-4c0-3.500 2-6.200 5-7a2 2 0 0 1 2-2zM9.500 19.500h5a2.500 2.500 0 0 1-5 0z" fill="currentColor" /></svg>
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a2 2 0 0 1 2 2c3 .8 5 3.500 5 7v4l2 3H3l2-3v-4c0-3.500 2-6.200 5-7a2 2 0 0 1 2-2zM9.500 19.500h5a2.500 2.500 0 0 1-5 0z" fill="currentColor" /></svg>
         {n > 0 && <b>{n}</b>}
       </button>
       {aberto && (
         <Janela titulo="Avisos" fechar={() => setAberto(false)}>
           <NoAparelho />
-          {!n && <p>Nada novo no horizonte.</p>}
+          {!n && <Vazio figura={5} titulo="Nada novo no horizonte" />}
           <ul className="salas avisos">
             {vezes.map((v) => <li key={v.id}><div><b>{v.texto}</b></div><Link className="botao forte" to={v.url} onClick={() => setAberto(false)}>Jogar</Link></li>)}
-            {avisos.map((a) => <li key={a.id}><div>{a.texto}</div><Link className="botao" to={a.url} onClick={() => { apagar(a); setAberto(false); }}>Abrir</Link><button type="button" className="mini" aria-label="Apagar aviso" onClick={() => apagar(a)}>×</button></li>)}
+            {avisos.map((a) => <li key={a.id}><div>{a.texto}</div><Link className="botao" to={a.url} onClick={() => { apagar(a); setAberto(false); }}>Abrir</Link><Fechar rotulo="Apagar aviso" onClick={() => apagar(a)} /></li>)}
           </ul>
         </Janela>
       )}

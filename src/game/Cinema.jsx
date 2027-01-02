@@ -44,6 +44,7 @@ export default function Cinema({ nome, aoFim }) {
   }, [aoFim]);
   return (
     <div className="cinema" role="dialog" aria-label={tituloDe(nome)} onClick={aoFim}>
+      <strong aria-hidden="true">{tituloDe(nome)}</strong>
       {calma
         ? <img src={fonte(nome, 'webp')} alt={tituloDe(nome)} />
         : <video src={fonte(arquivo, 'mp4')} poster={fonte(arquivo, 'webp')} muted playsInline autoPlay preload="auto" onEnded={() => setTimeout(aoFim, 700)} onError={semVideo} />}

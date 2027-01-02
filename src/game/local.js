@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { aplicar, jogador, novaPartida, quemDecide, visao } from '../engine/engine.js';
 import { decidir } from '../engine/ai.js';
 import { CORES } from '../engine/data.js';
-import { lembrado, lembrar, registrarPartida, visualLocal } from '../core/aparelho.js';
+import { lembrado, lembrar, registrarPartida, rostoLocal, visualLocal } from '../core/aparelho.js';
+import { NAVIOS } from './navios.js';
 import { gravarQuadro, iniciarFita, retomarFita } from './fita.js';
 
 const CHAVE = 'mare:partida:v1';
@@ -15,16 +16,27 @@ export function comecar(config, capitulo = null) { const s = novaPartida(config)
 export const capituloEmJogo = () => lembrado('capitulo') ?? null;
 /** Passa a jogar um estado pronto, como o que sobra do tutorial. */
 export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); }
+/** Dá a quem não escolheu navio um que ninguém na mesa tenha. */
+export function cadaUmSeuNavio(jogadores) {
+  const usados = jogadores.map((j) => j.visual?.casco);
+  return jogadores.map((j, i) => {
+    if (usados[i] != null) return j;
+    usados[i] = NAVIOS.findIndex((_, n) => !usados.includes(n));
+    return { ...j, visual: { ...j.visual, casco: usados[i] } };
+  });
+}
+/** A última mesa, com o visual que está salvo agora no primeiro lugar. */
+const deNovo = (config) => ({ ...config, jogadores: config.jogadores.map((j, i) => (i || j.ia ? j : { ...j, visual: { casco: j.visual?.casco, ...visualLocal() } })) });
 /** Mesma mesa, mapa novo. Num capítulo da campanha, o mesmo capítulo. */
-export const revancheLocal = () => comecar(lembrado('config'), capituloEmJogo());
+export const revancheLocal = () => comecar(deNovo(lembrado('config')), capituloEmJogo());
 
 export const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa Pólvora', 'Gaspar Torto'];
 /** Um toque e a partida começa: repete a última mesa contra a IA ou abre uma fácil, com três rivais. */
 export function jogarJa(perfil) {
   const ultima = lembrado('config');
-  if (capituloEmJogo() == null && ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(ultima);
-  const eu = { id: 'j0', nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, visual: visualLocal(), cor: CORES[0].id, ia: false };
-  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: [eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: (eu.avatar + i + 1) % 16, cor: CORES[i + 1].id, ia: true, nivel: 1 }))] });
+  if (capituloEmJogo() == null && ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(deNovo(ultima));
+  const eu = { id: 'j0', nome: perfil?.nome || 'Você', avatar: perfil?.avatar ?? rostoLocal(), visual: visualLocal(), cor: CORES[0].id, ia: false };
+  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: cadaUmSeuNavio([eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: (eu.avatar + i + 1) % 16, cor: CORES[i + 1].id, ia: true, nivel: 1 }))]) });
 }
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).

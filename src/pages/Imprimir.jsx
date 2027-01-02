@@ -5,9 +5,10 @@
 import { CARTAS_RECURSO, CORES, CUSTOS, PLACAS, RECURSOS, TESOUROS } from '../engine/data.js';
 import { montarMapa } from '../engine/engine.js';
 import { CAPITAES, EVENTOS, MISSOES } from '../engine/extras.js';
-import { Emblema } from '../game/Variedade.jsx';
 import { Filtros, Terra, U } from '../game/Tabuleiro.jsx';
-import { Custo, Icone, NOME_RECURSO } from '../game/pecas.jsx';
+import { CartaEvento, CartaMissao, CartaPonto, CartaRecurso, CartaTesouro } from '../game/cartas.jsx';
+import { Custo, Icone } from '../game/pecas.jsx';
+import { CartaCapitao, Simbolo } from '../game/visuais.jsx';
 import { DEMO } from '../core/firebase.js';
 import Regras from './Regras.jsx';
 
@@ -42,7 +43,7 @@ function Roleta({ rotulos, titulo }) {
 const Regua = ({ de, ate, letras }) => <div className="regua-papel">{vezes(ate - de, (i) => <span key={i}>{letras ? LETRAS[de + i] : de + i + 1}</span>)}</div>;
 
 const Ficha = ({ cor, tipo }) => (
-  <div className={`ficha ${tipo}`} style={{ '--cor': cor }}><Icone nome={tipo === 'navio' ? 'navio' : 'saque'} t={tipo === 'navio' ? 60 : 30} /></div>
+  <div className={`ficha ${tipo}`} style={{ '--cor': cor }}>{tipo === 'navio' ? <Icone nome="navio" t={60} /> : <svg width="34" height="34" viewBox="0 0 24 24"><Simbolo cor="#2b1a14" /></svg>}</div>
 );
 
 const Casco = ({ cor, nome, k }) => (
@@ -51,13 +52,14 @@ const Casco = ({ cor, nome, k }) => (
 );
 
 export default function Imprimir() {
-  const recursos = RECURSOS.flatMap((r) => vezes(CARTAS_RECURSO[r], (i) => <div key={r + i} className={`carta ${r}`}><Icone nome={r} t={74} /><b>{NOME_RECURSO[r]}</b></div>));
-  const tesouros = TESOUROS.flatMap((t) => vezes(t.n, (i) => <div key={t.id + i} className={`carta tesouro ${t.tom}`}><Icone nome="xis" t={22} /><b>{t.titulo}</b><i>{t.historia}</i><span>{t.efeito}</span></div>));
-  const saques = vezes(56, (i) => <div key={i} className="carta saque"><Icone nome="saque" t={70} /><b>1 Ponto de Saque</b></div>);
-  const variedade = (tipo, lista, texto) => Object.entries(lista).map(([id, x]) => (
-    <div key={id} className="carta tesouro"><Emblema id={tipo === 'Missão' ? 'missao' : id} t={40} /><small>{tipo}</small><b>{x.nome || x.titulo}</b>{x.nome && <i>{x.titulo}</i>}<span>{x[texto]}</span></div>
-  ));
-  const variedades = [...variedade('Capitão', CAPITAES, 'poder'), ...variedade('Evento', EVENTOS, 'efeito'), ...variedade('Missão', MISSOES, 'texto')];
+  const recursos = RECURSOS.flatMap((r) => vezes(CARTAS_RECURSO[r], (i) => <div key={r + i} className="celula"><CartaRecurso tipo={r} /></div>));
+  const tesouros = TESOUROS.flatMap((t) => vezes(t.n, (i) => <div key={t.id + i} className="celula"><CartaTesouro carta={t} /></div>));
+  const saques = vezes(56, (i) => <div key={i} className="celula"><CartaPonto /></div>);
+  const variedades = [
+    ...Object.keys(CAPITAES).map((id) => <div key={id} className="celula"><CartaCapitao id={id} /></div>),
+    ...Object.keys(EVENTOS).map((id) => <div key={id} className="celula deitada"><CartaEvento evento={id} /></div>), // deitada na célula em pé: o corte é o mesmo de todas
+    ...Object.keys(MISSOES).map((id) => <div key={id} className="celula"><CartaMissao missao={id} /></div>),
+  ];
   const guia = (k) => (
     <div key={k} className="guia"><b>Seu turno</b><ol><li>Compre 1 carta por ilha.</li><li>Construa antes do dado, se quiser.</li><li>Role a navegação. Saiu 1: mova a Tempestade.</li><li>Navegue, ataque, cave, negocie, construa.</li></ol>
       {[['Navio', 'navio'], ['Mastro', 'mastro'], ['Canhão', 'canhao'], ['Vida', 'vida'], ['Enterrar', 'enterrar']].map(([t, i]) => <p key={i}><span>{t}</span><Custo c={CUSTOS[i]} /></p>)}<small>Empate é do atacante. 10 pontos vencem.</small></div>
@@ -66,7 +68,7 @@ export default function Imprimir() {
     <main className="kit">
       <header className="pagina nao-imprime">
         <h1>Jogo de mesa para imprimir</h1>
-        <p>São 45 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
+        <p>São 51 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
         {DEMO ? <p>Nesta demonstração, imprima pelo arquivo PDF que acompanha o projeto.</p>
           : <button type="button" className="forte" onClick={() => window.print()}>Imprimir ou salvar em PDF</button>}
       </header>

@@ -7,6 +7,9 @@ export const lembrar = (k, v) => { memoria[k] = v; try { localStorage.setItem(`m
 
 export const feitosLocais = () => lembrado('feitos') || {};
 export const visualLocal = () => visualValido(lembrado('visual'), feitosLocais());
+export const rostoLocal = () => lembrado('rosto') || 0;
+/** Capitão, navio e dado que valem neste aparelho, com ou sem conta. */
+export const guardarVisual = ({ avatar, visual }) => { lembrar('rosto', avatar); lembrar('visual', visual); };
 
 /** Soma a partida que acabou e devolve as conquistas novas. Só vale com uma pessoa contra a IA. */
 export function registrarPartida(s) {

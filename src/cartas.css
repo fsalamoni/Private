@@ -1,0 +1,80 @@
+/* Família de cartas (src/game/cartas.jsx). Dois tamanhos (corta em 200 px), pela largura do próprio cartão: quem usa dá a largura em --c-larg.
+   O contorno e a base são sombra, para não roubar espaço; o selo sai 12 px do canto: deixe essa folga em volta. */
+.c-carta, .c-recurso, .c-vira {
+  --c-k: #2b1a14; --c-papel: #e6e0cd; --c-papel2: #f4efe1; --c-tinta: #231b2c; --c-tinta2: #54465c; --c-latao: #dca93f; --c-latao2: #6f4b0d;
+  --c-lacre: #a1232b; --c-verdete: #1f6157; --c-azul: #274f78; --c-fio: #6e9aa3; --c-luz2: #aec8ca;
+}
+.c-carta { display: block; position: relative; flex: none; width: var(--c-larg, 260px); max-width: 100%; container-type: inline-size; text-align: center; color: var(--c-tinta); font-weight: 400; line-height: 1.2; }
+.c-folha { display: flex; flex-direction: column; min-height: 140cqw; border: 10px solid var(--c-tipo); border-image: var(--c-moldura) 9/10px/0 round; background: var(--c-papel); box-shadow: 0 0 0 2px var(--c-k), 0 4px 0 2px var(--c-k), 0 12px 20px 2px rgb(0 0 0 / .35); }
+.c-folha > strong, .c-placa > strong { font: 700 min(9cqw, 1.5rem)/1.1 var(--titulo, Georgia, serif); white-space: nowrap; }
+.c-folha > strong { padding: 7px 2px 8px; color: #fff; background: var(--c-tipo); border: solid var(--c-k); border-width: 2px 0; }
+.c-efeito { font-weight: 700; font-size: 1rem; text-wrap: balance; padding: 9px 8px 3px; }
+.c-folha > i { font-size: .875rem; line-height: 1.15; color: var(--c-tinta2); text-wrap: balance; padding: 2px 8px 8px; }
+/* a arte fica com toda a altura que o texto não usa: o corpo nunca tem vazio */
+.c-arte { display: block; position: relative; flex: 1 0 72cqw; overflow: hidden; background: var(--c-tipo); }
+.c-arte > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; } .c-arte > img { object-position: 50% 50%; }
+.c-tom { position: absolute; top: 12px; left: 20px; padding: 3px 12px 3px 28px; font-size: .875rem; font-weight: 700; font-style: normal; line-height: 1.25; color: #fff; background: var(--c-tipo); border: 2px solid var(--c-k); }
+.c-selo { position: absolute; top: -13px; left: -13px; width: 56px; height: 56px; }
+
+.c-tesouro.bom { --c-tipo: var(--c-verdete); --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23f4efe1' d='M0 0h36v36H0z'/%3E%3Cg fill='%231f6157'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); }
+.c-tesouro.ruim { --c-tipo: var(--c-lacre); --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23f4efe1' d='M0 0h36v36H0z'/%3E%3Cg fill='%23a1232b'%3E%3Cg transform='rotate(0 18 18)'%3E%3Cpath d='M10 7l4-5h2.500l-4 5zM16 7l4-5h2.500l-4 5zM22 7l4-5h1v2l-2.400 3z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Cpath d='M10 7l4-5h2.500l-4 5zM16 7l4-5h2.500l-4 5zM22 7l4-5h1v2l-2.400 3z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Cpath d='M10 7l4-5h2.500l-4 5zM16 7l4-5h2.500l-4 5zM22 7l4-5h1v2l-2.400 3z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Cpath d='M10 7l4-5h2.500l-4 5zM16 7l4-5h2.500l-4 5zM22 7l4-5h1v2l-2.400 3z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); }
+.c-tesouro.rival { --c-tipo: var(--c-azul); --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23f4efe1' d='M0 0h36v36H0z'/%3E%3Cg fill='%23274f78'%3E%3Cg transform='rotate(0 18 18)'%3E%3Cpath d='M9 7l4.500-5 4.500 5zM18 7l4.500-5 4.500 5z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Cpath d='M9 7l4.500-5 4.500 5zM18 7l4.500-5 4.500 5z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Cpath d='M9 7l4.500-5 4.500 5zM18 7l4.500-5 4.500 5z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Cpath d='M9 7l4.500-5 4.500 5zM18 7l4.500-5 4.500 5z'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); }
+.c-tesouro.ruim .c-tom { border-radius: 3px 12px 9px 3px/3px 9px 14px 3px; } .c-tesouro.rival .c-tom { padding-right: 18px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%); }
+
+/* Ponto de Saque: latão maciço, mais grosso que as outras, e o único lacre */
+.c-ponto { --c-tipo: var(--c-latao); --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23f0c14f' d='M0 0h36v36H0z'/%3E%3Cg fill='%236f4b0d'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); }
+.c-ponto .c-folha { border-width: 14px; border-image-width: 14px; background: var(--c-papel2); box-shadow: 0 0 0 3px var(--c-k), 0 0 0 7px var(--c-latao), 0 0 0 10px var(--c-k), 0 6px 0 10px var(--c-k), 0 18px 28px 8px rgb(0 0 0 / .45); }
+.c-ponto .c-folha > strong { color: var(--c-tinta); }
+.c-ponto .c-efeito { text-align: left; font-size: 1.1875rem; padding: 10px 88px 12px 8px; text-wrap: wrap; } .c-ponto .c-efeito small { display: block; font-weight: 400; font-size: .9375rem; color: inherit; }
+.c-um { position: absolute; top: -18px; left: -18px; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 2.5rem; line-height: 1; background: var(--c-latao); border: 3px solid var(--c-k); box-shadow: inset 0 0 0 4px #ffe08a, 0 4px 0 var(--c-k); }
+.c-lacre { position: absolute; right: -12px; bottom: -16px; width: 90px; rotate: -8deg; }
+
+/* Missão: ordem em papel, sem moldura graduada, com a tarja de segredo */
+.c-missao { --c-tipo: var(--c-tinta); }
+.c-missao .c-folha { border: 0; padding: 0 10px; background: var(--c-papel2); }
+.c-missao .c-tom { position: static; margin: 0 -10px 8px; padding: 4px; border-width: 0 0 2px; } .c-missao .c-arte { flex-basis: 62cqw; border: 2px solid var(--c-k); }
+.c-missao .c-folha > strong { color: inherit; background: none; border: 0; padding: 7px 2px 0; } .c-missao .c-efeito { padding: 2px 4px; } .c-missao i { padding-bottom: 6px; }
+.c-marcas { display: flex; justify-content: center; gap: 6px; padding: 2px 0; } .c-marcas svg { width: 30px; height: 30px; }
+
+/* Evento: a única deitada, com a arte na carta toda */
+.c-evento { --c-tipo: #27566b; --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23a9d3dc' d='M0 0h36v36H0z'/%3E%3Cg fill='%23231b2c'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); width: var(--c-larg, 320px); }
+.c-evento .c-folha { position: relative; min-height: 80cqw; justify-content: flex-end; } .c-evento .c-arte { position: absolute; inset: 0; }
+.c-evento .c-tom { top: 0; left: 0; padding: 3px 10px; border-width: 0 2px 2px 0; font-size: .8125rem; }
+/* ilustração inteira à vista: a placa fica embaixo dela, não por cima */
+.c-evento .c-arte:has(> img) { position: relative; inset: auto; flex: 1 0 60cqw; } .c-evento .c-arte:has(> img) ~ .c-placa { margin-top: -8px; }
+.c-placa { position: relative; margin: 40cqw 6px 6px; padding: 7px 10px 8px; text-align: left; background: var(--c-papel2); border: 2px solid var(--c-k); } .c-placa > strong { display: block; font-size: min(7.500cqw, 1.5rem); } .c-placa .c-efeito { display: block; padding: 2px 0 0; font-weight: 400; text-wrap: pretty; }
+
+.c-verso { --c-tipo: #173e4b; --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23081d25' d='M0 0h36v36H0z'/%3E%3Cg fill='%23dca93f'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); } .c-verso .c-folha { height: 140cqw; background: var(--c-tipo); } .c-verso .c-folha > svg { flex: 1; min-height: 0; width: 100%; }
+
+/* cartão pequeno: grade das Regras (150 px) e célula de 44 × 62 mm do kit; a história sai, o efeito fica */
+@container (max-width: 199px) {
+  .c-folha { border-width: 6px; border-image-width: 6px; } .c-ponto .c-folha { border-width: 8px; border-image-width: 8px; box-shadow: 0 0 0 2px var(--c-k), 0 4px 0 2px var(--c-k); }
+  .c-folha > strong { font: 700 min(9.600cqw, 1rem)/1.15 var(--texto, inherit); padding: 3px 0 4px; } .c-tesouro i { display: none; } .c-efeito { font-size: .78rem; line-height: 1.15; padding: 5px 3px 6px; } .c-arte { flex-basis: 66cqw; }
+  .c-selo { width: 36px; height: 36px; top: -9px; left: -9px; } .c-tom { top: 6px; left: 12px; font-size: .75rem; padding: 1px 7px 1px 17px; } .c-tesouro.rival .c-tom { padding-right: 13px; }
+  .c-um { width: 38px; height: 38px; font-size: 1.5rem; top: -10px; left: -10px; border-width: 2px; } .c-lacre { width: 56px; right: -6px; bottom: -8px; } .c-ponto .c-efeito { font-size: .875rem; padding: 5px 42px 6px 4px; } .c-ponto .c-efeito small { font-size: .75rem; }
+  .c-missao .c-folha { padding: 0 6px; } .c-missao .c-tom { margin: 0 -6px 5px; padding: 1px; } .c-missao .c-arte { flex-basis: 50cqw; } .c-missao .c-folha > strong { padding-top: 4px; } .c-missao .c-efeito { padding-top: 1px; } .c-missao i { font-size: .75rem; padding: 0 0 5px; } .c-marcas svg { width: 22px; height: 22px; }
+}
+
+/* mão: campo inteiro na cor do recurso, filete simples, nome em tira clara */
+.c-recurso { --c-alt: 78px; --c-larg-min: 56px; display: grid; grid-template-rows: 1fr auto; justify-items: center; position: relative; flex: none; width: var(--c-larg, var(--c-larg-min)); height: var(--c-alt); color: var(--c-tinta); background: var(--c-campo); border: 2px solid var(--c-k); border-radius: 5px; box-shadow: inset 0 0 0 1.500px rgb(255 255 255 / .55), 0 3px 0 var(--c-k); transition: translate .12s; }
+.c-recurso.madeira { --c-campo: #f0a356; } .c-recurso.ferro { --c-campo: #86b9dc; } .c-recurso.rum { --c-campo: #ef7a5e; } .c-recurso.ouro { --c-campo: #ffe38a; }
+.c-recurso svg { width: 44px; height: 100%; min-height: 0; padding: var(--c-folga, 2px) 0; margin-left: var(--c-lado, -8px); }
+.c-recurso small { width: 100%; padding: var(--c-folga, 2px) 0; font: 700 min(.8125rem, 14.500px)/1.1 var(--texto, inherit); text-align: center; color: inherit; background: var(--c-papel2); border-top: 2px solid var(--c-k); border-radius: 0 0 3px 3px; }
+.c-recurso b { position: absolute; top: 2px; right: 2px; min-width: 22px; height: 22px; padding: 0 3px; display: grid; place-items: center; font: 700 .9375rem/1 var(--texto, inherit); font-variant-numeric: lining-nums; color: #fff; background: var(--c-tinta); border: 1.500px solid #fff; border-radius: 11px; }
+.c-recurso.duas { box-shadow: inset 0 0 0 1.500px rgb(255 255 255 / .55), 0 3px 0 var(--c-k), 4px -3px 0 -2px var(--c-papel2), 4px -3px 0 var(--c-k); }
+.c-recurso.tres { box-shadow: inset 0 0 0 1.500px rgb(255 255 255 / .55), 0 3px 0 var(--c-k), 4px -3px 0 -2px var(--c-papel2), 4px -3px 0 var(--c-k), 8px -6px 0 -2px var(--c-papel2), 8px -6px 0 var(--c-k); }
+.c-recurso.zero { color: var(--c-luz2); background: none; border: 2px dashed var(--c-fio); box-shadow: none; } .c-recurso.zero small { background: none; border-color: transparent; } .c-recurso.zero b { color: inherit; background: none; border-color: transparent; }
+.c-recurso.zero svg * { fill: none; stroke: var(--c-fio); } .c-recurso.zero .b { display: none; }
+.c-recurso.escolhida { translate: 0 -8px; outline: 3px solid #ffd36a; outline-offset: 2px; }
+.c-recurso.baixa { --c-alt: 48px; --c-larg-min: 72px; --c-folga: 0; --c-lado: -26px; } @media (max-height: 699px) { .c-recurso { --c-alt: 48px; --c-larg-min: 72px; --c-folga: 0; --c-lado: -26px; } }
+html[data-contraste=true] :is(.c-carta, .c-recurso) { --c-tinta2: var(--c-tinta); --c-papel: #f4efe1; --c-fio: #aec8ca; --c-luz2: #fff; }
+
+/* virar: as duas faces moram no mesmo lugar e cada uma esconde as costas. Nunca anime opacity em .c-vira nem em .c-gira: achata o 3D e mostra o texto espelhado. */
+.c-vira { display: block; width: var(--c-larg, 260px); max-width: 100%; perspective: 1100px; }
+.c-gira { display: grid; transform-style: preserve-3d; transform: rotateY(180deg); } .c-vira.aberta .c-gira { transform: none; animation: c-virar .8s cubic-bezier(.3, .7, .2, 1) backwards; }
+.c-face { grid-area: 1/1; min-width: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; } .c-face.tras { transform: rotateY(180deg); }
+.c-vira.aberta .c-selo { animation: c-bater .24s .68s ease-out backwards; }
+@keyframes c-virar { from { transform: translateY(56px) scale(.62) rotateY(180deg); } 32% { transform: scale(1) rotateY(180deg); } }
+@keyframes c-bater { from { transform: scale(0); } 55% { transform: scale(1.35) rotate(-14deg); } }
+
+@media print { .c-carta, .c-recurso { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .c-folha, .c-missao .c-folha, .c-placa { background: #fff; box-shadow: 0 0 0 .4mm var(--c-k); } .c-ponto .c-folha { box-shadow: 0 0 0 .8mm var(--c-k); } }

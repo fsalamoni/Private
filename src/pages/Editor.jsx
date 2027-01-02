@@ -3,11 +3,24 @@ import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MAPAS, PLACAS_ARQUIPELAGO } from '../engine/extras.js';
 import { desenhoDe, lerDesenho, montarMapa, validarDesenho } from '../engine/engine.js';
-import Tabuleiro from '../game/Tabuleiro.jsx';
+import Tabuleiro, { Ancora } from '../game/Tabuleiro.jsx';
+import { CartaMar } from '../game/capa.jsx';
+import { Fechar, Traco } from '../game/pecas.jsx';
 import { guardarMapas, meusMapas } from '../game/Variedade.jsx';
 
-const PINCEIS = [['.', 'Mar'], ['1', 'Ilha de 1 caveira'], ['2', 'Ilha de 2 caveiras'], ['3', 'Ilha de 3 caveiras'], ['P', 'Porto'], ['m', 'Ilha Mercante'], ['n', 'Ilha sem recurso']];
-const COR_PINCEL = { '.': '#1f6f8f', 1: '#7a1f18', 2: '#7a1f18', 3: '#7a1f18', P: '#0b2c42', m: '#a4622d', n: '#5f9b4d' };
+const PINCEIS = [['.', 'Mar'], ['1', '1 caveira'], ['2', '2 caveiras'], ['3', '3 caveiras'], ['P', 'Porto'], ['m', 'Barril'], ['n', 'Mata']];
+const DICA = { '.': 'Apaga a terra.', 1: 'Ilha de recurso com 1 caveira: é onde cada capitão começa.', 2: 'Ilha de recurso com 2 caveiras de defesa.', 3: 'Ilha de recurso com 3 caveiras de defesa.', P: 'Casa de mar encostada na ilha: é por ela que se ataca e se atraca.', m: 'Ilha Mercante: no porto dela se trocam 2 cartas por 1.', n: 'Terra sem recurso: só obstáculo.' };
+/** Amostra do pincel igual ao que aparece no mapa. */
+const Casa = ({ ch }) => (
+  <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+    <rect width="40" height="40" fill="#1f6f8f" /><path d="M4 12q5-5 10 0t10 0M16 31q5-5 10 0t10 0" fill="none" stroke="#bfe6ee" strokeOpacity=".5" strokeWidth="1.600" />
+    {/[123mn]/.test(ch) && <><rect x="2" y="2" width="36" height="36" rx="9" fill="#ecd59c" /><rect x="6" y="6" width="28" height="28" rx="7" fill="#5f9b4d" /></>}
+    {/[123]/.test(ch) && <><rect x={16 - ch * 5} y="12" width={8 + ch * 10} height="16" rx="8" fill="#7a1f18" stroke="#ffe7a6" strokeWidth="1.500" />{Array.from({ length: ch }, (_, i) => <path key={i} transform={`translate(${20 + (i - (ch - 1) / 2) * 10} 20)`} d="M-4.600-1a4.600 4.600 0 1 1 9.200 0c0 1.600-.8 2.600-1.800 3.200v1.900h-5.600V2.200C-3.800 1.600-4.600.6-4.600-1zM-1.800-2a1.200 1.200 0 1 0 .1 0zM1.800-2a1.200 1.200 0 1 0 .1 0z" fill="#fff7e2" fillRule="evenodd" />)}</>}
+    {ch === 'P' && <><circle cx="20" cy="20" r="14" fill="#0b2c42" /><Ancora x={20} y={20} k={1.15} /></>}
+    {ch === 'm' && <g stroke="#5f3414" strokeWidth="1.500"><ellipse cx="20" cy="20" rx="10" ry="12" fill="#a4622d" /><path d="M20 8v24" /><path d="M11 15h18M11 25h18" stroke="#f0c75e" strokeWidth="2.400" /></g>}
+    {ch === 'n' && <path d="M20 31q2-8-1-14M19 17q-9-3-11 4 6-4 11-4zM19 17q9-5 13 2-6-2-13-2zM19 17q-5-9-11-7 7 1 11 7zM19 17q4-9 11-8-6 2-11 8z" fill="#1c6b3c" stroke="#1c6b3c" strokeWidth="1.200" />}
+  </svg>
+);
 const vazio = (colunas) => Array(12).fill('.'.repeat(colunas));
 const exemplo = () => desenhoDe(montarMapa([0, 1, 2, 3, 4, 5].map((placa) => ({ placa, face: 'a', giro: 0 })), 18, PLACAS_ARQUIPELAGO));
 
@@ -59,48 +72,52 @@ export default function Editor() {
   return (
     <main className="pagina editor">
       <h1>Editor de mapas</h1>
-      <p>Escolha um pincel e toque nas casas. Todo capitão começa em uma ilha de 1 caveira, e toda ilha de recursos ou mercante precisa de um porto encostado nela.</p>
+      <div className="prancheta">
+        <div className="pinceis" role="radiogroup" aria-label="Pincel">
+          {PINCEIS.map(([ch, rotulo]) => (
+            <button key={ch} type="button" role="radio" aria-checked={pincel === ch} onClick={() => setPincel(ch)}><Casa ch={ch} /><span>{rotulo}</span></button>
+          ))}
+          <p className="nota">{DICA[pincel]}</p>
+        </div>
 
-      <div className="pinceis" role="radiogroup" aria-label="Pincel">
-        {PINCEIS.map(([ch, rotulo]) => (
-          <button key={ch} type="button" role="radio" aria-checked={pincel === ch} onClick={() => setPincel(ch)}><i style={{ background: COR_PINCEL[ch] }}>{ch === '.' ? '' : ch === 'P' ? '⚓' : ch === 'm' ? '$' : ch === 'n' ? '' : ch}</i>{rotulo}</button>
-        ))}
+        <div className="tela-editor" onPointerDown={() => { pintando.current = true; }} onPointerUp={() => { pintando.current = false; }} onPointerLeave={() => { pintando.current = false; }} onPointerMove={arrastar}>
+          <Tabuleiro s={s} cores={{}} eu={null} deitado={emPe && colunas > 12} aoTocar={pintar} />
+        </div>
+
+        <section className="folha graduada memorial">
+          <p className={laudo.erro ? 'laudo' : 'laudo certo'} role="status"><b>{laudo.erro ? 'Ainda não dá para navegar' : 'Mapa pronto'}</b>{laudo.erro || `Cabem até ${laudo.vagas} capitães.`}</p>
+          <label>Nome do mapa<input value={nome} maxLength={30} placeholder={`Mapa ${mapas.length + 1}`} onChange={(e) => setNome(e.target.value)} /></label>
+          <label>Regras do mapa<select value={clima} onChange={(e) => setClima(e.target.value)}>{Object.entries(MAPAS).map(([k, m]) => <option key={k} value={k}>{m.nome}</option>)}</select><small>{MAPAS[clima].resumo}</small></label>
+          <div className="botoes">
+            <button type="button" className="forte" disabled={Boolean(laudo.erro)} onClick={() => ir(`/nova?mapa=${salvar()}`)}>Guardar e jogar</button>
+            <button type="button" disabled={Boolean(laudo.erro)} onClick={salvar}>Só guardar</button>
+          </div>
+          {aviso && <p className="nota" role="status">{aviso}</p>}
+        </section>
       </div>
 
-      <div className="tela-editor" onPointerDown={() => { pintando.current = true; }} onPointerUp={() => { pintando.current = false; }} onPointerLeave={() => { pintando.current = false; }} onPointerMove={arrastar}>
-        <Tabuleiro s={s} cores={{}} eu={null} deitado={emPe && colunas > 12} aoTocar={pintar} />
+      <div className="ferragens">
+        <section><h2>Folha em branco</h2><div className="botoes">
+          <button type="button" onClick={() => novo(exemplo())}>Abrir exemplo</button>
+          <button type="button" onClick={() => novo(vazio(colunas === 18 ? 12 : 18))}>{colunas === 18 ? 'Novo pequeno (12 × 12)' : 'Novo grande (18 × 12)'}</button>
+          <button type="button" className="perigo" onClick={() => novo(vazio(colunas))}>Limpar tudo</button>
+        </div></section>
+        <section><h2>Trocar mapas</h2>
+          <form className="barra-salas" onSubmit={(e) => { e.preventDefault(); carregar(); }}>
+            <label className="sr" htmlFor="codigo-mapa">Código do mapa</label>
+            <input id="codigo-mapa" value={codigo} placeholder="Cole aqui o código do mapa" onChange={(e) => setCodigo(e.target.value)} />
+            <button type="submit" disabled={!codigo.trim()}>Carregar código</button>
+            <button type="button" onClick={copiar}>Copiar o meu</button>
+          </form></section>
       </div>
-
-      <p className={laudo.erro ? 'aviso' : 'pronto'} role="status">{laudo.erro || `Mapa pronto para até ${laudo.vagas} capitães.`}</p>
-
-      <div className="campos">
-        <label>Nome do mapa<input value={nome} maxLength={30} placeholder={`Mapa ${mapas.length + 1}`} onChange={(e) => setNome(e.target.value)} /></label>
-        <label>Regras do mapa<select value={clima} onChange={(e) => setClima(e.target.value)}>{Object.entries(MAPAS).map(([k, m]) => <option key={k} value={k}>{m.nome}: {m.resumo}</option>)}</select></label>
-      </div>
-      <div className="botoes">
-        <button type="button" className="forte" disabled={Boolean(laudo.erro)} onClick={() => ir(`/nova?mapa=${salvar()}`)}>Guardar e jogar</button>
-        <button type="button" disabled={Boolean(laudo.erro)} onClick={salvar}>Guardar</button>
-        <button type="button" onClick={copiar}>Copiar código</button>
-        <button type="button" onClick={() => novo(exemplo())}>Abrir exemplo</button>
-        <button type="button" onClick={() => novo(vazio(colunas === 18 ? 12 : 18))}>{colunas === 18 ? 'Novo mapa pequeno (12 × 12)' : 'Novo mapa grande (18 × 12)'}</button>
-        <button type="button" onClick={() => novo(vazio(colunas))}>Limpar</button>
-      </div>
-      {aviso && <p className="nota" role="status">{aviso}</p>}
-
-      <h2>Receber um mapa</h2>
-      <form className="barra-salas" onSubmit={(e) => { e.preventDefault(); carregar(); }}>
-        <label className="sr" htmlFor="codigo-mapa">Código do mapa</label>
-        <input id="codigo-mapa" value={codigo} placeholder="Cole aqui o código do mapa" onChange={(e) => setCodigo(e.target.value)} />
-        <button type="submit" disabled={!codigo.trim()}>Carregar código</button>
-      </form>
 
       {mapas.length > 0 && (
         <><h2>Seus mapas</h2>
-          <ul className="salas">{mapas.map((m, k) => (
-            <li key={k}><div><b>{m.nome}</b><small>{m.linhas[0].length} × 12 casas, {MAPAS[m.clima]?.nome}</small></div>
-              <button type="button" onClick={() => abrir(k)} aria-pressed={qual === k}>Editar</button>
-              <button type="button" onClick={() => ir(`/nova?mapa=${k}`)}>Jogar</button>
-              <button type="button" className="mini" aria-label={`Apagar ${m.nome}`} onClick={() => apagar(k)}>×</button></li>
+          <ul className="gaveta">{mapas.map((m, k) => (
+            <li key={k} className={qual === k ? 'atual' : ''}><CartaMar tema={m.clima} desenho={m.linhas} /><div><b>{m.nome}</b><small>{m.linhas[0].length} × 12 casas, {MAPAS[m.clima]?.nome}</small></div>
+              <div className="fileira"><button type="button" onClick={() => abrir(k)} aria-pressed={qual === k}><Traco nome="pena" t={20} />Editar</button>
+                <button type="button" onClick={() => ir(`/nova?mapa=${k}`)}><Traco nome="navio" t={20} />Jogar</button>
+                <Fechar rotulo={`Apagar ${m.nome}`} onClick={() => apagar(k)} /></div></li>
           ))}</ul></>
       )}
     </main>

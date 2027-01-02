@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, ViewTransition } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { ProvedorAvisos } from './core/avisos.jsx';
 import { ProvedorConta } from './core/conta.jsx';
 import { AoTrocarDePagina, Barreira, Navegacao, SemConexao } from './core/navegacao.jsx';
+import { Carregando } from './game/pecas.jsx';
 import Inicio from './pages/Inicio.jsx';
 import { Local, Nova } from './pages/Local.jsx';
 import Regras from './pages/Regras.jsx';
@@ -24,7 +25,8 @@ const Editor = lazy(() => import('./pages/Editor.jsx'));
 
 function Paginas({ children }) {
   const { pathname } = useLocation();
-  return <Barreira pagina={pathname}><Suspense fallback={<main className="pagina"><p>Içando as velas…</p></main>}>{children}</Suspense></Barreira>;
+  // o roteador troca de página dentro de startTransition: a View Transition vem de graça, e onde não há suporte a troca é seca
+  return <ViewTransition default="none" update="pagina"><div><Barreira pagina={pathname}><Suspense fallback={<main><Carregando /></main>}>{children}</Suspense></Barreira></div></ViewTransition>;
 }
 
 export default function App() {

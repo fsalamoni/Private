@@ -290,18 +290,19 @@ function Auditoria() {
 
 const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, config: Config, equipe: Equipe, auditoria: Auditoria };
 
+/** No celular, a seção aberta pode estar fora da vista: a faixa corre até ela quando o botão aparece ou passa a ser o atual. */
+const aVista = (botao) => botao?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
 export default function Admin() {
   const [q, setQ] = useSearchParams();
   const { nivel } = useConta();
   const aba = Object.hasOwn(ABAS, q.get('aba')) ? q.get('aba') : 'hoje';
   const abrir = (a) => setQ({ aba: a });
   const Corpo = CORPO[aba];
-  const abas = useRef(null);
-  useEffect(() => { abas.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [aba, nivel]); // no celular, a seção aberta pode estar fora da vista
   return (
     <Exige admin>
       <main className="pagina painel"><h1>Painel</h1><p className="nota">Você entrou como {nivel === 'master' ? 'admin master' : 'administrador'}. Tudo o que muda algo fica na auditoria.</p>
-        <nav aria-label="Seções do painel" ref={abas}>{Object.entries(ABAS).map(([k, t]) => <button key={k} type="button" aria-current={aba === k ? 'page' : undefined} onClick={() => abrir(k)}>{t}</button>)}</nav>
+        <nav aria-label="Seções do painel">{Object.entries(ABAS).map(([k, t]) => <button key={k} type="button" ref={aba === k ? aVista : null} aria-current={aba === k ? 'page' : undefined} onClick={() => abrir(k)}>{t}</button>)}</nav>
         <section><h2>{ABAS[aba]}</h2><Corpo key={aba} abrir={abrir} /></section>
       </main>
     </Exige>

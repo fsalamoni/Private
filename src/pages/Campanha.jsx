@@ -1,56 +1,81 @@
-/** Campanha contra a IA: a rota dos oito capítulos. */
-import { useState } from 'react';
+/** Campanha contra a IA: a rota dos oito capítulos, desenhada numa carta náutica. */
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useConta } from '../core/conta.jsx';
-import { MODOS } from '../engine/data.js';
-import { MAPAS } from '../engine/extras.js';
+import { CORES, MODOS } from '../engine/data.js';
+import { CAPITAES, MAPAS } from '../engine/extras.js';
 import { CAPITULOS, capitulosVencidos, configDe } from '../game/campanha.js';
+import { CartaMar, Figura, Ilha } from '../game/capa.jsx';
+import { Lacre } from '../game/cartas.jsx';
 import { comecar } from '../game/local.js';
-import { Emblema, EscolhaCapitao, FichaCapitao } from '../game/Variedade.jsx';
+import { Icone, Rosa, Rosto } from '../game/pecas.jsx';
+import { querCalma } from '../game/som.js';
+import { EscolhaCapitao } from '../game/Variedade.jsx';
 import { NIVEIS } from './Local.jsx';
 
-const GLIFO = { classico: 'navegador', arquipelago: 'mapa', gelo: 'calmaria', vulcao: 'tormenta', nevoa: 'ventos' };
+/** Onde cada capítulo fica na carta, em % da largura e da altura. */
+const PONTOS = [[17, 84], [50, 87], [83, 80], [82, 53], [50, 57], [17, 49], [22, 17], [64, 21]];
+const TRECHOS = PONTOS.slice(1).map(([x, y], i) => { const [a, b] = PONTOS[i]; return `M${a} ${b}Q${(a + x) / 2 + (y - b) / 4} ${(b + y) / 2 + (i % 2 ? 7 : -7)} ${x} ${y}`; });
 
 export default function Campanha() {
   const ir = useNavigate();
   const { perfil } = useConta();
   const vencidos = capitulosVencidos();
+  const [k, setK] = useState(Math.min(vencidos, CAPITULOS.length - 1));
   const [capitao, setCapitao] = useState('');
   const [erro, setErro] = useState('');
-  const zarpar = (k) => {
+  const ficha = useRef(null);
+  const abrir = (n) => {
+    setK(n); setErro('');
+    // no celular a ficha fica embaixo da carta: a tela vai até ela
+    if (matchMedia('(max-width: 900px)').matches) ficha.current.scrollIntoView({ behavior: querCalma() ? 'auto' : 'smooth', block: 'start' });
+  };
+  const zarpar = () => {
     try { comecar(configDe(k, { nome: perfil?.nome, avatar: perfil?.avatar, capitao }), k); ir('/partida'); } catch (e) { setErro(e.message); }
   };
+  const c = CAPITULOS[k];
+  const estado = (n) => (n < vencidos ? 'vencido' : n === vencidos ? 'aberto' : 'trancado');
+  const extras = [c.capitaes && 'capitães', c.eventos && 'eventos', c.missoes && 'missões'].filter(Boolean);
   return (
-    <main className="pagina estreita campanha">
+    <main className="pagina campanha">
       <h1>Campanha</h1>
-      <p>Oito capítulos contra a IA. Cada um traz um mapa ou uma regra nova, e o seguinte só abre quando você vence.</p>
-      {vencidos >= CAPITULOS.length && <p className="lenda"><Emblema id="patrulha" t={28} /> Você venceu a campanha. Seu nome é lenda nos sete mares.</p>}
-      {erro && <p className="aviso" role="alert">{erro}</p>}
-      <ol className="rota">
-        {CAPITULOS.map((c, k) => {
-          const estado = k < vencidos ? 'vencido' : k === vencidos ? 'aberto' : 'trancado';
-          const extras = [c.capitaes && 'capitães', c.eventos && 'eventos', c.missoes && 'missões'].filter(Boolean);
-          return (
-            <li key={c.titulo} className={estado}>
-              <span className="marco" aria-hidden="true">{estado === 'vencido' ? '✓' : <Emblema id={GLIFO[c.mapa]} t={24} />}</span>
-              <div>
-                <h2><small>Capítulo {k + 1}{estado === 'vencido' ? ', vencido' : estado === 'trancado' ? ', trancado' : ''}</small>{c.titulo}</h2>
-                {estado !== 'trancado' && (
-                  <>
-                    <p>{c.historia}</p>
-                    <p className="nota">{MAPAS[c.mapa].nome}{c.modo ? `, ${MODOS[c.modo].nome.toLowerCase()}` : ''}, até {c.meta} pontos{extras.length ? `, com ${extras.join(', ')}` : ''}.</p>
-                    <ul className="rivais">{c.rivais.map((r, i) => (
-                      <li key={r.nome + i}><b>{r.nome}</b><small>{c.modo && i === 1 ? 'aliado, ' : ''}IA {NIVEIS[r.nivel]}</small>{r.capitao && <FichaCapitao id={r.capitao} />}</li>
-                    ))}</ul>
-                    {estado === 'aberto' && c.capitaes && <EscolhaCapitao de="você" valor={capitao} mudar={setCapitao} />}
-                    <button type="button" className={estado === 'aberto' ? 'forte' : ''} onClick={() => zarpar(k)}>{estado === 'aberto' ? 'Zarpar' : 'Jogar de novo'}</button>
-                  </>
-                )}
-              </div>
+      <p>{vencidos} de {CAPITULOS.length} ilhas vencidas. Vença uma para abrir a seguinte.</p>
+      {vencidos >= CAPITULOS.length && <p className="lenda"><Lacre /> Você venceu a campanha. Seu nome é lenda nos sete mares.</p>}
+      <div className="expedicao">
+        <div className="carta-rota folha graduada">
+          <Rosa t={120} cor="var(--tinta2)" fundo="#b9cfce" />
+          <svg className="derrota" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{TRECHOS.map((d, i) => <path key={d} d={d} className={i < vencidos ? 'feito' : ''} />)}</svg>
+          <ol>{CAPITULOS.map((x, n) => (
+            <li key={x.titulo} className={estado(n)} style={{ left: `${PONTOS[n][0]}%`, top: `${PONTOS[n][1]}%` }}>
+              <button type="button" className="limpo" aria-pressed={n === k} onClick={() => abrir(n)}>
+                <Ilha mapa={x.mapa} />
+                {n < vencidos && <Icone nome="xis" t={34} />}
+                {n === vencidos && <Icone nome="navio" t={46} />}
+                <span><b>{n + 1}</b> {x.titulo}<span className="sr">, {estado(n)}</span></span>
+              </button>
             </li>
-          );
-        })}
-      </ol>
+          ))}</ol>
+        </div>
+        <section className="capitulo folha graduada" ref={ficha} aria-live="polite">
+          <div className="vista-mar"><CartaMar tema={c.mapa} /><div aria-hidden="true">{c.rivais.map((r, i) => <Figura key={r.nome} n={(perfil?.avatar || 0) + i + 1} />)}</div></div>
+          <div className="texto">
+            <small>Capítulo {k + 1}{estado(k) === 'vencido' ? ', vencido' : ''}</small>
+            <h2>{c.titulo}</h2>
+            <p className="etiquetas-rota"><span className="etiqueta">{MAPAS[c.mapa].nome}</span>{c.modo && <span className="etiqueta rival">{MODOS[c.modo].nome}</span>}<span className="etiqueta">até {c.meta} pontos</span>{extras.map((x) => <span key={x} className="etiqueta boa">{x}</span>)}</p>
+            <ul className="rivais">{c.rivais.map((r, i) => (
+              <li key={r.nome + i}><Rosto n={(perfil?.avatar || 0) + i + 1} cor={CORES[i + 1].hex} t={46} /><div><b>{r.nome}{r.capitao && `, ${CAPITAES[r.capitao].titulo}`}</b><small>{c.modo && i === 1 ? 'Aliado, ' : ''}IA {NIVEIS[r.nivel]}{r.capitao && `. ${CAPITAES[r.capitao].poder}`}</small></div></li>
+            ))}</ul>
+            <p className="historia">{c.historia}</p>
+            {erro && <p className="aviso" role="alert">{erro}</p>}
+          </div>
+          <footer>
+            {estado(k) === 'trancado' ? <><p>Vença {vencidos === k - 1 ? `“${CAPITULOS[k - 1].titulo}”` : `os ${k - vencidos} capítulos anteriores`} para abrir.</p><button type="button" disabled>Zarpar</button></> : (
+              <>{c.capitaes && <EscolhaCapitao de="você" valor={capitao} mudar={setCapitao} />}
+                <button type="button" className="forte" onClick={zarpar}>{estado(k) === 'aberto' ? 'Zarpar' : 'Jogar de novo'}</button></>
+            )}
+          </footer>
+        </section>
+      </div>
       <p className="nota">O progresso fica guardado neste aparelho. Começar um capítulo substitui a partida local em andamento. <Link to="/nova">Montar uma partida livre</Link></p>
     </main>
   );

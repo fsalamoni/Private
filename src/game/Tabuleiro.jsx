@@ -48,7 +48,7 @@ const Palmeira = ({ x, y, k = 1, pinheiro }) => (pinheiro ? (
   </g>
 ));
 
-const Caveira = ({ x, y }) => (
+export const Caveira = ({ x, y }) => (
   <g transform={`translate(${x} ${y})`} fill="#fff7e2">
     <path d="M-4.6-1a4.6 4.6 0 1 1 9.2 0c0 1.6-.8 2.6-1.8 3.2v1.9h-5.6V2.2C-3.800 1.6-4.600.6-4.600-1z" />
     <circle cx="-1.8" cy="-.8" r="1.200" fill="#5b1410" /><circle cx="1.800" cy="-.8" r="1.200" fill="#5b1410" />
@@ -129,7 +129,7 @@ const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }
   </g>
 ) : (
   <g className="navio-arte" filter="url(#sombra)">
-    {selecionado && <circle r="19" fill="none" stroke="#fff" strokeWidth="2.500" strokeDasharray="5 4" className="gira" />}
+    {selecionado && <circle r="19" fill="none" stroke="#fff" strokeWidth="2.500" strokeDasharray="5 4" />}
     <circle r="16.500" fill={cor} fillOpacity=".38" stroke={cor} strokeWidth={meu ? 2.6 : 1.6} />
     <path d="M-13 4h26q-2 8-8 8H-7q-5 0-6-8z" fill="#7b4a24" stroke="#3c200c" strokeWidth="1.200" />
     <path d="M-12 6.500H11" stroke="#d9a65a" strokeWidth="1.300" />
@@ -228,8 +228,10 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         );
       })}
 
-      {passos && [...passos.keys()].map((c) => { const [x, y] = p(c); return <circle key={c} cx={x + 20} cy={y + 20} r="6" className="passo" />; })}
-      {livres.map((c) => { const [x, y] = p(c); return <rect key={c} x={x + 3} y={y + 3} width={U - 6} height={U - 6} rx="8" className="livre" />; })}
+      {/* rota de carta náutica: o tracejado liga cada casa à anterior no caminho que o navio faria */}
+      {passos && <path className="derroteiro" d={[...passos].map(([c, v]) => { const [[x, y], [a, b]] = [p(v.de), p(c)]; return `M${x + 20} ${y + 20}L${a + 20} ${b + 20}`; }).join('')} />}
+      {passos && [...passos.keys()].map((c) => { const [x, y] = p(c); return <circle key={c} cx={x + 20} cy={y + 20} r="7" className="passo" />; })}
+      {livres.map((c) => { const [x, y] = p(c); return <g key={c} transform={`translate(${x + 20} ${y + 20})`} className="livre"><circle r="16" /><path d="M0-20v7M0 13v7M-20 0h7M13 0h7" /></g>; })}
 
       {s.navios.map((n) => {
         const [x, y] = p(n.casa);
@@ -250,7 +252,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
         </g>
       )}
 
-      {alvos.map((c) => { const [x, y] = p(c); return <rect key={c} x={x + 1} y={y + 1} width={U - 2} height={U - 2} rx="9" className="mira" />; })}
+      {alvos.map((c) => { const [x, y] = p(c); return <g key={c} transform={`translate(${x + 20} ${y + 20})`} className="mira"><circle r="17" /><path d="M0-23v11M0 12v11M-23 0h11M12 0h11" /></g>; })}
       {foco != null && (() => { const [x, y] = p(foco); return <circle key={foco} cx={x + 20} cy={y + 20} r="24" className="foco" />; })()}
 
       {aoTocar && casas.map((c) => {

@@ -13,6 +13,8 @@
     "test:servidor": "npm --prefix functions run preparar && firebase emulators:exec --only firestore --project demo-mare \"node --test --test-concurrency=1 tests/servidor/*.test.js\""
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.3",
+    "@fontsource/almendra": "^6.0.1",
     "firebase": "^13.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

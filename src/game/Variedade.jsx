@@ -5,8 +5,10 @@ import { MODOS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
 import { nomePirata } from '../engine/nomes.js';
-import { Janela, Rosto } from './pecas.jsx';
+import { CartaEvento, CartaMissao } from './cartas.jsx';
+import { Janela } from './pecas.jsx';
 import { paleta } from './Tema.jsx';
+import { Busto } from './visuais.jsx';
 import '../extras.css';
 
 const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
@@ -156,9 +158,8 @@ export function resumoVariedade(p) {
 
 // ------------------------------------------------------------ na mesa
 
-export const CartaEvento = ({ id }) => (
-  <span className="carta-tesouro evento"><Emblema id={id} t={40} /><strong>{EVENTOS[id].titulo}</strong><span>{EVENTOS[id].efeito}</span><small>Evento da rodada</small></span>
-);
+/** Capitão de peito para cima, com o chapéu passando do quadro na cor dele. O tamanho vem de --b. */
+export const Quadro = ({ j }) => <span className="porta-retrato" style={{ '--cor': COR[j.cor] }}><Busto n={j.avatar} /></span>;
 
 /** Fileira com o capitão, o evento da rodada e a missão de quem joga. Tocar abre tudo por extenso. */
 export function Bordo({ s, eu }) {
@@ -170,7 +171,7 @@ export function Bordo({ s, eu }) {
   const tema = s.mapa && s.mapa !== 'classico' ? MAPAS[s.mapa] : null;
   const feitas = j?.missoes?.length || 0;
   if (!cap && !ev && !tema && !s.opcoes?.missoes) return null;
-  const chip = (id, texto, classe = '') => <button key={id + texto} type="button" className={`chip ${classe}`} onClick={() => setAberto(true)}><Emblema id={id} t={18} />{texto}</button>;
+  const chip = (id, texto, classe = '') => <button key={id + texto} type="button" className={`chip ${classe}`} title={texto} onClick={() => setAberto(true)}><Emblema id={id} t={20} /><span>{texto}</span></button>;
   return (
     <div className="bordo" aria-label="Variedades desta partida">
       {ev && chip(s.evento.id, ev.titulo, ev.dura ? 'quente' : '')}
@@ -179,18 +180,18 @@ export function Bordo({ s, eu }) {
       {cap && chip(j.capitao, artigo(cap))}
       {tema && chip('mapa', tema.nome)}
       {aberto && (
-        <Janela titulo="A bordo" fechar={() => setAberto(false)}>
+        <Janela titulo="A bordo" className="larga" fechar={() => setAberto(false)}>
+          <div className="abertas">
+            {ev && <div><h3>Evento da rodada</h3><CartaEvento evento={s.evento.id} /></div>}
+            {j && s.opcoes?.missoes && <div><h3>Sua missão secreta</h3>
+              {mis ? <CartaMissao missao={j.missao.id} feito={mis.conta ? j.missao.n : 0} />
+                : <p>{feitas >= MAX_MISSOES ? `Você já cumpriu as ${MAX_MISSOES} missões desta partida.` : 'Nenhuma missão disponível agora.'}</p>}</div>}
+          </div>
           {tema && <><h3>Mapa: {tema.nome}</h3><p>{tema.regra}</p></>}
-          {ev && <><h3>Evento da rodada: {ev.titulo}</h3><p>{ev.efeito}</p></>}
-          {j && s.opcoes?.missoes && (
-            <><h3>Sua missão secreta</h3>
-              {mis ? <p><b>{mis.titulo}.</b> {mis.texto} Vale 1 Ponto de Saque.{mis.conta ? ` Feito: ${Math.min(j.missao.n, mis.alvo)} de ${mis.alvo}.` : ''}</p>
-                : <p>{feitas >= MAX_MISSOES ? `Você já cumpriu as ${MAX_MISSOES} missões desta partida.` : 'Nenhuma missão disponível agora.'}</p>}</>
-          )}
           {s.opcoes?.capitaes && (
             <><h3>Capitães na mesa</h3>
               <ul className="capitaes-mesa">{s.jogadores.map((o) => (
-                <li key={o.id}><Rosto n={o.avatar} cor={COR[o.cor]} t={30} /><span><b>{o.id === eu ? 'Você' : o.nome}</b>{s.opcoes.missoes && <small>{o.missoes?.length || 0} de {MAX_MISSOES} missões</small>}</span><FichaCapitao id={o.capitao} /></li>
+                <li key={o.id}><Quadro j={o} /><span><b>{o.id === eu ? 'Você' : o.nome}</b>{s.opcoes.missoes && <small>{o.missoes?.length || 0} de {MAX_MISSOES} missões</small>}</span><FichaCapitao id={o.capitao} /></li>
               ))}</ul></>
           )}
         </Janela>

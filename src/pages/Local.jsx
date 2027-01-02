@@ -2,37 +2,116 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
+import { MAPAS, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
 import { visualLocal } from '../core/aparelho.js';
 import { capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
-import { Janela, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
+import { CartaMar, Figura, Silhueta } from '../game/capa.jsx';
+import { Arte } from '../game/cartas.jsx';
+import { Janela, NOME_ROSTO, QTD_ROSTOS, Traco } from '../game/pecas.jsx';
 import { concluir } from '../game/campanha.js';
-import { EscolhaCapitao, meusMapas, OpcoesVariedade, SorteiaNome } from '../game/Variedade.jsx';
+import { EscolhaCapitao, meusMapas, resumoVariedade, SorteiaNome } from '../game/Variedade.jsx';
 import { nomesPiratas } from '../engine/nomes.js';
 import { useConta } from '../core/conta.jsx';
 
 export const NIVEIS = { 1: 'Grumete', 2: 'Contramestre', 3: 'Capitão' };
 
-/** Opções comuns às partidas locais e às salas online. */
-export function Opcoes({ v, mudar, turno }) {
+/** Modo, quantos capitães, pontos e tempo. `rostos` são os retratos de quem já está na mesa. */
+function ComoJogar({ v, mudar, turno, rostos = [12, 1, 2, 7, 4, 15] }) {
   const m = MODOS[v.modo];
   const set = (x) => mudar({ ...v, ...x });
+  const time = (i) => (m.equipes ? i % m.equipes : i);
   return (
-    <>
-    <div className="campos">
-      <label>Modo<select value={v.modo} onChange={(e) => { const x = MODOS[e.target.value]; set({ modo: e.target.value, vagas: x.jogadores.includes(v.vagas) ? v.vagas : x.jogadores[0], meta: x.meta }); }}>
-        {Object.entries(MODOS).map(([k, x]) => <option key={k} value={k}>{x.nome}</option>)}</select></label>
-      <label>Capitães<select value={v.vagas} onChange={(e) => set({ vagas: Number(e.target.value) })}>{m.jogadores.map((n) => <option key={n} value={n}>{n}{n === 2 ? ' (duelo, mapa menor)' : ''}</option>)}</select></label>
-      <label>Pontos para vencer<input type="number" min="5" max="25" value={v.meta} onChange={(e) => set({ meta: Number(e.target.value) })} /></label>
-      <label>Tempo de partida<select value={v.minutos} onChange={(e) => set({ minutos: Number(e.target.value) })}><option value="0">Sem limite</option>{[20, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} minutos</option>)}</select></label>
-      {turno && <label>Tempo por jogada<select value={v.tempoTurno} onChange={(e) => set({ tempoTurno: Number(e.target.value) })}><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="86400">1 dia (por turnos)</option></select></label>}
-    </div>
-    <OpcoesVariedade v={v} mudar={mudar} />
-    </>
+    <section className="escolha">
+      <h2>Quem contra quem</h2>
+      <div className="modos-jogo" role="radiogroup" aria-label="Modo">
+        {Object.entries(MODOS).map(([k, x]) => (
+          <button key={k} type="button" role="radio" aria-checked={v.modo === k} onClick={() => set({ modo: k, vagas: x.jogadores.includes(v.vagas) ? v.vagas : x.jogadores[0], meta: x.meta })}>
+            <span className="galhardetes" aria-hidden="true">{Array.from({ length: x.equipes || 3 }, (_, i) => (
+              <i key={i} style={{ '--cor': CORES[i].hex }}>{Array.from({ length: x.equipes ? x.jogadores[0] / x.equipes : 1 }, (_, n) => <Traco key={n} nome="chapeu" t={20} />)}</i>
+            ))}</span>
+            {x.nome}
+          </button>
+        ))}
+      </div>
+      <b id="rotulo-quantos">{v.vagas} capitães{m.equipes ? `, em ${m.equipes} equipes` : v.vagas === 2 ? ', um duelo' : ''}</b>
+      <div className="quantos" role="radiogroup" aria-labelledby="rotulo-quantos">
+        {[1, 2, 3, 4, 5, 6].map((n) => {
+          const dentro = n <= v.vagas;
+          const conteudo = <><Figura n={rostos[n - 1]} /><b>{n}</b></>;
+          const estilo = { '--cor': CORES[time(n - 1)].hex };
+          return m.jogadores.length > 1 && m.jogadores.includes(n)
+            ? <button key={n} type="button" role="radio" aria-checked={v.vagas === n} aria-label={`${n} capitães`} className={dentro ? 'dentro' : ''} style={estilo} onClick={() => set({ vagas: n })}>{conteudo}</button>
+            : <span key={n} aria-hidden="true" className={dentro ? 'dentro' : ''} style={estilo}>{conteudo}</span>;
+        })}
+      </div>
+      <div className="campos">
+        <div className="passo-conta" role="group" aria-label="Pontos para vencer"><b>Pontos para vencer</b>
+          <button type="button" className="mini" aria-label="Menos 1 ponto" disabled={v.meta <= 5} onClick={() => set({ meta: v.meta - 1 })}>−</button>
+          <output>{v.meta}</output>
+          <button type="button" className="mini" aria-label="Mais 1 ponto" disabled={v.meta >= 25} onClick={() => set({ meta: v.meta + 1 })}>+</button></div>
+        <label>Tempo de partida<select value={v.minutos} onChange={(e) => set({ minutos: Number(e.target.value) })}><option value="0">Sem limite</option>{[20, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} minutos</option>)}</select></label>
+        {turno && <label>Tempo por jogada<select value={v.tempoTurno} onChange={(e) => set({ tempoTurno: Number(e.target.value) })}><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="86400">1 dia (por turnos)</option></select></label>}
+      </div>
+    </section>
   );
 }
+
+const LIGAS = [
+  ['capitaes', 'Capitães com poderes', 'Cada um tem um poder só dele.', <Figura n={13} />],
+  ['eventos', 'Eventos no mar', 'A cada rodada, uma carta muda as regras para todos.', <Arte id="evento_kraken" />],
+  ['missoes', 'Missões secretas', 'Cada missão cumprida vale 1 Ponto de Saque.', <Arte id="missao_cacador" />],
+];
+
+/** Mapa, tamanho do mar e variedades. Mesmas propriedades de `OpcoesVariedade`: `fixos` deixa de fora os mapas desenhados; `lugares` é quantos capitães há por mesa. */
+export function QualMar({ v, mudar, fixos, lugares = v.vagas }) {
+  const meus = fixos ? [] : meusMapas();
+  const set = (x) => mudar({ ...v, ...x });
+  const meu = v.meu != null && meus[v.meu] ? meus[v.meu] : null;
+  const tema = MAPAS[v.mapa] ? v.mapa : 'classico';
+  const surpresa = () => { const ks = Object.keys(MAPAS); set({ meu: null, desenho: null, tamanho: undefined, mapa: ks[Math.floor(Math.random() * ks.length)], capitaes: true, eventos: true, missoes: true }); };
+  return (
+    <section className="escolha">
+      <h2>Em que mar</h2>
+      <div className="mares" role="radiogroup" aria-label="Mapa">
+        {Object.entries(MAPAS).map(([k, m]) => (
+          <button key={k} type="button" role="radio" aria-checked={!meu && tema === k} data-mapa={k} onClick={() => set({ meu: null, desenho: null, mapa: k })}><CartaMar tema={k} /><b>{m.nome}</b></button>
+        ))}
+        {meus.map((m, k) => (
+          <button key={`meu${k}`} type="button" role="radio" aria-checked={v.meu === k} onClick={() => set({ meu: k, desenho: m.linhas, mapa: m.clima })}><CartaMar tema={m.clima} desenho={m.linhas} /><b>{m.nome}</b></button>
+        ))}
+        <button type="button" className="surpresa" onClick={surpresa}><Traco nome="dado" t={44} /><b>Surpresa</b><small>Sorteia o mar e liga tudo</small></button>
+      </div>
+      <p className="nota">{meu ? `Mapa desenhado por você, com as regras de ${MAPAS[tema].nome}.` : MAPAS[tema].regra || MAPAS[tema].resumo}</p>
+      {!meu && (
+        <>
+          <b id="rotulo-tamanho">Tamanho do mar</b>
+          <div className="portes" role="radiogroup" aria-labelledby="rotulo-tamanho">
+            {Object.entries(TAMANHOS).map(([k, t]) => {
+              const [de, ate] = t.capitaes;
+              return (
+                <button key={k} type="button" role="radio" data-tamanho={k} aria-checked={(v.tamanho || (lugares === 2 ? 'pequeno' : 'medio')) === k}
+                  onClick={() => set({ tamanho: k, meta: (MODOS[v.modo]?.meta ?? 10) + t.metaExtra })}>
+                  <Silhueta placas={t.placas} /><b>{t.nome}</b><small>{lugares < de ? 'sobra mar' : lugares > ate ? 'fica apertado' : `${de} a ${ate} capitães`}</small>
+                </button>
+              );
+            })}
+          </div>
+          <p className="nota">Mar maior tem mais ilhas e tesouros, e pede mais pontos.</p>
+        </>
+      )}
+      <b>Temperos</b>
+      <div className="temperos">{LIGAS.map(([k, nome, texto, arte]) => (
+        <label key={k} className={k}><span className="quadrinho" aria-hidden="true">{arte}</span><span><b>{nome}</b><small>{texto}</small></span><input type="checkbox" checked={Boolean(v[k])} onChange={(e) => set({ [k]: e.target.checked })} /></label>
+      ))}</div>
+    </section>
+  );
+}
+
+/** Opções comuns às partidas locais e às salas online. */
+export const Opcoes = ({ v, mudar, turno }) => <><ComoJogar v={v} mudar={mudar} turno={turno} /><QualMar v={v} mudar={mudar} /></>;
 
 export function Nova() {
   const ir = useNavigate();
@@ -49,6 +128,7 @@ export function Nova() {
     { nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, tipo: 'gente' },
     ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: 'gente' } : { nome, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: '2' })),
   ]);
+  const [trocando, setTrocando] = useState(null); // lugar que está escolhendo retrato
   const [erro, setErro] = useState('');
   const [salva] = useState(partidaSalva);
   const muda = (i, x) => setLugares(lugares.map((l, k) => (k === i ? { ...l, ...x } : l)));
@@ -62,29 +142,44 @@ export function Nova() {
     try { comecar({ modo: v.modo, jogadores: js, meta: Math.min(25, Math.max(5, v.meta || 10)), minutos: v.minutos, mapa, desenho, tamanho, capitaes, eventos, missoes }); ir('/partida', { state: { nova: Date.now() } }); } catch (x) { setErro(x.message); }
   };
   return (
-    <main className="pagina estreita">
+    <main className="pagina montar">
       <h1>Montar partida</h1>
       {salva && <p className="destaque-linha">Você tem uma partida pela metade. Começar outra apaga essa. <Link to="/partida">Continuar a partida</Link></p>}
       <form onSubmit={jogar}>
-        <Opcoes v={v} mudar={setV} />
-        <h2>Tripulação</h2>
-        <ol className="lugares">
-          {lugares.slice(0, v.vagas).map((l, i) => (
-            <li key={i}>
-              <button type="button" className="limpo" aria-label={`Trocar o rosto de ${l.nome}`} onClick={() => muda(i, { avatar: (l.avatar + 1) % QTD_ROSTOS })}><Rosto n={l.avatar} cor={CORES[i].hex} t={44} /></button>
-              <span className="com-dado"><input aria-label={`Nome do capitão ${i + 1}`} value={l.nome} maxLength={24} onChange={(e) => muda(i, { nome: e.target.value })} /><SorteiaNome de={`o capitão ${i + 1}`} mudar={(nome) => muda(i, { nome })} /></span>
-              <select aria-label={`Quem controla ${l.nome}`} value={l.tipo} onChange={(e) => muda(i, { tipo: e.target.value })}>
-                <option value="gente">Pessoa</option>{Object.entries(NIVEIS).map(([n, t]) => <option key={n} value={n}>IA {t}</option>)}
-              </select>
-              {MODOS[v.modo].equipes > 0 && <small>Equipe {(i % MODOS[v.modo].equipes) + 1}</small>}
-              {v.capitaes && <EscolhaCapitao de={l.nome} valor={l.capitao} mudar={(capitao) => muda(i, { capitao })} />}
-            </li>
-          ))}
-        </ol>
-        {erro && <p className="aviso" role="alert">{erro}</p>}
-        <button className="forte" type="submit">Zarpar</button>
+        <div>
+          <ComoJogar v={v} mudar={setV} rostos={lugares.map((l) => l.avatar)} />
+          <section className="escolha">
+            <h2>Tripulação</h2>
+            <ol className="convoca">
+              {lugares.slice(0, v.vagas).map((l, i) => (
+                <li key={i} style={{ '--cor': CORES[i].hex }}>
+                  <button type="button" className="limpo retrato" aria-label={`Trocar o rosto de ${l.nome}`} onClick={() => setTrocando(i)}><Figura n={l.avatar} /><span aria-hidden="true">Trocar</span></button>
+                  {MODOS[v.modo].equipes > 0 && <b className="equipe">Equipe {(i % MODOS[v.modo].equipes) + 1}</b>}
+                  <span className="com-dado"><input aria-label={`Nome do capitão ${i + 1}`} value={l.nome} maxLength={24} onChange={(e) => muda(i, { nome: e.target.value })} /><SorteiaNome de={`o capitão ${i + 1}`} mudar={(nome) => muda(i, { nome })} /></span>
+                  <select aria-label={`Quem controla ${l.nome}`} value={l.tipo} onChange={(e) => muda(i, { tipo: e.target.value })}>
+                    <option value="gente">Pessoa</option>{Object.entries(NIVEIS).map(([n, t]) => <option key={n} value={n}>IA {t}</option>)}
+                  </select>
+                  {v.capitaes && <EscolhaCapitao de={l.nome} valor={l.capitao} mudar={(capitao) => muda(i, { capitao })} />}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+        <QualMar v={v} mudar={setV} />
+        <div className="zarpar">
+          <p><b>{v.vagas} capitães, {MODOS[v.modo].nome.toLowerCase()}</b><small>{[MAPAS[v.mapa].nome, resumoVariedade({ ...v, mapa: null, tamanho: v.tamanho || (v.vagas === 2 ? 'pequeno' : 'medio') })].filter(Boolean).join(', ')}. Vence quem fizer {v.meta} pontos.</small></p>
+          <button className="forte" type="submit">Zarpar</button>
+          {erro && <p className="aviso" role="alert">{erro}</p>}
+        </div>
       </form>
       <p className="nota">Quer outro mar? <Link to="/editor">Desenhe seu mapa</Link> ou siga a <Link to="/campanha">campanha</Link>.</p>
+      {trocando != null && (
+        <Janela titulo="Quem vai no leme?" className="larga" fechar={() => setTrocando(null)}>
+          <div className="elenco" role="radiogroup" aria-label="Retrato">{NOME_ROSTO.map((nome, n) => (
+            <button key={nome} type="button" role="radio" aria-checked={lugares[trocando].avatar === n} onClick={() => { muda(trocando, { avatar: n }); setTrocando(null); }}><Figura n={n} /><b>{nome}</b></button>
+          ))}</div>
+        </Janela>
+      )}
     </main>
   );
 }

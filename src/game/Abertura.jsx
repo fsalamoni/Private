@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { AmbientLight, DirectionalLight, Fog, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { Logotipo } from './capa.jsx';
 import { criarNavio } from './navio3d.js';
 import { musica } from './som.js';
 
@@ -82,11 +83,10 @@ export default function Abertura({ aoFim }) {
       <i className="sol" aria-hidden="true" />
       <canvas ref={ref} aria-hidden="true" />
       <div className="letreiro">
-        <p>De 2 a 6 capitães</p>
-        <h1>Maré de Saque</h1>
+        <h1><Logotipo /></h1>
         <p>Conquiste ilhas. Afunde rivais. Enterre ouro.</p>
       </div>
-      <button type="button" className="forte" autoFocus onClick={aoFim}>Pular abertura</button>
+      <button type="button" autoFocus onClick={aoFim}>Pular abertura</button>
     </div>
   );
 }

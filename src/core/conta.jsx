@@ -1,7 +1,10 @@
 /** Conta e perfil. O perfil (perfis/{uid}) é público e não guarda e-mail. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Carregando } from '../game/pecas.jsx';
+import { Vazio } from '../game/visuais.jsx';
 import { conectar } from './firebase.js';
+import { tituloDe } from './titulos.js';
 
 const Ctx = createContext(null);
 export const useConta = () => useContext(Ctx);
@@ -68,18 +71,18 @@ export function ProvedorConta({ children }) {
 export function Exige({ children, admin }) {
   const { fb, pessoa, perfil, nivel, carregando } = useConta();
   const local = useLocation();
-  if (carregando) return <main className="pagina"><p>Abrindo o porto…</p></main>;
+  if (carregando) return <main><Carregando>Abrindo o porto…</Carregando></main>;
   if (!fb) {
     return (
-      <main className="pagina estreita"><h1>O modo online ainda não está ligado aqui</h1>
-        <p>Esta cópia do jogo não está conectada ao servidor. Você pode jogar contra a IA ou em turma no mesmo aparelho.</p>
-        <Link className="botao forte" to="/nova">Jogar agora</Link></main>
+      <main className="pagina estreita"><h1>{tituloDe(local.pathname).split(' |')[0]}</h1>
+        <Vazio figura={6} como="h2" titulo="O farol online está apagado"><p>Esta cópia do jogo não está conectada ao servidor. Você pode jogar contra a IA ou em turma no mesmo aparelho.</p>
+          <Link className="botao forte" to="/nova">Jogar agora</Link></Vazio></main>
     );
   }
   if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname + local.search }} replace />;
-  if (perfil === undefined) return <main className="pagina"><p>Buscando seu perfil…</p></main>;
+  if (perfil === undefined) return <main><Carregando>Buscando seu perfil…</Carregando></main>;
   if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname + local.search }} replace />;
-  if (admin && nivel === undefined) return <main className="pagina"><p>Abrindo o porto…</p></main>;
-  if (admin && !nivel) return <main className="pagina estreita"><h1>Área restrita</h1><p>Só administradores entram aqui.</p><Link to="/">Voltar ao início</Link></main>;
+  if (admin && nivel === undefined) return <main><Carregando>Abrindo o porto…</Carregando></main>;
+  if (admin && !nivel) return <main className="pagina estreita"><Vazio figura={12} como="h1" titulo="Área restrita"><p>Só administradores entram aqui.</p><Link className="botao" to="/">Voltar ao início</Link></Vazio></main>;
   return children;
 }

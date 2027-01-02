@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAcao, useAmigos } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
-import { conquistasDe } from '../engine/premios.js';
-import { Janela, Rosto } from '../game/pecas.jsx';
-import { Bandeira } from '../game/visuais.jsx';
+import { CONQUISTAS, conquistasDe } from '../engine/premios.js';
+import { Carregando, Janela, Regua } from '../game/pecas.jsx';
+import { Bandeira, Cartaz, Cera, Vazio } from '../game/visuais.jsx';
 
 const MOTIVOS = ['Ofendeu alguém na conversa', 'Nome ou lema impróprio', 'Abandona partidas de propósito', 'Combina resultado com outra pessoa'];
 
@@ -42,16 +42,23 @@ export function Denunciar({ alvo, partida = '', fechar }) {
   );
 }
 
-/** Números online de um perfil, iguais no perfil próprio e no público. */
+/** Números online de um perfil, iguais no perfil próprio e no público. A régua de cada um vai até a próxima conquista. */
 export function Numeros({ p }) {
   const jogos = p.disputadas || 0;
+  const parte = jogos ? (p.vitorias || 0) / jogos : 0;
+  const linha = (nome, n, feito) => {
+    const tem = p.feitos?.[feito] || 0;
+    const alvos = CONQUISTAS.filter((c) => c.feito === feito);
+    const c = alvos.find((x) => tem < x.alvo) || alvos.at(-1);
+    return <div><dt>{nome}</dt><dd><b>{n}</b><Regua n={(tem / c.alvo) * 10} de={10} rotulo={`${Math.min(tem, c.alvo)} de ${c.alvo}`} /><small>{tem < c.alvo ? `${c.alvo - tem} para "${c.nome}"` : `Passou de "${c.nome}"`}</small></dd></div>;
+  };
   return (
-    <dl className="numeros">
-      <div><dt>Partidas com pessoas</dt><dd>{jogos}</dd></div>
-      <div><dt>Vitórias</dt><dd>{p.vitorias || 0}</dd></div>
-      <div><dt>Aproveitamento</dt><dd>{jogos ? `${Math.round(((p.vitorias || 0) / jogos) * 100)}%` : '–'}</dd></div>
-      <div><dt>Navios afundados</dt><dd>{p.feitos?.afundados || 0}</dd></div>
-      <div><dt>Ilhas conquistadas</dt><dd>{p.feitos?.ilhas || 0}</dd></div>
+    <dl className="medidas">
+      {linha('Partidas com pessoas', jogos, 'partidas')}
+      {linha('Vitórias', p.vitorias || 0, 'vitorias')}
+      <div><dt>Aproveitamento</dt><dd><b>{jogos ? `${Math.round(parte * 100)}%` : '–'}</b><Regua n={parte * 10} de={10} rotulo={`${Math.round(parte * 100)} de 100`} /><small>das partidas até o fim</small></dd></div>
+      {linha('Navios afundados', p.feitos?.afundados || 0, 'afundados')}
+      {linha('Ilhas conquistadas', p.feitos?.ilhas || 0, 'ilhas')}
     </dl>
   );
 }
@@ -63,14 +70,15 @@ function Tela({ id }) {
   const [p, setP] = useState(undefined);
   const [denunciando, setDenunciando] = useState(false);
   useEffect(() => { fb.F.getDoc(fb.F.doc(fb.db, 'perfis', id)).then((d) => setP(d.data() || null), () => setP(null)); }, [fb, id]);
-  if (p === undefined) return <main className="pagina estreita"><p>Procurando o capitão…</p></main>;
-  if (!p) return <main className="pagina estreita"><h1>Capitão não encontrado</h1><p>A conta foi excluída ou o endereço está errado.</p><Link to="/ranking">Ver ranking</Link></main>;
+  if (p === undefined) return <main><Carregando>Procurando o capitão…</Carregando></main>;
+  if (!p) return <main className="pagina estreita"><Vazio figura={9} como="h1" titulo="Capitão não encontrado"><p>A conta foi excluída ou o endereço está errado.</p><Link className="botao" to="/ranking">Ver ranking</Link></Vazio></main>;
   const r = amigos?.find((a) => a.uid === id);
   const feitas = conquistasDe(p.feitos);
   const pedir = (acao) => fazer(() => fb.partida({ op: 'amizade', uid: id, acao }));
   return (
-    <main className="pagina estreita">
-      <div className="capitao-ficha"><Rosto n={p.avatar} t={84} /><div><h1>{p.nome}</h1>{p.lema && <p>“{p.lema}”</p>}</div><Bandeira visual={p.visual} t={48} /></div>
+    <main className="pagina com-cartaz">
+      <section><Cartaz n={p.avatar} nome={p.nome} como="h1" premio={`${p.vitorias || 0} ${p.vitorias === 1 ? 'vitória' : 'vitórias'}`}>{p.lema && <p>“{p.lema}”</p>}<Bandeira visual={p.visual} t={44} /></Cartaz></section>
+      <div>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {id === uid ? <p>É assim que os outros veem você. <Link to="/perfil">Mudar meu perfil</Link></p> : (
         <div className="botoes">
@@ -79,9 +87,11 @@ function Tela({ id }) {
           <button type="button" onClick={() => setDenunciando(true)}>Denunciar</button>
         </div>
       )}
+      <h2>Números</h2>
       <Numeros p={p} />
       <h2>Conquistas</h2>
-      {feitas.length ? <ul className="etiquetas">{feitas.map((c) => <li key={c.id} className="etiqueta" title={c.texto}>{c.nome}</li>)}</ul> : <p>Nenhuma conquista online ainda.</p>}
+      {feitas.length ? <ul className="lacres">{feitas.map((c) => <li key={c.id}><Cera id={c.id} t={72} /><b>{c.nome}</b><small>{c.texto}</small></li>)}</ul> : <p>Nenhuma conquista online ainda.</p>}
+      </div>
       {denunciando && <Denunciar alvo={{ id, nome: p.nome }} fechar={() => setDenunciando(false)} />}
     </main>
   );

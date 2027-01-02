@@ -1,0 +1,6 @@
+/* Letras do jogo, servidas daqui. Só o arquivo latino de cada peso usado (cerca de 85 KB no total). */
+@font-face { font-family: Almendra; font-weight: 700; font-display: swap; src: url('@fontsource/almendra/files/almendra-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+20-24, U+26-2F, U+3A-FF, U+2013-2014, U+2018-201D; } /* sem algarismos nem %: o "1" dela parece "I" */
+@font-face { font-family: 'Alegreya Sans'; font-weight: 400; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 400; font-style: italic; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; font-display: swap; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2'); }

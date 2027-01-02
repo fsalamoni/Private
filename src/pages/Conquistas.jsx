@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { feitosLocais, lembrar, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { BANDEIRAS, CONQUISTAS, VELAS, conquistasDe, conquistou, liberado, visualValido } from '../engine/premios.js';
-import { Amostra, Bandeira, premioDe } from '../game/visuais.jsx';
+import { Regua } from '../game/pecas.jsx';
+import { Amostra, Bandeira, Cera, premioDe } from '../game/visuais.jsx';
 
 const nomeDe = (id) => CONQUISTAS.find((c) => c.id === id).nome;
 
@@ -15,7 +16,7 @@ function Escolha({ titulo, lista, atual, feitos, escolher, desenhar }) {
         const livre = liberado(x, feitos);
         return (
           <button key={id} type="button" role="radio" aria-checked={atual === id} disabled={!livre} onClick={() => escolher(id)}>
-            {desenhar(id)}<span>{x.nome}</span>{!livre && <small>Ganhe "{nomeDe(x.pede)}"</small>}
+            {desenhar(id)}<span>{x.nome}</span>{atual === id ? <small>Içada</small> : !livre && <small>Ganhe "{nomeDe(x.pede)}"</small>}
           </button>
         );
       })}
@@ -51,14 +52,14 @@ export default function Conquistas() {
         : `Contam partidas suas contra a IA, neste aparelho.${fb && !uid ? ' Online, as conquistas ficam na sua conta.' : ''}`}</p>
 
       <section className="estaleiro-visual">
-        <Amostra visual={visual} t={150} />
+        <div className="doca"><Amostra visual={visual} t={260} /></div>
         <div>
           <h2>Seu navio</h2>
           {erro && <p className="aviso" role="alert">{erro}</p>}
           <h3>Vela</h3>
-          <Escolha titulo="Vela" lista={VELAS} atual={visual.vela} feitos={feitos} escolher={(vela) => mudar({ vela })} desenhar={(vela) => <Amostra visual={{ ...visual, vela }} t={52} />} />
+          <Escolha titulo="Vela" lista={VELAS} atual={visual.vela} feitos={feitos} escolher={(vela) => mudar({ vela })} desenhar={(vela) => <Amostra visual={{ ...visual, vela }} t={72} />} />
           <h3>Bandeira</h3>
-          <Escolha titulo="Bandeira" lista={BANDEIRAS} atual={visual.bandeira} feitos={feitos} escolher={(bandeira) => mudar({ bandeira })} desenhar={(bandeira) => <Bandeira visual={{ bandeira }} cor="#a5302a" t={40} />} />
+          <Escolha titulo="Bandeira" lista={BANDEIRAS} atual={visual.bandeira} feitos={feitos} escolher={(bandeira) => mudar({ bandeira })} desenhar={(bandeira) => <Bandeira visual={{ bandeira }} t={48} />} />
         </div>
       </section>
 
@@ -69,9 +70,10 @@ export default function Conquistas() {
           const premio = premioDe(c.id);
           return (
             <li key={c.id} className={conquistou(c, feitos) ? 'feita' : ''}>
-              <b>{c.nome}</b><span>{c.texto}</span>
-              {premio && <small>Libera {premio}</small>}
-              <progress value={n} max={c.alvo} aria-label={`${c.nome}: ${n} de ${c.alvo}`} /><small className="conta">{n} de {c.alvo}</small>
+              <Cera id={c.id} feito={conquistou(c, feitos)} t={86} />
+              <div><b>{c.nome}</b><p>{c.texto}</p>
+                {premio && <small>{conquistou(c, feitos) ? 'Liberou' : 'Libera'} {premio}</small>}
+                {conquistou(c, feitos) ? <strong>Conquistada</strong> : <span className="falta-pouco"><Regua n={(n / c.alvo) * 10} de={10} rotulo={`${n} de ${c.alvo}`} /><span aria-hidden="true">{n} de {c.alvo}</span></span>}</div>
             </li>
           );
         })}

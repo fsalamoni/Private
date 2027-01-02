@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Exige, useConta } from '../core/conta.jsx';
 import { montarFita } from '../engine/replay.js';
+import { Figura } from '../game/capa.jsx';
 import { fitaLocal } from '../game/fita.js';
 import { PAUSA } from '../game/local.js';
 import Mesa from '../game/Mesa.jsx';
+import { Carregando, Rosa } from '../game/pecas.jsx';
 
 const VELOCIDADES = { 1: '1×', 2: '2×', 4: '4×' };
 
@@ -47,7 +49,13 @@ function Filme({ vistas, voltar }) {
   );
 }
 
-const Vazio = ({ children }) => <main className="pagina estreita"><h1>Replay</h1>{children}</main>;
+/** Sem topo nem barra nesta rota: o aviso traz a própria saída. */
+const Vazio = ({ children }) => (
+  <main className="pagina sem-fita">
+    <div aria-hidden="true"><Rosa t={280} /><Figura n={5} /></div>
+    <section className="folha graduada"><h1>Replay</h1>{children}<Link className="botao" to="/">Voltar ao início</Link></section>
+  </main>
+);
 
 /** Cada parte vem comprimida do servidor; o navegador abre sozinho. */
 async function abrir(gz) {
@@ -73,7 +81,7 @@ function Online({ id }) {
     return () => { vivo = false; };
   }, [fb, id]);
   if (erro) return <Vazio><p className="aviso" role="alert">{erro}</p><Link to="/salas">Ver salas</Link></Vazio>;
-  if (!vistas) return <Vazio><p>Rebobinando a partida…</p></Vazio>;
+  if (!vistas) return <main><Carregando>Rebobinando a partida…</Carregando></main>;
   if (!vistas.length) return <Vazio><p>Esta partida não tem replay gravado.</p><Link to="/salas">Ver salas</Link></Vazio>;
   return <Filme vistas={vistas} voltar={() => ir('/salas')} />;
 }

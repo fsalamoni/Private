@@ -5,13 +5,15 @@ import { NoAparelho } from '../core/avisos.jsx';
 import { useConta } from '../core/conta.jsx';
 import { daParaInstalar, instalar } from '../core/instalar.js';
 import { esquecerFita } from '../game/fita.js';
-import { Janela } from '../game/pecas.jsx';
+import { Icone, Janela, Traco } from '../game/pecas.jsx';
 import { ajustar, querCalma, useAjustes } from '../game/som.js';
 
+/** Grupo de ajustes: título com medalhão e uma placa por assunto. */
+const Grupo = ({ nome, icone, children }) => <section><h3><Traco nome={icone} />{nome}</h3>{children}</section>;
 const TEXTO = { normal: 'Normal', grande: 'Grande', maior: 'Maior' };
 
 /** Os mesmos controles na página e na janela de Ajustes da mesa. */
-export function Controles() {
+export function Controles({ children }) {
   const gosto = useAjustes();
   const caixa = (k, t, nota) => (
     <label key={k} className="marcar"><input type="checkbox" checked={Boolean(gosto[k])} onChange={(e) => ajustar({ [k]: e.target.checked })} /><span>{t}{nota && <small>{nota}</small>}</span></label>
@@ -22,20 +24,22 @@ export function Controles() {
     : caixa(k, t, nota));
   return (
     <div className="controles">
-      <section><h3>Som</h3>
-        {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</section>
-      <section><h3>Imagem</h3>
-        {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}</section>
-      <section><h3>Animações</h3>
+      <Grupo nome="Som" icone="tripulacao">
+        {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</Grupo>
+      <Grupo nome="Imagem" icone="luneta">
+        {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}</Grupo>
+      <Grupo nome="Animações" icone="sabres">
         <p className="nota">Menos movimento desliga todas de uma vez; dos vídeos, sobra só a imagem parada do fim da partida.</p>
         {anima('cartas', 'Cartas chegando à mão')}
         {anima('cena', 'Batalhas e efeitos na cena 3D', 'Tiros, abordagem e avaria das batalhas, piratas comemorando e câmera que se aproxima.')}
         {caixa('videos', 'Vídeos das situações', querCalma() ? 'Com menos movimento, só aparece a imagem parada do fim da partida. Desmarque para não ver nem ela.' : 'Clipes de 5 segundos no fim da partida e na primeira vez de cada situação sua: canhões, avaria, abordagem, naufrágio, conquista, tesouro e tempestade. Um toque pula.')}
-        {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</section>
-      <section><h3>Leitura</h3>
-        <div className="escolhas" role="radiogroup" aria-label="Tamanho da letra">{Object.entries(TEXTO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={gosto.texto === k} onClick={() => ajustar({ texto: k })}>{t}</button>)}</div>
+        {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</Grupo>
+      <Grupo nome="Leitura" icone="livro">
+        <div className="escolhas letras-tamanho" role="radiogroup" aria-label="Tamanho da letra">{Object.entries(TEXTO).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={gosto.texto === k} onClick={() => ajustar({ texto: k })}><b aria-hidden="true">Aa</b>{t}</button>)}</div>
         {caixa('contraste', 'Mais contraste', 'Textos e contornos mais fortes.')}
-        {caixa('marcas', 'Número em cada navio e ilha', 'Ajuda quem confunde cores a ver de quem é.')}</section>
+        {caixa('marcas', 'Número em cada navio e ilha', 'Ajuda quem confunde cores a ver de quem é.')}
+        <div className="amostra folha"><span className="amostra-navio"><Icone nome="navio" t={56} />{gosto.marcas && <b>2</b>}</span><p><b>Fica assim</b> O vento virou. É a sua vez de jogar.</p></div></Grupo>
+      {children}
     </div>
   );
 }
@@ -57,16 +61,17 @@ export default function Ajustes() {
     window.location.reload();
   };
   return (
-    <main className="pagina estreita">
+    <main className="pagina ajustes">
       <h1>Ajustes</h1>
       <p>Valem neste aparelho, com ou sem conta.</p>
-      <Controles />
-      <h2>Avisos</h2>
-      {perfil ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>Entre na sua conta</Link> para receber aviso quando for a sua vez.</p>}
-      <h2>Instalar</h2><Instalar />
-      <h2>Dados neste aparelho</h2>
+      <Controles>
+      <Grupo nome="Avisos" icone="bandeira">
+      {perfil ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>Entre na sua conta</Link> para receber aviso quando for a sua vez.</p>}</Grupo>
+      <Grupo nome="Instalar" icone="leme"><Instalar /></Grupo>
+      <Grupo nome="Dados neste aparelho" icone="chave">
       <p>A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas sem conta ficam guardados só aqui.</p>
-      <button type="button" onClick={() => setLimpar(true)}>Apagar dados deste aparelho</button>
+      <button type="button" className="perigo" onClick={() => setLimpar(true)}>Apagar dados deste aparelho</button></Grupo>
+      </Controles>
       {limpar && <Janela titulo="Apagar dados deste aparelho" fechar={() => setLimpar(false)}>
         <p>Somem a partida salva, a campanha, seus mapas, as conquistas sem conta e estes ajustes. Sua conta online não muda. Não tem volta.</p>
         <div className="botoes"><button type="button" onClick={() => setLimpar(false)}>Cancelar</button><button type="button" className="perigo" onClick={apagar}>Apagar tudo daqui</button></div></Janela>}

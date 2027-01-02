@@ -5,9 +5,9 @@ import { compartilhar, useAcao, useAmigos } from '../core/amigos.jsx';
 import { lembrado, lembrar } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
-import { Icone, Janela, Rosto } from '../game/pecas.jsx';
+import { Janela, Traco } from '../game/pecas.jsx';
 import { EscolhaCapitao, FichaCapitao, resumoVariedade } from '../game/Variedade.jsx';
-import { Bandeira } from '../game/visuais.jsx';
+import { Bandeira, Busto } from '../game/visuais.jsx';
 import { Denunciar } from './Capitao.jsx';
 import { NIVEIS, Opcoes } from './Local.jsx';
 
@@ -17,6 +17,16 @@ const ritmo = (p) => (p.tempoTurno >= 86400 ? 'por turnos, 1 dia por jogada' : `
 
 /** As regras da sala em uma linha, iguais na lista e na espera. */
 export const regrasDaSala = (p) => `${MODOS[p.modo].nome}, até ${p.meta} pontos, ${ritmo(p)}${p.minutos ? `, partida de ${p.minutos} minutos` : ''}${resumoVariedade(p) && `, com ${resumoVariedade(p)}`}`;
+
+/** O código da sala ou do torneio em uma folha, com o botão de chamar gente. */
+export const Codigo = ({ codigo, copiou, enviar }) => <div className="codigo folha graduada"><span>Código</span><b>{codigo}</b><button type="button" onClick={enviar}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>;
+
+/** A tripulação sentada, sem os comandos: para quem ainda não entrou. */
+export const Assentos = ({ p }) => (
+  <ol className="lugares embarcados">{Array.from({ length: p.vagas }, (_, i) => p.assentos[i]).map((a, i) => (a
+    ? <li key={a.id} style={{ '--cor': HEX[a.cor] }}><span className="cadeira"><Busto n={a.avatar} /></span><span className="cracha"><b>{a.nome}</b></span></li>
+    : <li key={i} className="vago"><span className="cadeira"><Traco nome="chapeu" t={56} /></span><span className="cracha">Lugar vago</span></li>))}</ol>
+);
 
 // ------------------------------------------------------------ conversa
 
@@ -78,8 +88,8 @@ function Chamar({ p, id }) {
       <h2>Chamar amigos</h2>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {livres.length ? (
-        <ul className="salas">{livres.map((a) => (
-          <li key={a.uid}><Rosto n={a.perfil.avatar} t={36} /><div><b>{a.perfil.nome}</b></div><Bandeira visual={a.perfil.visual} t={24} />
+        <ul className="postos">{livres.map((a) => (
+          <li key={a.uid}><Busto n={a.perfil.avatar} /><div><b>{a.perfil.nome}</b></div><Bandeira visual={a.perfil.visual} t={24} />
             {p.convidados?.includes(a.uid) ? <small>Convite enviado</small> : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'convidar', id, uid: a.uid }))}>Chamar</button>}</li>
         ))}</ul>
       ) : <p>Nenhum amigo livre para chamar. <Link to="/amigos">Adicione amigos</Link> e eles aparecem aqui.</p>}
@@ -138,15 +148,16 @@ export function Espera({ p, id, recados }) {
   const copiar = async () => setCopiou(await compartilhar(`Vem jogar Maré de Saque! Código da sala: ${p.codigo}`, `${window.location.origin}/salas?codigo=${p.codigo}`));
   const completar = () => fazer(async () => { for (let i = 0; i < falta; i += 1) await fb.partida({ op: 'robo', id, nivel: 2 }); });
   return (
-    <main className="pagina estreita com-acao">
-      <h1>{p.nome}</h1>
-      <p>{regrasDaSala(p)}. {p.publica ? 'Sala aberta a todos.' : 'Sala privada, só com código ou convite.'} {dono && <button type="button" className="limpo link" onClick={() => setAberta('regras')}>Mudar regras</button>}</p>
-      <div className="codigo"><span>Código</span><b>{p.codigo}</b><button type="button" onClick={copiar}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>
-      <ol className="lugares sala">
+    <main className="pagina espera">
+      <header><h1>{p.nome}</h1>
+      <p>{regrasDaSala(p)}. {p.publica ? 'Sala aberta a todos.' : 'Sala privada, só com código ou convite.'} {dono && <button type="button" className="limpo link" onClick={() => setAberta('regras')}>Mudar regras</button>}</p></header>
+      <Codigo codigo={p.codigo} copiou={copiou} enviar={copiar} />
+      <div className="conves-espera">
+      <ol className="lugares sala embarcados">
         {p.assentos.map((a, i) => (
-          <li key={a.id}><Rosto n={a.avatar} cor={HEX[a.cor]} t={44} />
-            <span><b>{a.id === uid ? `${a.nome} (você)` : a.nome}</b><small>{[equipes && `Equipe ${(i % equipes) + 1}`, a.ia && `IA ${NIVEIS[a.nivel]}`, a.id === p.dono && 'comanda a sala'].filter(Boolean).join(', ')}</small></span>
-            <span className="fileira">
+          <li key={a.id} className={a.id === uid ? 'voce' : ''} style={{ '--cor': HEX[a.cor] }}><span className="cadeira"><Busto n={a.avatar} /></span>
+            <span className="cracha"><b>{a.id === uid ? `${a.nome} (você)` : a.nome}</b><small>{[equipes && `Equipe ${(i % equipes) + 1}`, a.ia && `IA ${NIVEIS[a.nivel]}`, a.id === p.dono && 'comanda a sala'].filter(Boolean).join(', ')}</small></span>
+            <span className="fileira canto">
               {dono && equipes > 0 && i > 0 && <button type="button" className="mini" aria-label={`Trocar ${a.nome} de equipe com ${p.assentos[i - 1].nome}`} title="Trocar de equipe" disabled={ocupado} onClick={() => op('subir', { pessoa: a.id })}>↑</button>}
               {a.ia ? dono && <button type="button" className="mini" aria-label={`Tirar ${a.nome}`} disabled={ocupado} onClick={() => op('robo', { remover: a.id })}>×</button>
                 : a.id !== uid && <button type="button" className="mini" aria-label={`Opções de ${a.nome}`} onClick={() => setAberta(a)}>⋯</button>}
@@ -155,7 +166,7 @@ export function Espera({ p, id, recados }) {
             {p.capitaes && (a.id === uid ? <EscolhaCapitao de="você" valor={a.capitao} disabled={ocupado} mudar={(capitao) => op('capitao', { capitao })} />
               : <span className="capitao">{a.capitao ? <FichaCapitao id={a.capitao} /> : <small>Capitão sorteado na largada</small>}</span>)}</li>
         ))}
-        {Array.from({ length: falta }, (_, i) => <li key={`v${i}`} className="vago"><Icone nome="navio" t={40} /><span>Lugar vago</span>
+        {Array.from({ length: falta }, (_, i) => <li key={`v${i}`} className="vago">{dono && i === 0 ? null : <span className="cadeira"><Traco nome="chapeu" t={56} /></span>}<span className="cracha">{dono && i === 0 ? 'Lugar vago: chame alguém ou ponha uma IA' : 'Lugar vago'}</span>
           {dono && i === 0 && <span className="fileira">{Object.entries(NIVEIS).map(([n, t]) => <button key={n} type="button" disabled={ocupado} onClick={() => op('robo', { nivel: Number(n) })}>IA {t}</button>)}</span>}</li>)}
       </ol>
       {erro && !aberta && <p className="aviso" role="alert">{erro}</p>}
@@ -180,8 +191,9 @@ export function Espera({ p, id, recados }) {
           </>
         )}
       </div>
-      {falta > 0 && <Chamar p={p} id={id} />}
-      <h2>Conversa</h2><Conversa id={id} assentos={p.assentos} recados={recados} />
+      </div>
+      <aside>{falta > 0 && <Chamar p={p} id={id} />}
+      <h2>Conversa</h2><Conversa id={id} assentos={p.assentos} recados={recados} /></aside>
       {aberta === 'regras' && <MudarRegras p={p} op={op} ocupado={ocupado} erro={erro} fechar={() => setAberta(null)} />}
       {aberta?.id && <OpcoesDe a={aberta} p={p} id={id} dono={dono} op={op} ocupado={ocupado} fechar={() => setAberta(null)} />}
     </main>

@@ -4,8 +4,9 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { soltarAparelho } from '../core/avisos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
-import { NOME_ROSTO, QTD_ROSTOS, Rosto } from '../game/pecas.jsx';
+import { Carregando, NOME_ROSTO, QTD_ROSTOS, Rosa, Rosto } from '../game/pecas.jsx';
 import { SorteiaNome } from '../game/Variedade.jsx';
+import { Busto, Cartaz, Vazio } from '../game/visuais.jsx';
 import { Numeros } from './Capitao.jsx';
 
 /** Por que a conta foi pedida, conforme a página de onde a pessoa veio. */
@@ -25,20 +26,26 @@ function Entrar() {
   const fazer = async (f) => { setErro(''); setMsg(''); setOcupado(true); try { await f(); } catch (e) { setErro(e.message); } finally { setOcupado(false); } };
   if (!c.carregando && !c.fb) return <Exige />;
   return (
-    <main className="pagina estreita">
+    <main className="pagina"><div className="entrada folha graduada">
+      <span className="entrada-arte" aria-hidden="true"><Rosa t={300} /><Busto n={criando ? 1 : 5} /></span>
+      <div>
       <h1>{criando ? 'Criar conta' : 'Entrar'}</h1>
       <p>{PORQUE.find(([re]) => re.test(de))?.[1] || 'A conta serve para salas online, torneios e ranking.'} Contra a IA você <Link to="/nova">joga sem conta</Link>.</p>
-      <button type="button" className="forte" disabled={ocupado || !c.fb} onClick={() => fazer(c.google)}>Continuar com Google</button>
+      <button type="button" disabled={ocupado || !c.fb} onClick={() => fazer(c.google)}>
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285f4" d="M46 24.500c0-1.600-.1-3.100-.4-4.500H24v9h12.400c-.6 2.900-2.200 5.300-4.600 7v5.800h7.500C43.700 37.700 46 31.700 46 24.500z" /><path fill="#34a853" d="M24 47c6.200 0 11.400-2 15.200-5.500l-7.500-5.800c-2 1.400-4.700 2.200-7.700 2.200-6 0-11-4-12.800-9.400H3.500v6C7.300 42 15 47 24 47z" /><path fill="#fbbc05" d="M11.200 28.500a13.800 13.800 0 0 1 0-9v-6H3.500a23 23 0 0 0 0 21z" /><path fill="#ea4335" d="M24 10.100c3.400 0 6.400 1.200 8.800 3.400l6.600-6.600C35.400 3.200 30.200 1 24 1 15 1 7.300 6 3.500 13.500l7.700 6C13 14.100 18 10.100 24 10.100z" /></svg>
+        Continuar com Google</button>
+      <p className="ou">ou</p>
       <form onSubmit={(e) => { e.preventDefault(); fazer(() => (criando ? c.criar(email, senha) : c.entrar(email, senha))); }}>
         <label>E-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label>Senha{criando && <small> (6 letras ou números, no mínimo)</small>}<input type={ver ? 'text' : 'password'} required minLength={6} autoComplete={criando ? 'new-password' : 'current-password'} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
         <label className="marcar pequeno"><input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} /> Mostrar a senha</label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
-        <button type="submit" disabled={ocupado || !c.fb}>{criando ? 'Criar conta' : 'Entrar'}</button>
+        <button type="submit" className="forte" disabled={ocupado || !c.fb}>{criando ? 'Criar conta' : 'Entrar'}</button>
       </form>
-      <p><button type="button" className="limpo link" onClick={() => { setCriando(!criando); setErro(''); }}>{criando ? 'Já tenho conta' : 'Criar conta com e-mail'}</button>{' '}
+      <p className="entrada-saidas"><button type="button" className="limpo link" onClick={() => { setCriando(!criando); setErro(''); }}>{criando ? 'Já tenho conta' : 'Criar conta com e-mail'}</button>{' '}
         {!criando && <button type="button" className="limpo link" onClick={() => (email ? fazer(async () => { await c.esqueci(email); setMsg('Se houver conta com esse e-mail, o link para trocar a senha chega em instantes.'); }) : setErro('Digite seu e-mail no campo acima primeiro.'))}>Esqueci a senha</button>}</p>
       <p className="nota">Ao entrar, você concorda com a <Link to="/privacidade">política de privacidade</Link>.</p>
+      </div></div>
     </main>
   );
 }
@@ -55,13 +62,13 @@ function Historico() {
     getDocs(query(collection(fb.db, 'partidas'), where('membros', 'array-contains', uid), where('status', '==', 'fim'), orderBy('atualizadaEm', 'desc'), limit(quantas)))
       .then((s) => setLista(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => setLista([]));
   }, [fb, uid, quantas]);
-  if (!lista) return <p>Buscando partidas…</p>;
-  if (!lista.length) return <p>Nenhuma partida online terminada nos últimos 30 dias. <Link to="/salas">Jogar agora</Link></p>;
+  if (!lista) return <Carregando>Buscando partidas…</Carregando>;
+  if (!lista.length) return <Vazio figura={6} titulo="O diário está em branco"><p>Nenhuma partida online terminada nos últimos 30 dias.</p><Link className="botao" to="/salas">Jogar agora</Link></Vazio>;
   return (
     <>
-      <ul className="salas">{lista.map((p) => (
-        <li key={p.id}><div><b>{p.vencedores.includes(uid) ? 'Vitória' : p.vencedores.length ? 'Derrota' : 'Encerrada'} em {p.nome}</b><small>{MODOS[p.modo].nome}, {p.atualizadaEm?.toDate().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</small></div>
-          <span className="rostos" role="img" aria-label={p.assentos.map((a) => a.nome).join(', ')}>{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={28} />)}</span>
+      <ul className="mesas">{lista.map((p) => (
+        <li key={p.id}><span className={`etiqueta ${p.vencedores.includes(uid) ? 'boa' : p.vencedores.length ? 'ruim' : ''}`}>{p.vencedores.includes(uid) ? 'Vitória' : p.vencedores.length ? 'Derrota' : 'Encerrada'}</span><div><b>{p.nome}</b><small>{MODOS[p.modo].nome}, {p.atualizadaEm?.toDate().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</small></div>
+          <span className="assentos" role="img" aria-label={p.assentos.map((a) => a.nome).join(', ')}>{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={36} />)}</span>
           <Link className="botao" to={`/replay/${p.id}`}>Replay</Link></li>
       ))}</ul>
       {lista.length === quantas && quantas < 50 && <button type="button" onClick={() => setQuantas(50)}>Ver mais partidas</button>}
@@ -126,12 +133,14 @@ function Perfil() {
   const fechada = perfil?.situacao && perfil.situacao !== 'ativa' && !(perfil.situacaoAte < Date.now() && perfil.situacaoAte);
   const [confirmou, setConfirmou] = useState('');
   return (
-    <main className="pagina estreita">
+    <main className="pagina com-cartaz perfil">
+      <section><Cartaz n={f.avatar} nome={f.nome.trim() || 'Sem nome'} premio={perfil && `${perfil.vitorias || 0} ${perfil.vitorias === 1 ? 'vitória' : 'vitórias'}`}>{f.lema.trim() && <p>“{f.lema.trim()}”</p>}</Cartaz></section>
+      <div>
       <h1>{perfil ? 'Seu perfil' : 'Como quer ser chamado?'}</h1>
       {fechada && <Punicao perfil={perfil} />}
       {!perfil && <p>É só isso para começar. Dá para mudar quando quiser.</p>}
       <form onSubmit={salvar}>
-        <div className="escolhas rostinhos" role="radiogroup" aria-label="Retrato">{Array.from({ length: QTD_ROSTOS }, (_, i) => <button key={i} type="button" role="radio" aria-checked={f.avatar === i} aria-label={NOME_ROSTO[i]} onClick={() => setF({ ...f, avatar: i })}><Rosto n={i} t={52} /></button>)}</div>
+        <div className="figuras" role="radiogroup" aria-label="Retrato">{Array.from({ length: QTD_ROSTOS }, (_, i) => <button key={i} type="button" role="radio" aria-checked={f.avatar === i} aria-label={NOME_ROSTO[i]} onClick={() => setF({ ...f, avatar: i })}><Busto n={i} /></button>)}</div>
         <label>Nome de capitão<span className="com-dado"><input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /><SorteiaNome de="você" mudar={(nome) => setF({ ...f, nome })} /></span></label>
         <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
@@ -156,12 +165,13 @@ function Perfil() {
             <button type="button" className="perigo" disabled={excluir !== 'EXCLUIR'} onClick={async () => { try { await c.fb.excluirConta(); await c.sair(); ir('/'); } catch (e) { setErro(e.message); } }}>Excluir conta</button></details>
         </>
       )}
+      </div>
     </main>
   );
 }
 
 const Privacidade = () => (
-  <main className="pagina regras">
+  <main className="pagina"><div className="folha graduada documento">
     <h1>Privacidade</h1>
     <p>Este texto descreve o que o jogo guarda hoje. Precisa de revisão jurídica antes da abertura ao público.</p>
     <h2>O que guardamos</h2>
@@ -169,7 +179,7 @@ const Privacidade = () => (
     <h2>O que não fazemos</h2><p>Não mostramos seu e-mail a outros jogadores, não vendemos dados e não usamos anúncios.</p>
     <h2>Partida contra a IA</h2><p>Fica só no seu aparelho, com o replay e as conquistas dela.</p>
     <h2>Seus direitos</h2><p>Na página do perfil você corrige, baixa e apaga seus dados. Nos ajustes você apaga o que ficou no aparelho.</p>
-  </main>
+  </div></main>
 );
 
 export default function Contas({ tela }) {

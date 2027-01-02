@@ -1,9 +1,10 @@
 """Grava os vídeos das situações do jogo em public/videos, com os mesmos modelos do tabuleiro.
 
-  python scripts/videos/gravar.py vitoria [derrota ...] [--so 0,75,149] [--quadros PASTA]
-  python scripts/videos/gravar.py canhoes_03_brigue      # canhoes, avaria e naufragio aceitam um navio de public/modelos/navios
+  python scripts/videos/gravar.py vitoria [derrota ...] [--so 0,75,149] [--quadros PASTA] [--continua]
+  python scripts/videos/gravar.py canhoes_03_brigue      # canhoes, avaria, naufragio, kraken e estaleiro aceitam um navio de public/modelos/navios
 
 Precisa do Blender 5 (na variável BLENDER ou no PATH; opções extras em BLENDER_OPCOES) e do ffmpeg. --so grava só alguns quadros, para conferir a cena.
+--continua aproveita os quadros que já estão na PASTA, se a gravação parou no meio.
 Cada vídeo: 5 s, 960 × 540, 30 quadros por segundo, H.264 sem áudio, até 900 KB, mais o último quadro em WebP.
 """
 import os
@@ -16,6 +17,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 SAIDA = AQUI.parents[1] / 'public/videos'
 QUADROS, FPS, TETO = 150, 30, 900 * 1024
+LOTE = 10  # quadros por vez: o Blender não devolve a memória da placa de vídeo, e uma cena pesada fica lenta e cai depois de uns 20
 args = sys.argv[1:]
 
 
@@ -30,11 +32,12 @@ def opcao(nome, padrao=None):
 def no_blender():
     import bpy  # noqa: F401
     sys.dont_write_bytecode = True
-    sys.path[:0] = [str(AQUI), str(AQUI.parent / 'modelos')]
-    import cenas
+    sys.path[:0] = [str(AQUI), str(AQUI.parent / 'modelos'), str(AQUI.parent / 'cartas')]
+    import cenas as roteiro
     nome, quadros, pasta = sys.argv[sys.argv.index('--') + 1:][:3]
     cena, _, navio = nome.partition('_')
-    palco = getattr(cenas, cena)(*[navio] if navio else [])
+    if not hasattr(roteiro, cena): import eventos as roteiro  # só aqui: o acabamento das cartas mudaria as cenas antigas
+    palco = getattr(roteiro, cena)(*[navio] if navio else [])
     for q in quadros.split(','): palco.gravar(Path(pasta) / f'{nome}-{int(q):03d}.png', int(q) / FPS)
 
 
@@ -54,14 +57,19 @@ def comprimir(nome, pasta):
 
 
 def main():
+    continua = '--continua' in args
+    if continua: args.remove('--continua')
     so, pasta = opcao('--so'), opcao('--quadros')
     pasta = Path(pasta) if pasta else Path(tempfile.mkdtemp())
     pasta.mkdir(parents=True, exist_ok=True)
     blender = os.environ.get('BLENDER') or shutil.which('blender')
     for nome in args:
-        r = subprocess.run([blender, *os.environ.get('BLENDER_OPCOES', '').split(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', __file__, '--', nome, so or ','.join(map(str, range(QUADROS))), str(pasta)],
-                           capture_output=True, text=True, encoding='utf-8', errors='replace')
-        if r.returncode: sys.exit(r.stdout[-3000:] + r.stderr[-3000:])
+        falta = [int(q) for q in so.split(',')] if so else list(range(QUADROS))
+        if continua: falta = [q for q in falta if not (pasta / f'{nome}-{q:03d}.png').exists()]
+        for i in range(0, len(falta), LOTE):
+            r = subprocess.run([blender, *os.environ.get('BLENDER_OPCOES', '').split(), '--background', '--factory-startup', '--python-exit-code', '1', '--python', __file__, '--', nome, ','.join(map(str, falta[i:i + LOTE])), str(pasta)],
+                               capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+            if r.returncode: sys.exit(r.stdout[-3000:] + r.stderr[-3000:])
         if not so: comprimir(nome, pasta)
 
 

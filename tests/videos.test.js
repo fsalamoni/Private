@@ -7,7 +7,8 @@ const arquivos = readdirSync(pasta);
 const videos = arquivos.filter((a) => a.endsWith('.mp4'));
 
 test('cada vídeo tem a imagem final e cabe no celular', () => {
-  for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade', 'canhoes', 'avaria', 'naufragio', 'tesouro', 'conquista']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
+  for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade', 'canhoes', 'avaria', 'naufragio', 'tesouro', 'conquista',
+    'kraken', 'erupcao', 'tratado', 'suborno', 'missao', 'estaleiro', 'roubo', 'enterro', 'ventos', 'calmaria', 'polvora', 'patrulha', 'feira', 'generosa', 'mares']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
   const navios = readdirSync(new URL('../public/modelos/navios/', import.meta.url)).filter((a) => !a.includes('.leve.')).map((a) => a.split('.')[0]);
   for (const cena of ['canhoes', 'avaria', 'naufragio']) for (const n of navios) assert.ok(videos.includes(`${cena}_${n}.mp4`), `falta ${cena}_${n}`);
   assert.deepEqual(arquivos.filter((a) => a.endsWith('.webp')).map((a) => a.slice(0, -5)), videos.map((a) => a.slice(0, -4)));

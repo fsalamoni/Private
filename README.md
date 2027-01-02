@@ -147,10 +147,19 @@ A figura só mostra um bordo, por isso `barco.py` espelha o casco desse lado par
 | `naufragio` | Noite de lua: o navio afunda, e a tripulação escapa no bote |
 | `tesouro` | Dois piratas cavam no X, e o baú sobe da areia e se abre |
 | `conquista` | A tripulação iça a bandeira no alto da ilha |
+| `kraken` | Os braços do Kraken sobem em volta do navio e quebram o convés (acontecimento `kraken`) |
+| `erupcao` | O vulcão explode, e a escuna foge das pedras de fogo (`erupcao`) |
+| `tratado` | Dois capitães apertam as mãos, e os navios dão uma salva (`tratado`) |
+| `suborno` | Um saco de ouro muda de mão, à luz do lampião (`tratado` que vem de um suborno aceito) |
+| `missao` | O capitão ergue a caveira de ouro, e a tripulação festeja (`missao`) |
+| `estaleiro` | O navio novo desce a rampa e entra no mar (`construiu` com o item `navio`) |
+| `roubo` | O ladino leva o saco de ouro enquanto o cozinheiro descansa (`roubo`) |
+| `enterro` | O baú some na areia, e um X marca o lugar (`enterrou`) |
+| `ventos`, `calmaria`, `polvora`, `patrulha`, `feira`, `generosa`, `mares` | O evento da rodada com esse mesmo nome. A `tormenta` usa `tempestade` |
 
 `canhoes`, `avaria` e `naufragio` têm também uma versão para cada um dos oito navios das figuras: `canhoes_03_brigue`, `avaria_07_junco` e assim por diante. Só o navio da situação aparece, sempre com dois mastros, dois canhões e bandeira preta. O vídeo sem navio no nome é a reserva. Para regravar: `python scripts/videos/gravar.py canhoes_03_brigue`.
 
-As cenas ficam em `scripts/videos/cenas.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
+As cenas ficam em `scripts/videos/cenas.py` e, do `kraken` em diante, em `scripts/videos/eventos.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
 
 ```bash
 python scripts/videos/gravar.py vitoria --so 20,90,149 --quadros pasta-dos-quadros

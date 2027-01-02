@@ -28,7 +28,7 @@ export const ehConvidado = (auth) => {
   return f?.sign_in_provider === 'anonymous' && !Object.keys(f.identities || {}).length;
 };
 /** O que o convidado pode pedir: jogar na sala para onde foi chamado. O resto pede conta. */
-const DO_CONVIDADO = ['entrar', 'capitao', 'agir', 'cobrar', 'revanche', 'cor', 'lembrarDono', 'ajustar', 'subir', 'passarComando', 'robo', 'iniciar', 'visual'];
+const DO_CONVIDADO = ['entrar', 'capitao', 'agir', 'cobrar', 'voltar', 'revanche', 'cor', 'lembrarDono', 'ajustar', 'subir', 'passarComando', 'robo', 'iniciar', 'visual'];
 export const conferirConvidado = (perfil, op) => { if (perfil.convidado && !DO_CONVIDADO.includes(op)) nega('Isso pede uma conta. Crie a sua, é grátis, e continue de onde parou.', 'permission-denied'); };
 
 /** Perfil ativo de quem chama. Conta suspensa ou bloqueada não joga. */

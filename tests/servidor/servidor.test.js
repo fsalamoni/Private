@@ -80,7 +80,7 @@ test('convidado: entra só com o código, não abre sala nem faz amigos, e não 
   await setDoc(doc(cliente('gil'), 'perfis/gil'), perfil('Gil'));
   const gil = () => partidas.perfilAtivo(raiz, 'gil', true);
   for (const op of ['criar', 'rapida', 'amizade', 'convidar', 'aparelho', 'criarTorneio', 'entrarTorneio']) assert.throws(() => partidas.conferirConvidado({ convidado: true }, op), /conta/);
-  partidas.conferirConvidado({ convidado: true }, 'agir');
+  for (const op of ['agir', 'voltar']) partidas.conferirConvidado({ convidado: true }, op);
   partidas.conferirConvidado({ convidado: false }, 'criar');
 
   const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 5 });

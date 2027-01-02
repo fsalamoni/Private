@@ -353,6 +353,25 @@ def dilatar(px, voltas=14):
     px[..., :3] = cor
 
 
+def entintar(px):
+    """Passa a pintura para o traço das figuras: contorno a tinta em volta de cada folha, sombra em degraus e cor mais viva."""
+    cor, tem = px[..., :3], (px[..., 3] > 0.5).astype(np.float32)
+    def media(x, r):
+        for eixo in (0, 1): x = sum(np.roll(x, k, eixo) for k in range(-r, r + 1)) / (2 * r + 1)
+        return x
+    claro = cor.mean(2)
+    vizinho = media(claro * tem, 4) / np.maximum(media(tem, 4), 0.05)
+    risco = np.clip((vizinho - claro - 0.035) * 9, 0, 0.8)  # o que já era mais escuro que a volta vira linha
+    miolo = np.minimum.reduce([np.roll(tem, k, e) for e in (0, 1) for k in (-2, -1, 1, 2)])
+    for fig in ('casca', 'coco', 'pedra0', 'pedra1', 'pedra2'):
+        x, y, w, h = LUGAR[fig]; miolo[LADO - y - h:LADO - y, x:x + w] = 1
+    degrau = np.round(claro * 7) / 7
+    cor *= (1 + 0.55 * (degrau / np.maximum(claro, 0.04) - 1))[..., None]
+    cor[:] = cor.mean(2, keepdims=True) * (1 - 1.18) + cor * 1.18
+    k = (np.maximum(risco, 0.82 * (1 - miolo)) * tem)[..., None]
+    cor[:] = np.clip(cor * 1.1 * (1 - k) + np.array((0.11, 0.1, 0.06)) * k, 0, 1)
+
+
 def guardar(px):
     import bpy
     i = bpy.data.images.new('figuras', LADO, LADO, alpha=True); i.alpha_mode = 'CHANNEL_PACKED'
@@ -523,6 +542,7 @@ def pintar():
         x, y, w, h = LUGAR[fig]
         c = (slice(LADO - y - h, LADO - y), slice(x, x + w))
         px[c] = pedra[c]; px[c][..., 3] = 1
+    entintar(px)
     dilatar(px[:, 448:], 6)
     guardar(px)
     tmp.unlink()

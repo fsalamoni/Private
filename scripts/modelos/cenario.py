@@ -7,8 +7,8 @@ import math
 from mathutils import Matrix, Vector, noise
 
 import navio
-from malha import Malha
-from pecas import CORDA, ESCURA, FERRO, MADEIRA, OURO, ROCHA, TABUA, bau, caveira, em, moeda, por_palmeira
+from malha import Malha, rgb
+from pecas import CORDA, ESCURA, FERRO, MADEIRA, OURO, ROCHA, TABUA, bau, caveira, em, moeda, palmeira_a, palmeira_b
 
 OURO2, LATAO, ESPUMA = '#b9801f', '#d8a23a', '#f2fbff'
 PI = math.pi
@@ -80,11 +80,11 @@ def tentaculo(nome, curva, grosso, semente):
     m = Malha(nome, semente=semente)
     lados, n = 9, len(curva) - 1
     raios = [grosso * (1 - i / n) ** 0.8 + 0.35 for i in range(n + 1)]
-    # no plano XZ, a face j=2 do tubo fica do lado de dentro da curva
+    # no plano XZ, as faces 5 a 7 do tubo ficam do lado de dentro da curva
     def cor(i):
         j = i % lados
-        return '#f0b39a' if j in (1, 2, 3) else ('#a33a55', '#8c2c4a', '#b04a60')[(i // lados * 2 + j) % 3]
-    m.tubo(curva, raios, cor, lados=lados, varia=0.08)
+        return '#ffc9ae' if j in (5, 6, 7) else '#cf5f78' if j in (4, 8) else '#a83556'
+    m.tubo(curva, raios, cor, lados=lados, fig='pele')
     for i in range(2, n - 1):
         d = (curva[i + 1] - curva[i - 1]).normalized()
         dentro = d.cross(Vector((0, 1, 0)))  # o ventre, virado para dentro do gancho
@@ -143,9 +143,10 @@ def rocha_caveira():
     def cor(i, j):
         furo, z = tom[i][j]
         if furo > 0.45: return '#2c2622'
-        if z > 0.9: return '#6ea04f'
-        return ('#a39a8b', '#989080', '#afa695')[(i * 5 + j * 3) % 3] if z > -0.1 else '#8f8678'
-    m.grade(pts, cor, fora=c, varia=0.07)
+        if z > 0.9: return '#7fae52'
+        return '#c9bfae' if z > -0.1 else '#a89d8c'
+    cores = [tuple(x * (1 - 0.75 * tom[i][j][0]) for x in rgb(cor(i, j))) for i in range(nv + 1) for j in range(nu + 1)]
+    m.grade(pts, cor, cores=cores, rep=(4, 2), fig=lambda i, j: 'palha' if tom[i][j][1] > 0.9 else 'lasca', fora=c, liso=True)
     for o in olhos:
         p = c + Vector((o.x * t.x, o.y * t.y, o.z * t.z)) * 0.6
         m.pedra(p, (4.4, 2.4, 4.4), '#ffb04a', rugas=0.2, detalhe=1, mat='luz')
@@ -164,8 +165,7 @@ def rocha_caveira():
         r = 34 + 4.5 * (i % 3)
         if -2.3 < a - 2 * PI * (a > PI) < -0.85: r += 5
         m.pedra((math.cos(a) * r, math.sin(a) * r * 0.86, 1.2), (6 + i % 4, 5 + i % 3, 4.5 + (i * 7) % 6), ROCHA, semente=i, rugas=0.5, topo='#a59c8e' if i % 3 else '#6ea04f', corte=-1.2, detalhe=1)
-    por_palmeira(m, 8, 24, 55, alto=10, curva=3, giro=0.4, k=0.72, folhas=7)
-    por_palmeira(m, -33, 19, 3, alto=22, curva=5, giro=2.6, k=1.15, folhas=7)
+    for p, g in ((palmeira_a, em(8, 24, 54, 0.4, 0.8)), (palmeira_b, em(-33, 19, 3, 2.6, 1.3))): m.juntar(p()[0], g)
     espuma(m, 45, 3, 0.1, 40, achata=0.88)
     return [m]
 
@@ -217,11 +217,11 @@ def navio_fantasma():
 def recife(nome, pedras, semente, r, achata):
     m = Malha(nome, semente=semente)
     for i, (x, y, a, h) in enumerate(pedras):
-        m.pedra((x, y, h * 0.15), (a, a * 0.8, h), '#4b4f55', semente=semente + i * 3, rugas=0.6, topo='#6a6f74', corte=-h * 0.15, varia=0.12)
+        m.pedra((x, y, h * 0.15), (a, a * 0.8, h), '#8a9098', semente=semente + i * 3, rugas=0.6, topo='#6a6f74', corte=-h * 0.15, varia=0.12)
         espuma(m, a * 1.12, semente + i, 0.28, 16, x, y, 0.85)
     for i in range(7):
         q = i * 0.9 + semente
-        m.pedra((math.cos(q) * r, math.sin(q) * r * achata, 0), (1.6 + i % 3, 1.5, 1.6), '#3c4046', semente=i, corte=0, detalhe=1, topo='#7d9a72' if i % 2 else None)
+        m.pedra((math.cos(q) * r, math.sin(q) * r * achata, 0), (1.6 + i % 3, 1.5, 1.6), '#7a8087', semente=i, corte=0, detalhe=1, topo='#7d9a72' if i % 2 else None)
     return [m]
 
 

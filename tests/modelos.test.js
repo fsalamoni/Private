@@ -6,7 +6,7 @@ import { Box3, Vector3 } from 'three';
 import { abrir, copia } from '../src/game/modelos.js';
 
 globalThis.self ??= globalThis; // o leitor de figuras do three.js procura a janela do navegador
-const TETO_KB = { navio: 350, 'navio-mapa': 200, ilhas: 650, pecas: 180, cenario: 450 };
+const TETO_KB = { navio: 350, 'navio-mapa': 200, figuras: 600, ilhas: 320, pecas: 130, cenario: 500 };
 for (const [nome, teto] of Object.entries(TETO_KB)) {
   const b = await readFile(new URL(`../public/modelos/${nome}.glb.gz`, import.meta.url));
   test(`${nome} cabe em ${teto} KB`, () => assert.ok(b.length < teto * 1024, `${Math.round(b.length / 1024)} KB`));
@@ -34,7 +34,7 @@ test('ilhas e peças existem, apoiam no chão e cabem na casa', () => {
   const grandes = { vulcao: 62, caveira: 40 };
   for (const nome of ['palmeira_a', 'palmeira_b', 'arbusto', 'pedra_a', 'pedra_b', 'pinheiro_neve', 'forte', 'cais', 'mercado', 'cabana', 'farol',
     'vulcao', 'iceberg_a', 'iceberg_b', 'destrocos', 'bau', 'ouro', 'x_marca', 'bala', 'barril', 'rum', 'madeira', 'ferro', 'ancora', 'caveira',
-    'moita', 'capim', 'samambaia', 'bananeira', 'pedrinha']) {
+    'cranio', 'placa', 'cerca', 'moita', 'capim', 'samambaia', 'bananeira', 'pedrinha']) {
     const c = new Box3().setFromObject(copia(nome));
     assert.ok(Math.max(c.max.x - c.min.x, c.max.z - c.min.z) <= (grandes[nome] || 40), `${nome} passa da casa`);
     assert.ok(c.min.y > -3 && c.min.y < 2, `${nome} começa em ${c.min.y}`);
@@ -61,6 +61,11 @@ test('o cenário tem as peças, as medidas e as partes que se mexem', () => {
   const luzes = [];
   copia('lanterna').traverse((o) => { if (o.isMesh) luzes.push(o.material.name); });
   assert.ok(luzes.includes('luz'));
+});
+
+test('o cenário usa as figuras a tinta, uma vez só para todos os arquivos', () => {
+  const deles = ['forte', 'bau', 'rosa_ventos'].map((n) => { let m; copia(n).traverse((o) => { if (o.material?.name === 'traco') { m = o.material; assert.ok(o.geometry.attributes.uv, `${n} sem figura`); } }); return m; });
+  assert.ok(deles[0] && deles.every((m) => m === deles[0]));
 });
 
 test('tingir uma cópia não muda a outra', () => {

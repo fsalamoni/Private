@@ -182,6 +182,7 @@ function useAcontecimentos(s, eu, pausado) {
 
 function Acontecimento({ d, s, eu, dispensar }) {
   const carta = d.tipo === 'tesouro' && TESOUROS.find((t) => t.id === d.carta);
+  const toque = d.espera && <small className="toque">Toque para continuar.</small>;
   return (
     <button type="button" className={`acontecimento ${d.tipo}`} onClick={dispensar} autoFocus={d.espera}>
       {d.tipo === 'batalha' && (
@@ -197,14 +198,14 @@ function Acontecimento({ d, s, eu, dispensar }) {
       {carta && (
         <span className="vira">
           <span className="verso" aria-hidden="true"><Icone nome="xis" t={72} /></span>
-          <span className={`carta-tesouro ${carta.tom}${carta.fx.saque ? ' rara' : ''}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small></span>
+          <span className={`carta-tesouro ${carta.tom}${carta.fx.saque ? ' rara' : ''}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small>{toque}</span>
         </span>
       )}
       {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" atraso={90} /></span><strong>{d.texto}</strong></>}
       {d.tipo === 'dado' && <><Dado n={d.dado} cor="#1b6a86" /><span className="sr">{d.texto}</span></>}
       {d.tipo === 'evento' && <CartaEvento id={d.evento} />}
       {['tempestade', 'missao', 'erupcao', 'kraken'].includes(d.tipo) && <strong>{d.texto}</strong>}
-      {d.espera && <small className="toque">Toque para continuar.</small>}
+      {!carta && toque}
     </button>
   );
 }
@@ -272,7 +273,7 @@ const NO_RESUMO = ['conquista', 'afundou', 'construiu', 'tempestade', 'erupcao',
 function useNoticia(s, eu, mao) {
   // Montada já na minha vez (recarga, ou "Passe o aparelho" na partida local): o resumo sai do que veio depois da minha última ação.
   const [desde] = useState(() => (eu != null && s.turno.jogador === eu && s.fase !== 'escolha'
-    ? s.diario.findLast((d) => d.quem === eu && d.tipo !== 'turno')?.seq ?? 0 : s.seq));
+    ? s.diario.findLast((d) => d.quem === eu && !['turno', 'batalha', 'conquista', 'roubo', 'afundou', 'tratado'].includes(d.tipo))?.seq ?? 0 : s.seq));
   const visto = useRef(desde);
   const montando = useRef(true); // na montagem a mão de antes não é conhecida: nada de frase sobre cartas
   const antes = useRef(mao);
@@ -306,7 +307,7 @@ function useNoticia(s, eu, mao) {
           r.length && `Enquanto você esperava: ${r.slice(0, 3).map((x) => x.texto).join(' ')}${r.length > 3 ? ` E mais ${r.length - 3} no Diário.` : ''}`,
           d.texto.match(/A Tempestade parou.*/)?.[0],
           // Só o que entrou: perda no mesmo lote (roubo na vez de um rival) não é "recebeu". Com perda e sem ganho, nada é afirmado.
-          !semMao && !(abertura && frases.length) && (ganhos ? `Você recebeu ${ganhos}. Cada ilha sua rende 1 carta sorteada por turno.` : !cartas && 'Suas ilhas não renderam cartas neste turno.'),
+          !semMao && !(abertura && frases.length) && (ganhos ? `Você recebeu ${ganhos}. Cada ilha sua rende 1 carta sorteada por turno.` : !cartas && s.ilhas.some((i) => i.dono === eu) && 'Suas ilhas não renderam cartas neste turno.'),
         );
         return;
       }
@@ -381,9 +382,10 @@ function JanelaTroca({ s, eu, agir, fechar }) {
       <div className="duplo"><Contador rotulo="Você dá" valor={da} max={eu.mao} mudar={setDa} /><Contador rotulo="Você quer" valor={quer} mudar={setQuer} /></div>
       {podeA && <label className="marcar"><input type="checkbox" checked={ameaca} onChange={(e) => setAmeaca(e.target.checked)} /> Ameaçar: ele sabe que você pode atacar se recusar.</label>}
       <p className="nota">Se a troca for aceita, você não pode atacar esse capitão até o fim deste turno.</p>
-      <button type="button" className="forte" disabled={nada || !para} onClick={() => { agir({ tipo: 'propor', para, da, quer, ameaca: ameaca && podeA }); fechar(); }}>
+      {/* .botoes: a barra que fica presa no pé da janela quando ela é mais alta que a tela */}
+      <div className="botoes"><button type="button" className="forte" disabled={nada || !para} onClick={() => { agir({ tipo: 'propor', para, da, quer, ameaca: ameaca && podeA }); fechar(); }}>
         {ameaca ? 'Enviar ameaça' : 'Enviar proposta'}
-      </button>
+      </button></div>
     </Janela>
   );
 }
@@ -559,7 +561,7 @@ const PLATEIA = { id: null, mao: null, saque: 0 };
  * Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar.
  * `guardada`: a partida fica salva em "Continuar partida" (só a local), então a Ajuda pode oferecer o tutorial.
  */
-export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada }) {
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar }) {
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
@@ -577,6 +579,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [porque, setPorque] = useState(''); // motivo de um botão apagado; ocupa o lugar da dica até a próxima ação
   const [filme, fimDoFilme] = useCinema(s, euId);
   const [acont, dispensar] = useAcontecimentos(s, euId, Boolean(filme));
+  // Enquanto passa um vídeo meu ou um cartão espera o meu toque, a IA local não joga por baixo.
+  const parado = Boolean(filme || acont?.espera);
+  useEffect(() => { aoEsperar?.(parado); return () => aoEsperar?.(false); }, [parado, aoEsperar]);
   const [noticia, limparNoticia] = useNoticia(s, euId, eu.mao);
   const gosto = useAjustes();
   useSons(s, euId);
@@ -653,6 +658,10 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
 
   // O motivo de um botão apagado não pode ficar no lugar da dica de quem espera a vez: qualquer novidade na mesa o limpa.
   useEffect(() => setPorque(''), [s.seq]);
+  // O botão focado sumiu (começou, encerrou, dispensou o cartão) e o foco caiu na página: volta ao botão principal.
+  useEffect(() => {
+    if (document.activeElement === document.body) document.querySelector('.convés .forte')?.focus({ preventScroll: true });
+  }, [meuTurno, acont?.seq]);
   /** Botão que não vale continua focável: o toque (ou Enter) escreve o motivo no lugar da dica. */
   const apagado = (motivo, fazer) => (motivo ? { 'aria-disabled': true, onClick: () => setPorque(motivo) } : { onClick: fazer });
   const peca = (item, campo, rotulo) => {
@@ -703,12 +712,12 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       return o ? <><b>{o.nome} espera sua resposta.</b> Responda na janela.</> : <b>Faça sua escolha na janela.</b>;
     }
     if (modo === 'navio') return <><b>Onde lançar o navio?</b> Toque em uma casa marcada.</>;
-    if (s.fase === 'antes') return <><b>Sua vez.</b> Role o dado para navegar. Navio ou mastro comprados antes do dado já andam neste turno; o resto pode ser comprado depois.</>;
+    if (s.fase === 'antes') return <><b>Sua vez.</b> Role o dado para navegar.<span className="tambem"> Navio ou mastro comprados antes do dado já andam neste turno; o resto pode ser comprado depois.</span></>;
     const tirou = !noticia.startsWith('Saiu 1') && <b>Você tirou {s.turno.dado}.</b>; // a notícia do 1 já disse o número
     const casas = (n) => `${n} ${n === 1 ? 'casa' : 'casas'}`;
     // O dado é um só para a frota; o mastro é de cada navio.
     if (mov) return <>{tirou} {frota.length < 2 ? `Este navio ainda anda ${casas(mov)}`
-      : `${s.turno.pontos ? `O dado ainda dá ${casas(s.turno.pontos)} para a frota toda` : 'Os movimentos do dado acabaram'}. O navio selecionado ainda anda ${casas(mov)}`}: toque em um ponto claro.<span className="tambem"> Você também pode atacar, cavar, negociar, construir ou encerrar.</span></>;
+      : `${s.turno.pontos ? `O dado ainda dá ${casas(s.turno.pontos)} para a frota toda` : 'Os movimentos do dado acabaram'}. O navio selecionado ainda anda ${casas(mov)}`}: toque em um ponto claro.<span className="tambem acoes"> Você também pode atacar, cavar, negociar, construir ou encerrar.</span></>;
     // Os mesmos motivos que o motor dá em `mover`.
     if (navio?.parado) return s.gelo?.includes(navio.casa) ? 'Este navio encalhou no gelo e só navega no próximo turno.' : !noticia.includes('só navega no próximo turno') && 'Este navio foi lançado depois do dado e só navega no próximo turno.';
     return <>{tirou} Os movimentos do dado acabaram.{sobra > 0 && ' Outro navio seu ainda anda com o mastro.'}</>;
@@ -730,7 +739,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
               <strong aria-label={`${t} de ${s.meta} pontos`}>{t}<small>/{s.meta}</small></strong>
               {s.equipes > 0 && <em className="equipe">Equipe {j.equipe + 1}: {pontos(s, j.id)} seus</em>}
               <i style={{ width: `${Math.min(100, (t / s.meta) * 100)}%` }} />
-              {emTratado(s, j.id) && j.id !== euId && <span className="selo">em paz</span>}
+              {emTratado(s, j.id) && j.id !== euId && <span className="selo"><span>em </span>paz</span>}
               <button type="button" className="limpo conta-pontos" aria-label={`De onde vêm os pontos de ${j.id === euId ? 'Você' : j.nome}`} onClick={() => setAba('pontos')} />
             </li>
           );
@@ -758,8 +767,10 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {acont && !filme && <Acontecimento key={acont.seq} d={acont} s={s} eu={euId} dispensar={dispensar} />}
 
       <section className="convés" aria-label={assistindo ? 'O que está acontecendo' : 'Suas ações'}>
+        {/* Só este miolo rola: o botão principal fica embaixo, fora dele, e não cobre nada. */}
+        <div className="rola">
         {!assistindo && <div className="mao" role="group" aria-label={`Suas cartas (${totalCartas(eu.mao)})`}>
-          <small aria-hidden="true">Suas cartas ({totalCartas(eu.mao)})</small>
+          <small aria-hidden="true">Suas cartas ({totalCartas(naMao)})</small>
           {Object.keys(ZERO).map((r) => <button key={r} type="button" className={r} aria-label={`${eu.mao[r]} ${NOME_RECURSO[r]}`} onClick={() => setPorque(paraQue(r))}><Icone nome={r} t={24} /><b>{naMao[r]}</b><small>{NOME_RECURSO[r]}</small></button>)}
         </div>}
         <Bordo s={s} eu={euId} />
@@ -767,10 +778,6 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         {s.fase === 'naufrago' && meuTurno
           ? <>{(porque || noticia) && <p className="dica noticia" aria-live="polite">{porque || noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
           : <p className="dica" aria-live="polite">{noticia && !porque && <span className="noticia">{noticia} </span>}{porque || dica()}</p>}
-
-        {escolhendo && ilhaInicial != null && s.ilhas[ilhaInicial] && (
-          <button type="button" className="forte" onClick={() => agir({ tipo: 'escolherIlha', ilha: ilhaInicial })}>Começar em {s.ilhas[ilhaInicial].nome}</button>
-        )}
 
         {meuTurno && s.fase !== 'naufrago' && s.fase !== 'escolha' && (
           <>
@@ -795,12 +802,16 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
               {peca('canhao', 'canhoes', 'Canhão')}{peca('mastro', 'mastros', 'Mastro')}{peca('vida', 'vidas', 'Vida')}
               <button type="button" {...apagado(!podePagar(eu.mao, 'enterrar') && `${EFEITO.enterrar} Você tem ${eu.mao.ouro} de 5 Ouro. ${DE_ONDE}`, () => agir({ tipo: 'enterrar' }))}><Icone nome="saque" t={20} /><span>Enterrar</span><Custo c={CUSTOS.enterrar} /></button>
             </div>
-            {s.fase === 'antes'
-              ? <button type="button" className="forte" onClick={() => agir({ tipo: 'rolar' })}>Rolar o dado</button>
-              : <button type="button" className="forte" onClick={() => agir({ tipo: 'passar' })}>Encerrar turno{sobra > 0 && <small>({sobra === 1 ? 'sobra 1 movimento' : `sobram ${sobra} movimentos`})</small>}</button>}
           </>
         )}
         {rodape}
+        </div>
+        {escolhendo && ilhaInicial != null && s.ilhas[ilhaInicial] && (
+          <button type="button" className="forte" onClick={() => agir({ tipo: 'escolherIlha', ilha: ilhaInicial })}>Começar em {s.ilhas[ilhaInicial].nome}</button>
+        )}
+        {meuTurno && s.fase !== 'naufrago' && s.fase !== 'escolha' && (s.fase === 'antes'
+          ? <button type="button" className="forte" onClick={() => agir({ tipo: 'rolar' })}>Rolar o dado</button>
+          : <button type="button" className="forte" onClick={() => agir({ tipo: 'passar' })}>Encerrar turno{sobra > 0 && <small>({sobra === 1 ? 'sobra 1 movimento' : `sobram ${sobra} movimentos`})</small>}</button>)}
       </section>
 
       {minha && s.pendente && !acont && <Resposta key={s.seq} s={s} eu={eu} agir={agir} />}
@@ -833,7 +844,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             <ul>{[...NO_MAPA, s.vulcao != null && 'Vulcão: vale 2 pontos. Quando sai 6 no dado, navio encostado perde 1 vida.'].filter(Boolean).map((x) => <li key={x}><b>{x.split(':')[0]}:</b>{x.slice(x.indexOf(':') + 1)}</li>)}</ul>
             <h3>Peças</h3>
             <ul>{Object.values(EFEITO).map((x) => <li key={x}><b>{x.split(':')[0]}:</b>{x.slice(x.indexOf(':') + 1)}</li>)}</ul>
-            {guardada && <p><Link to="/tutorial">Aprender jogando (tutorial)</Link>. Sua partida fica guardada em Continuar partida.</p>}
+            {guardada && !s.fim && <p><Link to="/tutorial">Aprender jogando (tutorial)</Link>. Sua partida fica guardada em Continuar partida até você começar outra.</p>}
             <details><summary>Regras completas</summary><Regras embutida /></details>
           </div>
         </Janela>

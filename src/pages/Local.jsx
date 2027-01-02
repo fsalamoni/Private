@@ -92,7 +92,8 @@ export function Nova() {
 function Partida({ inicial, outra }) {
   const ir = useNavigate();
   const [ritmo, setRitmo] = useState(1);
-  const { s, eu, agir, cortina, abrir, novas } = useLocal(inicial, ritmo);
+  const [pausa, setPausa] = useState(false);
+  const { s, eu, agir, cortina, abrir, novas } = useLocal(inicial, ritmo, pausa);
   const [capitulo] = useState(capituloEmJogo);
   const venceu = Boolean(s.fim?.vencedores.includes(eu));
   useEffect(() => { if (venceu && capitulo != null) concluir(capitulo); }, [venceu, capitulo]);
@@ -103,7 +104,7 @@ function Partida({ inicial, outra }) {
     );
   }
   return (
-    <Mesa key={eu} s={s} eu={eu} agir={agir} guardada aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
+    <Mesa key={eu} s={s} eu={eu} agir={agir} guardada aoEsperar={setPausa} aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
       fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" className="forte" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );

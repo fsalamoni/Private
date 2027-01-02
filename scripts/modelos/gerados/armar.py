@@ -251,8 +251,7 @@ def contido(f, nome):
             if 'braco' in n: pose[n] = tuple(x * J.get('braco_k', 0.18) for x in pose[n])
         return pose
     return g
-P.ANIMACOES = {n: (contido(f, n), d, l) for n, (f, d, l) in P.ANIMACOES.items()}
-for n, (f, _, _) in P.ANIMACOES.items(): setattr(P, n, f)
+ANIMACOES = {n: (contido(f, n), d, l) for n, (f, d, l) in P.animacoes(os.path.basename(a[2])).items()}
 
 if len(a) > 4:  # fotos das poses para conferir
     cena = bpy.context.scene
@@ -269,12 +268,12 @@ if len(a) > 4:  # fotos das poses para conferir
     cena.render.resolution_x, cena.render.resolution_y = 300, 370
     for k, an in enumerate(('parado', 'andar', 'lutar', 'comemorar', 'cavar', 'pular', 'cair')):
         for i in range(8):
-            P.posar(arm, getattr(P, an)(i / 8 + (0.04 if an in ('pular', 'cair') else 0)))
+            P.posar(arm, ANIMACOES[an][0](i / 8 + (0.04 if an in ('pular', 'cair') else 0)))
             cena.render.filepath = f'{a[4]}{k * 8 + i:02d}.png'
             bpy.ops.render.render(write_still=True)
     P.posar(arm, {})
 
-P.animar(arm)
+P.animar(arm, ANIMACOES)
 def exportar(caminho):
     bpy.ops.export_scene.gltf(filepath=caminho, export_format='GLB', export_image_format='WEBP', export_image_quality=75, export_yup=True, export_tangents=False,
                               export_skins=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)

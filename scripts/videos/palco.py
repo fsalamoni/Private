@@ -18,7 +18,7 @@ import malha
 import navio as galeao
 import pecas
 from malha import Malha, rgb
-from personagens import ANIMACOES, posar
+from personagens import animacoes, posar
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -709,6 +709,7 @@ class Pirata:
     def __init__(self, palco, semente=0, camisa=None, faixa=None, calca=None, chapeu=False, pai=None, sabre=True):
         self.raiz = palco.vazio(pai)
         nome = PIRATAS[0] if chapeu else PIRATAS[1 + semente % 15]
+        self.animacoes = animacoes(nome)
         with tempfile.TemporaryDirectory() as d:
             glb = Path(d) / 'p.glb'
             glb.write_bytes(gzip.decompress((RAIZ / f'public/modelos/personagens/{nome}.glb.gz').read_bytes()))
@@ -735,7 +736,7 @@ class Pirata:
 
     def atuar(self, nome, p, rumo, t, fase=0.0):
         """Toca uma das animações do jogo (scripts/modelos/personagens.py) no lugar e rumo dados; `fase` vai de 0 a 1."""
-        f, dura, laco = ANIMACOES[nome]
+        f, dura, laco = self.animacoes[nome]
         k = t / dura + fase
         self.raiz.matrix_local = Matrix.Translation(p) @ Matrix.Rotation(rumo, 4, 'Z')
         posar(self.arm, f(k % 1 if laco else min(1, max(0, k))))

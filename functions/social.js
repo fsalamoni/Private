@@ -163,6 +163,10 @@ export async function esquecer(db, uid) {
     .map((d) => d.ref.update({ podio: d.data().podio.filter((p) => p.uid !== uid) })));
 }
 
+/** Convidados (sem e-mail nem Google) que não abrem o jogo há 30 dias. Conta de verdade nunca entra aqui. */
+export const convidadosSumidos = (contas, agora = Date.now()) => contas.filter((u) => !u.email && !u.phoneNumber && !u.providerData.length
+  && Date.parse(u.metadata.lastRefreshTime || u.metadata.lastSignInTime || u.metadata.creationTime) < agora - 30 * 86400000);
+
 export const limparAvisos = (db, agora = Date.now()) => apagarTudo(
   db.collection('avisos').where('em', '<', Timestamp.fromMillis(agora - 14 * 86400000)).limit(400),
 );

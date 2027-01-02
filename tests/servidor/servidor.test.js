@@ -5,7 +5,7 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import {
   addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, orderBy, query, serverTimestamp, setDoc, setLogLevel, updateDoc, where,
 } from 'firebase/firestore';
-import { db as raiz, partidas, painel } from '../../functions/apoio-teste.js';
+import { db as raiz, partidas, painel, social } from '../../functions/apoio-teste.js';
 
 setLogLevel('silent');
 const apps = [];
@@ -70,6 +70,49 @@ test('sala privada: só entra com código, e ninguém de fora lê', async () => 
   await falha(partidas.robo(raiz, await ativo('bia'), { id, nivel: 2 }), /quem criou/);
   await partidas.robo(raiz, await ativo('ana'), { id, nivel: 2 });
   await falha(partidas.entrar(raiz, await ativo('caio'), { codigo }), /cheia/);
+});
+
+test('convidado: entra só com o código, não abre sala nem faz amigos, e não conta para o ranking', async () => {
+  const anonimo = (identities = {}) => ({ uid: 'gil', token: { firebase: { sign_in_provider: 'anonymous', identities } } });
+  assert.equal(partidas.ehConvidado(anonimo()), true);
+  assert.equal(partidas.ehConvidado(anonimo({ email: ['a@b.c'] })), false, 'criou conta depois');
+  assert.equal(partidas.ehConvidado({ uid: 'ana', token: { firebase: { sign_in_provider: 'password', identities: {} } } }), false);
+  await setDoc(doc(cliente('gil'), 'perfis/gil'), perfil('Gil'));
+  const gil = () => partidas.perfilAtivo(raiz, 'gil', true);
+  for (const op of ['criar', 'rapida', 'amizade', 'convidar', 'aparelho', 'criarTorneio', 'entrarTorneio']) assert.throws(() => partidas.conferirConvidado({ convidado: true }, op), /conta/);
+  for (const op of ['agir', 'voltar']) partidas.conferirConvidado({ convidado: true }, op);
+  partidas.conferirConvidado({ convidado: false }, 'criar');
+
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 5 });
+  const ver = async () => (await raiz.doc(`partidas/${id}`).get()).data();
+  const { codigo } = await ver();
+  await falha(partidas.entrar(raiz, await gil(), { codigo }), /desligada/);
+  await raiz.doc('config/global').set({ convidados: true }, { merge: true });
+  await falha(partidas.entrar(raiz, await gil(), { id }), /código/);
+  await partidas.entrar(raiz, await gil(), { codigo });
+  assert.equal((await ver()).assentos[1].convidado, true);
+
+  await partidas.iniciar(raiz, await ativo('ana'), { id });
+  // Falta um lance para a partida acabar: o tempo total já passou.
+  const ref = raiz.doc(`partidas/${id}/segredo/estado`);
+  const s = JSON.parse((await ref.get()).data().json);
+  await ref.set({ json: JSON.stringify({ ...s, terminaEm: 1 }) });
+  for (let i = 0; i < 60 && (await ver()).status === 'jogando'; i += 1) {
+    await raiz.doc(`partidas/${id}`).update({ prazo: 1 });
+    await partidas.cobrar(raiz, await ativo('ana'), { id });
+  }
+  assert.equal((await ver()).status, 'fim');
+  const nota = async (u) => (await raiz.doc(`perfis/${u}`).get()).data();
+  assert.deepEqual([(await nota('ana')).disputadas, (await nota('gil')).partidas], [undefined, undefined]);
+  await raiz.doc('perfis/gil').delete(); // os testes seguintes contam pessoas
+  await partidas.apagar(raiz, id);
+});
+
+test('convidado sumido há 30 dias sai na faxina; conta de verdade nunca', () => {
+  const agora = Date.parse('2027-03-01');
+  const conta = (uid, dia, x = {}) => ({ uid, providerData: [], metadata: { creationTime: '2026-01-01', lastRefreshTime: dia }, ...x });
+  const lista = [conta('velho', '2027-01-01'), conta('novo', '2027-02-20'), conta('dona', '2026-02-01', { email: 'a@b.c', providerData: [{}] })];
+  assert.deepEqual(social.convidadosSumidos(lista, agora).map((u) => u.uid), ['velho']);
 });
 
 test('listas da tela de salas passam pelas regras', async () => {

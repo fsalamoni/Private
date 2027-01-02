@@ -488,3 +488,4 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 .guias { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; } .guia { border: .4mm solid #6a5020; border-radius: 3mm; padding: 4mm; font-size: 8.500pt; background: #f6eedb; } .guia ol { padding-left: 4mm; margin: 2mm 0; } .guia p { display: flex; justify-content: space-between; font-size: 8.500pt; margin: 0 0 1mm; }
 .solta .regras { max-width: none; font-size: 10pt; } .solta th, .solta td { border-color: #c9b98f; }
 @media print { @page { size: A4; margin: 8mm; } :root { color-scheme: light; } html, body { background: #fff; } body { color: #1a1206; } small, .nota { color: #3a2d18; } a { color: inherit; } .topo, .nao-imprime, .faixa { display: none !important; } .kit .folha { margin: 0; padding: 0; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; } .solta { overflow: visible; } }
+.so-nome .nota { margin-top: 10px; }

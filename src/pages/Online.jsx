@@ -14,7 +14,7 @@ import { Opcoes } from './Local.jsx';
 const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
 
 function Salas() {
-  const { fb, uid, config } = useConta();
+  const { fb, uid, config, convidado } = useConta();
   const ir = useNavigate();
   const { ocupado, erro, fazer } = useAcao();
   const [minhas, setMinhas] = useState(null);
@@ -51,9 +51,9 @@ function Salas() {
       <h1>Salas</h1>
       {config.manutencao && <p className="aviso">As salas estão em manutenção. O jogo contra a IA continua funcionando.</p>}
       <div className="cais">
-        <section className="cais-principal"><div><h2>Tripulação à espera</h2><p>A partida rápida coloca você na sala aberta mais cheia, ou abre uma nova se não houver nenhuma.</p><div className="botoes">
+        {!convidado && <section className="cais-principal"><div><h2>Tripulação à espera</h2><p>A partida rápida coloca você na sala aberta mais cheia, ou abre uma nova se não houver nenhuma.</p><div className="botoes">
         <button type="button" className="forte" disabled={config.manutencao || ocupado} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then(abrir)}>Partida rápida</button>
-        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button></div></div><Busto n={1} /></section>
+        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button></div></div><Busto n={1} /></section>}
         <form className="bilhete folha graduada" onSubmit={(e) => { e.preventDefault(); entrar(codigo); }}>
           <label htmlFor="codigo">Código da sala</label>
           <input id="codigo" className="letras" placeholder="ABC123" value={codigo} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
@@ -63,8 +63,8 @@ function Salas() {
       </div>
       {erro && !nova && <p className="aviso" role="alert">{erro}</p>}
       {emAberto?.length > 0 && <><h2>Suas partidas</h2><ul className="mesas">{emAberto.map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>{p.vez === uid ? 'Jogar' : 'Abrir'}</Link>))}</ul></>}
-      <h2>Salas abertas</h2>
-      {!outras ? <Carregando>Procurando salas…</Carregando> : outras.length === 0
+      {convidado ? <p>Como convidado, você entra com o código que recebeu. <Link to="/entrar" state={{ de: '/salas' }}>Crie uma conta</Link> para abrir salas, jogar com qualquer pessoa e ter amigos.</p> : <h2>Salas abertas</h2>}
+      {convidado ? null : !outras ? <Carregando>Procurando salas…</Carregando> : outras.length === 0
         ? <Vazio figura={5} titulo="Nenhuma vela no horizonte"><p>Nenhuma sala esperando gente agora. Crie a sua e mande o código para a turma.</p></Vazio>
         : <ul className="mesas">{outras.map((p) => linha(p, p.assentos.length >= p.vagas ? <span className="etiqueta">Cheia</span> : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'entrar', id: p.id })).then(abrir)}>Entrar</button>))}</ul>}
       {aoVivo.some((p) => !p.membros.includes(uid)) && <><h2>Ao vivo agora</h2><ul className="mesas">{aoVivo.filter((p) => !p.membros.includes(uid)).map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>Assistir</Link>))}</ul></>}
@@ -86,15 +86,16 @@ function Salas() {
 
 /** Na janela de fim: revanche, replay, conquistas e convite de amizade para quem jogou junto. */
 function Depois({ p, id, novas }) {
-  const { fb, uid } = useConta();
+  const { fb, uid, convidado } = useConta();
   const ir = useNavigate();
   const { ocupado, erro, fazer } = useAcao();
   const amigos = useAmigos();
-  const novosRostos = amigos ? p.assentos.filter((a) => !a.ia && a.id !== uid && !amigos.some((x) => x.uid === a.id)) : [];
+  const novosRostos = amigos && !convidado ? p.assentos.filter((a) => !a.ia && !a.convidado && a.id !== uid && !amigos.some((x) => x.uid === a.id)) : [];
   return (
     <>
       <NovasConquistas lista={novas} />
       {erro && <p className="aviso" role="alert">{erro}</p>}
+      {convidado && <p>Gostou? <Link to="/entrar" state={{ de: `/sala/${id}` }}>Crie uma conta</Link> e guarde seu nome, seus amigos e sua posição no ranking.</p>}
       <div className="botoes">
         {novosRostos.map((a) => <button key={a.id} type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'amizade', uid: a.id, acao: 'pedir' }))}>Adicionar {a.nome}</button>)}
         <Link className="botao" to={`/replay/${id}`}>Ver replay</Link>

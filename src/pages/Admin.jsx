@@ -4,9 +4,10 @@ import { useSearchParams } from 'react-router-dom';
 import { Exige, useConta } from '../core/conta.jsx';
 import { MODOS } from '../engine/data.js';
 import { Janela, Rosto } from '../game/pecas.jsx';
+import Ideias from './Ideias.jsx';
 import RegrasAdmin from './RegrasAdmin.jsx';
 
-const ABAS = { hoje: 'Hoje', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', regras: 'Regras', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
+const ABAS = { hoje: 'Hoje', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', regras: 'Regras', ideias: 'Ideias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
 const ACAO = {
   conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', conta_advertida: 'Aviso enviado', nome_trocado: 'Nome trocado',
   partida_apagada: 'Partida apagada', torneio_apagado: 'Torneio apagado', recado_apagado: 'Recado apagado',
@@ -212,13 +213,14 @@ function Config() {
   const { config, fb } = useConta();
   // Só o que a pessoa mexeu fica aqui; o resto acompanha o servidor, para não gravar valor velho por cima.
   const [mudou, setMudou] = useState({});
-  const c = { manutencao: false, aviso: '', tempoTurno: 120, ...config, ...mudou };
+  const c = { manutencao: false, convidados: false, aviso: '', tempoTurno: 120, ...config, ...mudou };
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
   const muda = (x) => { setMudou({ ...mudou, ...x }); setMsg(''); };
   return (
     <form onSubmit={async (e) => { e.preventDefault(); setErro(''); try { await fb.admin({ op: 'config', ...c }); setMudou({}); setMsg('Configurações salvas.'); } catch (x) { setErro(x.message); } }}>
       <label className="marcar"><input type="checkbox" checked={c.manutencao} onChange={(e) => muda({ manutencao: e.target.checked })} /> Manutenção: ninguém cria sala nova</label>
+      <label className="marcar"><input type="checkbox" checked={c.convidados} onChange={(e) => muda({ convidados: e.target.checked })} /> Convidados: quem recebe o código de uma sala joga só com um nome, sem conta</label>
       <p className="nota">Quem já está jogando termina a partida. Contra a IA e em turma no aparelho continua tudo funcionando.</p>
       <label>Aviso no topo do site<input maxLength={200} value={c.aviso} placeholder="Vazio não mostra nada" onChange={(e) => muda({ aviso: e.target.value })} /></label>
       {c.aviso && <><p className="nota">Como vai aparecer:</p><p className="faixa">{c.aviso}</p></>}
@@ -289,7 +291,7 @@ function Auditoria() {
   );
 }
 
-const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, regras: RegrasAdmin, config: Config, equipe: Equipe, auditoria: Auditoria };
+const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, regras: RegrasAdmin, ideias: Ideias, config: Config, equipe: Equipe, auditoria: Auditoria };
 
 /** No celular, a seção aberta pode estar fora da vista: a faixa corre até ela quando o botão aparece ou passa a ser o atual. */
 const aVista = (botao) => botao?.scrollIntoView({ block: 'nearest', inline: 'center' });

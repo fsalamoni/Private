@@ -116,6 +116,7 @@ BLENDER=blender bash scripts/modelos/gerados/tudo.sh brutos                     
 
 | Vídeo | Situação |
 | --- | --- |
+| `abertura` | O capitão ergue o sabre na proa e a câmera abre até o galeão inteiro (para a tela de abertura) |
 | `vitoria` | O navio entra no porto, o baú se abre e há fogos |
 | `derrota` | O navio afunda no pôr do sol, e ficam o mastro e a bandeira |
 | `abordagem` | Dois navios lado a lado, com ganchos e piratas saltando |

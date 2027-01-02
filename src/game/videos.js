@@ -6,6 +6,7 @@
 export const TITULO = {
   vitoria: 'Vitória!', derrota: 'Fim de partida', naufragio: 'Navio a pique!', conquista: 'Ilha conquistada!', abordagem: 'Abordagem!',
   avaria: 'Navio avariado!', tesouro: 'Tesouro!', canhoes: 'Fogo!', tempestade: 'A tempestade mudou de lugar',
+  abertura: 'Maré de Saque', // não vem do diário: é para a tela de abertura
 };
 const ORDEM = ['naufragio', 'conquista', 'abordagem', 'avaria', 'tesouro', 'canhoes', 'tempestade'];
 

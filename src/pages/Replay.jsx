@@ -18,8 +18,9 @@ function Filme({ vistas, voltar }) {
   const [i, setI] = useState(0);
   const [tocando, setTocando] = useState(true);
   const [vel, setVel] = useState(1);
+  const [espera, setEspera] = useState(false); // um vídeo está passando ou para passar
   const fim = vistas.length - 1;
-  const anda = tocando && i < fim;
+  const anda = tocando && !espera && i < fim;
   useEffect(() => {
     if (!anda) return undefined;
     const t = setTimeout(() => setI(i + 1), (i ? pausa(vistas[i - 1], vistas[i]) : 900) / vel);
@@ -34,7 +35,7 @@ function Filme({ vistas, voltar }) {
   };
   const s = vistas[i];
   return (
-    <Mesa s={s} aoSair={voltar} rodape={(
+    <Mesa s={s} aoSair={voltar} aoEsperar={setEspera} rodape={(
       <div className="filme" role="group" aria-label="Controles do replay">
         <input type="range" min="0" max={fim} value={i} aria-label="Momento da partida" aria-valuetext={`Rodada ${s.rodada}, lance ${i} de ${fim}`} onChange={(e) => pular(Number(e.target.value))} />
         <div className="fileira">

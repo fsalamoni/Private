@@ -935,7 +935,7 @@ const ACOES = {
       } else if (a.aceita) {
         transferir(s, { de: p.defensor, quem: p.atacante, da: p.da, quer: vazio() });
         s.turno.tratados.push(p.defensor);
-        anotar(s, 'tratado', `${j.nome} aceitou o suborno e desistiu do ataque.`, { quem: j.id, rival: p.defensor });
+        anotar(s, 'tratado', `${j.nome} aceitou o suborno e desistiu do ataque.`, { quem: j.id, rival: p.defensor, suborno: true });
       } else if (p.vezes < 3) {
         s.pendente = { ...p, etapa: 'oferta', quem: p.defensor };
         anotar(s, 'recusa', `${j.nome} recusou o suborno.`, { quem: j.id, rival: p.defensor });

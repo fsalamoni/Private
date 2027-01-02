@@ -685,7 +685,7 @@ const PLATEIA = { id: null, mao: null, saque: 0 };
  * Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar.
  * `guardada`: a partida fica salva em "Continuar partida" (só a local), então a Ajuda pode oferecer o tutorial.
  */
-export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar }) {
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar, filmes }) {
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
@@ -701,10 +701,10 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [ilhaInicial, setIlhaInicial] = useState(null);
   const [erro, setErro] = useState('');
   const [porque, setPorque] = useState(null); // { texto, onde }: o balão com o motivo de um botão apagado, colado na fileira dele
-  const [filme, fimDoFilme] = useCinema(s, euId);
-  const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme));
+  const [filme, fimDoFilme, vemFilme, largarFilme] = useCinema(s, euId, filmes);
+  const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme || vemFilme));
   // Enquanto passa um vídeo meu ou um cartão espera o meu toque, a IA local não joga por baixo.
-  const parado = Boolean(filme || acont?.espera);
+  const parado = Boolean(filme || vemFilme || acont?.espera);
   useEffect(() => { aoEsperar?.(parado); return () => aoEsperar?.(false); }, [parado, aoEsperar]);
   const [noticia, limparNoticia] = useNoticia(s, euId, eu.mao);
   const gosto = useAjustes();
@@ -721,6 +721,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     setPorque(null);
     limparNoticia();
     setModo(null);
+    largarFilme();
     try { await enviar(a); } catch (e) { setErro(e.message || 'A jogada não foi aceita.'); }
   };
 
@@ -909,7 +910,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         <Ferramenta traco="bandeira" onClick={aoSair}>Sair</Ferramenta>
       </div>
 
-      {acont && !filme && <Acontecimento key={acont.seq} d={acont} s={s} eu={euId} dispensar={dispensar} noMapa={noMapa} />}
+      {acont && !filme && !vemFilme && <Acontecimento key={acont.seq} d={acont} s={s} eu={euId} dispensar={dispensar} noMapa={noMapa} />}
 
       <section className="convés" aria-label={assistindo ? 'O que está acontecendo' : 'Suas ações'}>
         {/* Só este miolo rola: o botão principal fica embaixo, fora dele, e não cobre nada. */}
@@ -1009,8 +1010,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           <Controles />
         </Janela>
       )}
-      {filme && <Cinema nome={filme} aoFim={fimDoFilme} />}
-      {s.fim && quieto && !assistindo && !filme && (
+      {filme && <Cinema key={filme} nome={filme} aoFim={fimDoFilme} />}
+      {s.fim && quieto && !assistindo && !filme && !vemFilme && (
         <Janela titulo={venci ? 'Vitória!' : 'Fim de partida'} className={`larga fim ${venci ? 'venceu' : 'perdeu'}`}>
           <div className="desfecho">
             <Cartaz n={jogador(s, s.fim.vencedores[0]).avatar} nome={s.fim.vencedores.map((id) => jogador(s, id).nome).join(' e ')} premio={`${pontosDoLado(s, s.fim.vencedores[0])} pontos`} />

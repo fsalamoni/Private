@@ -48,3 +48,33 @@ test('canhões, avaria e naufrágio passam com o navio certo', async () => {
   assert.deepEqual(videosDe([{ ...luta, venceu: true, ilha: 3 }], s, 'b'), ['conquista', 'canhoes_03_brigue'], 'perder a ilha não avaria o navio');
   assert.deepEqual(videosDe([{ ...luta, venceu: true }], s, 'b', true), [], 'a abordagem é vista ao vivo no mapa');
 });
+
+test('os acontecimentos meus e os da mesa toda têm vídeo; os dos outros, não', async () => {
+  const { videosDe } = await import('../src/game/videos.js');
+  const s = { navios: [], jogadores: [{ id: 'a' }, { id: 'b' }] };
+  const de = (d, eu = 'a') => videosDe([d], s, eu);
+  assert.deepEqual(de({ tipo: 'kraken', quem: 'a' }), ['kraken_01_chalupa']);
+  assert.deepEqual(de({ tipo: 'kraken', quem: 'b' }), []);
+  assert.deepEqual(de({ tipo: 'tratado', quem: 'b', rival: 'a' }), ['tratado']);
+  assert.deepEqual(de({ tipo: 'tratado', quem: 'b', rival: 'a', suborno: true }), ['suborno']);
+  assert.deepEqual(de({ tipo: 'roubo', quem: 'b', rival: 'a' }), ['roubo']);
+  assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'navio' }), ['estaleiro_01_chalupa']);
+  assert.ok(!videosDe([{ tipo: 'batalha', quem: 'a', rival: 'b', venceu: true, casa: 1, ilha: null }, { tipo: 'roubo', quem: 'a', rival: 'b' }], s, 'a').includes('roubo'), 'o saque da batalha já aparece na abordagem');
+  assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'mastro' }), []);
+  assert.deepEqual(de({ tipo: 'enterrou', quem: 'a' }), ['enterro']);
+  assert.deepEqual(de({ tipo: 'missao', quem: 'a' }), ['missao']);
+  assert.deepEqual(de({ tipo: 'erupcao' }), ['erupcao']);
+  const { EVENTOS } = await import('../src/engine/extras.js');
+  for (const evento of Object.keys(EVENTOS)) assert.deepEqual(de({ tipo: 'evento', evento }), ['tormenta', 'kraken'].includes(evento) ? [] : [evento], evento); // esses dois têm linha própria
+});
+
+test('vídeo não cansa: uma vez cada, nunca dois seguidos, e os leves só um por rodada', async () => {
+  const { escolher } = await import('../src/game/videos.js');
+  const nada = { rodada: null, fim: -Infinity };
+  assert.equal(escolher(['tratado'], new Set(), nada, 1, 0), 'tratado');
+  assert.equal(escolher(['tratado'], new Set(['tratado']), nada, 1, 0), undefined);
+  assert.equal(escolher(['naufragio_03_brigue'], new Set(), { rodada: 1, fim: 1000 }, 1, 9000), undefined, 'acabou de passar outro');
+  assert.equal(escolher(['naufragio_03_brigue', 'tratado'], new Set(), { rodada: 1, fim: 1000 }, 1, 60000), 'naufragio_03_brigue');
+  assert.equal(escolher(['feira'], new Set(), { rodada: 1, fim: 1000 }, 1, 60000), undefined, 'a rodada já teve vídeo');
+  assert.equal(escolher(['feira'], new Set(), { rodada: 1, fim: 1000 }, 2, 60000), 'feira');
+});

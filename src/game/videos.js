@@ -7,7 +7,7 @@ export const fonte = (nome, ext) => `${globalThis.VIDEOS ?? '/videos/'}${nome}.$
  * Qual vídeo de public/videos cabe em cada acontecimento do diário.
  * Devolve os candidatos do mais marcante para o menos: a mesa passa o primeiro que ainda não
  * passou nesta partida. Vitória e derrota vêm sozinhas, porque passam sempre.
- * Canhões, avaria e naufrágio têm um vídeo por navio (canhoes_03_brigue): o de quem atira, o do atingido e o do que afundou.
+ * Canhões, avaria, naufrágio, Kraken e estaleiro têm um vídeo por navio (canhoes_03_brigue): o de quem atira, o do atingido, o do que afundou, o atacado e o novo.
  */
 export const TITULO = {
   vitoria: 'Vitória!', derrota: 'Fim de partida', naufragio: 'Navio a pique!', conquista: 'Ilha conquistada!', abordagem: 'Abordagem!',
@@ -22,7 +22,7 @@ const FORTES = ['naufragio', 'kraken', 'conquista', 'abordagem', 'avaria', 'erup
 const ORDEM = [...FORTES, 'estaleiro', 'roubo', 'enterro', 'suborno', 'tratado', ...EVENTOS, 'tempestade'];
 /** Com a cena 3D ligada a ação acontece primeiro no mapa: o vídeo espera estes milissegundos. */
 export const DEPOIS_DA_CENA = {
-  naufragio: 3700, kraken: 3500, erupcao: 3500, missao: 3500, enterro: 3500,
+  canhoes: 3700, avaria: 3700, naufragio: 3700, kraken: 3500, erupcao: 3500, missao: 3500, enterro: 3500,
   conquista: 2400, tesouro: 2400, estaleiro: 2400, roubo: 2400, suborno: 2400, tratado: 2400, ventos: 2400, generosa: 2400, mares: 2400, tempestade: 2400,
 };
 const RESPIRO = 20000; // entre o fim de um vídeo e o começo de outro
@@ -47,10 +47,11 @@ export function videosDe(novos, s, eu, vivo = false) {
   const achados = new Map(); // situação → dono do navio que aparece
   novos.filter(meu).forEach((d) => {
     if (d.tipo === 'afundou') achados.set('naufragio', d.quem);
-    else if (d.tipo === 'tesouro' || d.tipo === 'kraken' || d.tipo === 'roubo') achados.set(d.tipo);
+    else if (d.tipo === 'tesouro' || d.tipo === 'roubo') achados.set(d.tipo);
+    else if (d.tipo === 'kraken') achados.set('kraken', d.quem);
     else if (d.tipo === 'missao' && (!eu || d.quem === eu)) achados.set('missao');
     else if (d.tipo === 'enterrou') achados.set('enterro');
-    else if (d.tipo === 'construiu' && d.item === 'navio') achados.set('estaleiro');
+    else if (d.tipo === 'construiu' && d.item === 'navio') achados.set('estaleiro', d.quem);
     else if (d.tipo === 'tratado') achados.set(d.suborno ? 'suborno' : 'tratado');
     else if (d.tipo === 'batalha') {
       achados.set('canhoes', d.quem);

@@ -53,12 +53,12 @@ test('os acontecimentos meus e os da mesa toda têm vídeo; os dos outros, não'
   const { videosDe } = await import('../src/game/videos.js');
   const s = { navios: [], jogadores: [{ id: 'a' }, { id: 'b' }] };
   const de = (d, eu = 'a') => videosDe([d], s, eu);
-  assert.deepEqual(de({ tipo: 'kraken', quem: 'a' }), ['kraken']);
+  assert.deepEqual(de({ tipo: 'kraken', quem: 'a' }), ['kraken_01_chalupa']);
   assert.deepEqual(de({ tipo: 'kraken', quem: 'b' }), []);
   assert.deepEqual(de({ tipo: 'tratado', quem: 'b', rival: 'a' }), ['tratado']);
   assert.deepEqual(de({ tipo: 'tratado', quem: 'b', rival: 'a', suborno: true }), ['suborno']);
   assert.deepEqual(de({ tipo: 'roubo', quem: 'b', rival: 'a' }), ['roubo']);
-  assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'navio' }), ['estaleiro']);
+  assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'navio' }), ['estaleiro_01_chalupa']);
   assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'mastro' }), []);
   assert.deepEqual(de({ tipo: 'enterrou', quem: 'a' }), ['enterro']);
   assert.deepEqual(de({ tipo: 'missao', quem: 'a' }), ['missao']);

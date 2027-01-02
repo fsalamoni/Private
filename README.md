@@ -159,7 +159,7 @@ A figura só mostra um bordo, por isso `barco.py` espelha o casco desse lado par
 
 `canhoes`, `avaria`, `naufragio`, `kraken` e `estaleiro` têm também uma versão para cada um dos oito navios das figuras: `canhoes_03_brigue`, `avaria_07_junco` e assim por diante. Só o navio da situação aparece, sempre com dois mastros, dois canhões e bandeira preta. O vídeo sem navio no nome é a reserva. Para regravar: `python scripts/videos/gravar.py canhoes_03_brigue`.
 
-Quem decide o que passa é `src/game/videos.js`: só situações de quem joga ou da mesa toda, cada uma uma vez por partida, com pelo menos 20 segundos entre dois vídeos. Os mais leves (tratado, suborno, roubo, enterro, navio novo e eventos da rodada) só passam em rodada que ainda não teve vídeo. Com a cena 3D ligada, a ação acontece primeiro no mapa e o vídeo vem depois.
+Quem decide o que passa é `src/game/videos.js`: só situações de quem joga ou da mesa toda, cada uma uma vez por partida e por navio, com pelo menos 20 segundos entre dois vídeos. Os mais leves (tratado, suborno, roubo, enterro, navio novo e eventos da rodada) só passam em rodada que ainda não teve vídeo. Com a cena 3D ligada, a ação acontece primeiro no mapa e o vídeo vem depois.
 
 As cenas ficam em `scripts/videos/cenas.py` e, do `kraken` em diante, em `scripts/videos/eventos.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
 

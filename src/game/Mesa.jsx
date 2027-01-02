@@ -665,7 +665,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     const el = palco.current;
     const acabou = eraMinha.current && !vezMinha;
     eraMinha.current = vezMinha;
-    if (!el || !navio || acabou) return;
+    if (!el || !navio || acabou || el.querySelector('.tabuleiro-caixa.livre')) return; // na Vista 3D quem anda é a câmera: rolar a página tiraria a batalha da tela
     el.querySelector(`[data-casa="${navio.casa}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: querCalma() ? 'auto' : 'smooth' });
   }, [zoom, navio?.id, vezMinha]); // eslint-disable-line react-hooks/exhaustive-deps
 

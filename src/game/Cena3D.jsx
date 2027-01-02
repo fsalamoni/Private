@@ -517,7 +517,7 @@ function criarCena(canvas, aoMata, aoCasa) {
   const maisPerto = (dono, alvo) => {
     let melhor = null;
     navios.forEach((n) => {
-      if (n.dono !== dono || n.afunda) return;
+      if (n.dono !== dono || n.afunda > 0) return; // o que acabou de perder a última vida ainda está lutando
       const d = (n.modelo.raiz.position.x - alvo[0]) ** 2 + (n.modelo.raiz.position.z - alvo[1]) ** 2;
       if (!melhor || d < melhor.d) melhor = { n, d };
     });

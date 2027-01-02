@@ -175,7 +175,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .vista { position: absolute; top: 6px; right: 6px; min-height: 36px; padding: 4px 12px; font-size: .8125rem; background: rgb(10 24 34 / .82); border-color: var(--ouro); color: var(--ouro); }
 .vista.centro { top: 48px; }
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
-.palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
+.palco:has(.tabuleiro-caixa.livre) { overflow: clip; } .palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
 .mesa:has(.tabuleiro-caixa.livre) .ferramentas button[aria-label="Mudar o zoom do mapa"] { display: none; }
 .cinema { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(4 10 16 / .88); animation: surgir-abertura .25s ease-out both; }
 .cinema video, .cinema img { width: min(100vw, 177.8dvh, 1120px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }

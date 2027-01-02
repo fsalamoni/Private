@@ -168,9 +168,11 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     const tela = visivel();
     const [larg, alt] = [tela[2] - tela[0], tela[3] - tela[1]];
     if (larg < 60 || alt < 60) return 0;
-    const lado = Math.max(30, Math.min(58, Math.min(larg, alt) * 0.13));
+    const canto = preso && Math.min(larg, alt) < 420; // tela pequena: não sobra chão embaixo da batalha, e os dados entram pelo lado, menores, no canto
+    const lado = canto ? 26 : Math.max(30, Math.min(58, Math.min(larg, alt) * 0.13));
     // preso: a batalha vai para o meio da tela, então os dados ficam embaixo dela
-    const [x, y] = preso ? [tela[0] + larg / 2, tela[1] + alt * 0.87] : vaga(embaixo ? [tela[0], tela[1] + alt * 0.5, tela[2], tela[3]] : tela, lado, evitar, dentro, pedidos.length > 1 ? 2.3 : 1.6);
+    const onde = preso && (([x0, y0, x1, y1]) => (canto ? [x0 + lado * 1.9, y1 - lado * 2.1] : [(x0 + x1) / 2, y0 + (y1 - y0) * 0.87]));
+    const [x, y] = onde ? onde(tela) : vaga(embaixo ? [tela[0], tela[1] + alt * 0.5, tela[2], tela[3]] : tela, lado, evitar, dentro, pedidos.length > 1 ? 2.3 : 1.6);
     const grupo = new Group();
     const dados = lancar(pedidos.map((p) => p.n)).map((d, i) => {
       const corpo = new Mesh(geo, pele(pedidos[i].pele));
@@ -180,7 +182,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
       grupo.add(sombra, corpo, ficha);
       return { ...d, corpo, sombra, ficha, bateu: 0 };
     });
-    lance = { grupo, dados, x, y, lado, preso, rumo: (deCima ? Math.PI : 0) + (Math.random() - 0.5) * 0.7, inicio: 0, t: 0, acaba: Math.max(...dados.map((d) => d.fim)) + fica };
+    lance = { grupo, dados, x, y, lado, onde, rumo: (canto ? -Math.PI / 2 : deCima ? Math.PI : 0) + (Math.random() - 0.5) * (canto ? 0.3 : 0.7), inicio: 0, t: 0, acaba: Math.max(...dados.map((d) => d.fim)) + fica };
     assentar();
     cena.add(grupo);
     return lance.acaba - fica;
@@ -193,7 +195,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     lance.inicio ||= performance.now();
     lance.t = (performance.now() - lance.inicio) / 1000;
     const { t, grupo, acaba } = lance;
-    if (lance.preso) assentar();
+    if (lance.onde) { [lance.x, lance.y] = lance.onde(visivel()); assentar(); } // o mapa pode mudar de tamanho durante o lance
     const some = Math.max(0, (t - acaba) / 0.3); // no fim o dado afunda na água
     if (some >= 1) { limpar(); return; }
     lance.dados.forEach((d) => {

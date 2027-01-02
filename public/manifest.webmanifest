@@ -1,6 +1,6 @@
 {
   "name": "Maré de Saque", "short_name": "Maré", "lang": "pt-BR", "start_url": "/", "display": "standalone",
-  "background_color": "#0a1822", "theme_color": "#0a1822",
+  "background_color": "#0e2c37", "theme_color": "#081d25",
   "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/icone-mascara.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }]

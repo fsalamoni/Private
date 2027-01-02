@@ -1,36 +1,26 @@
 /** Topo, barra de baixo do celular, menu "Mais" e o que toda troca de página precisa fazer. */
 import { Component, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom';
-import { Janela, Rosto } from '../game/pecas.jsx';
+import { Janela, Rosa, Rosto, Traco } from '../game/pecas.jsx';
 import { Sino } from './avisos.jsx';
 import { useConta } from './conta.jsx';
 import './instalar.js';
 
-const Traco = ({ d }) => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
-const ICONES = {
-  inicio: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',
-  jogar: 'M3 15h18q-2 5-6 5H9q-4 0-6-5zM12 15V3q7 4 0 9',
-  salas: 'M4 5h16v11H11l-4 4v-4H4zM8 9h8M8 12h5',
-  amigos: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.800 2.900-6 6.500-6s6.500 2.200 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.700 3.500 5.500',
-  mais: 'M4 7h16M4 12h16M4 17h16',
-};
-
-const PRINCIPAIS = [['/nova', 'Jogar'], ['/campanha', 'Campanha'], ['/salas', 'Salas'], ['/torneios', 'Torneios'], ['/ranking', 'Ranking'], ['/amigos', 'Amigos']];
+const PRINCIPAIS = [['/nova', 'Jogar', 'navio'], ['/campanha', 'Campanha', 'rota'], ['/salas', 'Salas', 'bandeira'], ['/torneios', 'Torneios', 'sabres'], ['/ranking', 'Ranking', 'coroa'], ['/amigos', 'Amigos', 'tripulacao']];
 const GRUPOS = {
-  Jogar: [['/nova', 'Partida no aparelho', 'Contra a IA ou em turma'], ['/campanha', 'Campanha', 'Oito capítulos contra a IA'], ['/salas', 'Salas online', 'Com amigos ou desconhecidos'], ['/torneios', 'Torneios', 'Mata-mata de 3 a 32 capitães']],
-  Aprender: [['/tutorial', 'Tutorial', 'Uma partida guiada, lição por lição'], ['/regras', 'Regras', 'O manual completo'], ['/imprimir', 'Tabuleiro', 'Imprima e jogue na mesa']],
-  'Seu capitão': [['/perfil', 'Perfil', 'Nome, números e partidas'], ['/conquistas', 'Conquistas', 'Velas e bandeiras do navio'], ['/ranking', 'Ranking', 'A temporada do mês'], ['/amigos', 'Amigos', 'Quem joga com você']],
-  'Do seu jeito': [['/editor', 'Criar mapa', 'Desenhe seu próprio mar'], ['/ajustes', 'Ajustes', 'Som, letra, cores e avisos']],
+  Jogar: [['/nova', 'Partida no aparelho', 'Contra a IA ou em turma', 'navio'], ['/campanha', 'Campanha', 'Oito capítulos contra a IA', 'rota'], ['/salas', 'Salas online', 'Com amigos ou desconhecidos', 'bandeira'], ['/torneios', 'Torneios', 'Mata-mata de 3 a 32 capitães', 'sabres']],
+  'Seu capitão': [['/conquistas?visual=1', 'Seu visual', 'Capitão, navio e dado', 'navio'], ['/perfil', 'Perfil', 'Nome, números e partidas', 'chapeu'], ['/conquistas', 'Conquistas', 'Lacres, velas e bandeiras', 'medalha'], ['/ranking', 'Ranking', 'A temporada do mês', 'coroa'], ['/amigos', 'Amigos', 'Quem joga com você', 'tripulacao']],
+  Aprender: [['/tutorial', 'Tutorial', 'Uma partida guiada, lição por lição', 'luneta'], ['/regras', 'Regras', 'O manual completo', 'livro'], ['/imprimir', 'Tabuleiro', 'Imprima e jogue na mesa', 'dado']],
+  'Do seu jeito': [['/editor', 'Criar mapa', 'Desenhe seu próprio mar', 'pena'], ['/ajustes', 'Ajustes', 'Som, letra, cores e avisos', 'bussola']],
 };
 
 function Mais({ fechar }) {
   const { nivel } = useConta();
   return (
     <Janela titulo="Todas as páginas" fechar={fechar} className="larga">
-      <nav className="tudo" aria-label="Todas as páginas">
-        {nivel && <section><h3>Equipe</h3><ul><li><Link to="/admin" onClick={fechar}>Painel</Link><small>Denúncias, pessoas e configurações</small></li></ul></section>}
-        {Object.entries(GRUPOS).map(([g, itens]) => (
-          <section key={g}><h3>{g}</h3><ul>{itens.map(([to, nome, texto]) => <li key={to}><Link to={to} onClick={fechar}>{nome}</Link><small>{texto}</small></li>)}</ul></section>
+      <nav className="destinos" aria-label="Todas as páginas">
+        {Object.entries({ ...(nivel && { Equipe: [['/admin', 'Painel', 'Denúncias, pessoas e configurações', 'chave']] }), ...GRUPOS }).map(([g, itens]) => (
+          <section key={g}><h3>{g}</h3><ul>{itens.map(([to, nome, texto, icone]) => <li key={to}><NavLink to={to} onClick={fechar}><Traco nome={icone} /><span>{nome}</span><small>{texto}</small></NavLink></li>)}</ul></section>
         ))}
       </nav>
     </Janela>
@@ -51,22 +41,22 @@ export function Navegacao() {
       {config.aviso && <p className="faixa" role="status">{config.aviso}</p>}
       {suspensa && pathname !== '/perfil' && <p className="faixa grave">Sua conta está {perfil.situacao} e não joga online. <Link to="/perfil">Ver o motivo</Link></p>}
       <header className="topo">
-        <Link to="/" className="marca">Maré de Saque</Link>
+        <Link to="/" className="marca"><Rosa t={34} fundo="var(--fundo)" />Maré de Saque</Link>
         <nav aria-label="Principal" className="so-largo">
-          {PRINCIPAIS.map(([to, nome]) => <NavLink key={to} to={to}>{nome}</NavLink>)}
-          {nivel && <NavLink to="/admin">Painel</NavLink>}
-          <button type="button" className="limpo" aria-haspopup="dialog" onClick={() => setMais(true)}>Mais</button>
+          {PRINCIPAIS.map(([to, nome, icone]) => <NavLink key={to} to={to}><Traco nome={icone} />{nome}</NavLink>)}
+          {nivel && <NavLink to="/admin"><Traco nome="chave" />Painel</NavLink>}
+          <button type="button" className="limpo" aria-haspopup="dialog" onClick={() => setMais(true)}><Traco nome="mapa" />Mais</button>
         </nav>
         <Sino />
         {pessoa ? <Link to="/perfil" className="eu" aria-label="Seu perfil"><Rosto n={perfil?.avatar} t={36} /></Link>
           : fb && <Link to="/entrar" className="botao">Entrar</Link>}
       </header>
       <nav aria-label="Atalhos" className="barra-baixo">
-        <NavLink to="/" end><Traco d={ICONES.inicio} />Início</NavLink>
-        <NavLink to="/nova"><Traco d={ICONES.jogar} />Jogar</NavLink>
-        <NavLink to="/salas"><Traco d={ICONES.salas} />Salas</NavLink>
-        <NavLink to="/amigos"><Traco d={ICONES.amigos} />Amigos</NavLink>
-        <button type="button" className="limpo" aria-haspopup="dialog" onClick={() => setMais(true)}><Traco d={ICONES.mais} />Mais</button>
+        <NavLink to="/" end><Traco nome="leme" />Início</NavLink>
+        <NavLink to="/nova"><Traco nome="navio" />Jogar</NavLink>
+        <NavLink to="/salas"><Traco nome="bandeira" />Salas</NavLink>
+        <NavLink to="/amigos"><Traco nome="tripulacao" />Amigos</NavLink>
+        <button type="button" className="limpo" aria-haspopup="dialog" onClick={() => setMais(true)}><Traco nome="mapa" />Mais</button>
       </nav>
       {mais && <Mais fechar={() => setMais(false)} />}
     </>

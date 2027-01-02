@@ -6,9 +6,9 @@ import { Exige, useConta } from '../core/conta.jsx';
 import { CORES } from '../engine/data.js';
 import { conquistasDe } from '../engine/premios.js';
 import Mesa from '../game/Mesa.jsx';
-import { Janela, Rosto } from '../game/pecas.jsx';
-import { NovasConquistas } from '../game/visuais.jsx';
-import { Conversa, Espera, regrasDaSala, useRecados } from './Espera.jsx';
+import { Carregando, Janela, Rosto } from '../game/pecas.jsx';
+import { Busto, NovasConquistas, Vazio } from '../game/visuais.jsx';
+import { Assentos, Conversa, Espera, regrasDaSala, useRecados } from './Espera.jsx';
 import { Opcoes } from './Local.jsx';
 
 const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
@@ -39,8 +39,8 @@ function Salas() {
   useEffect(() => { if (convite.length === 6 && !tentou.current) { tentou.current = true; entrar(convite); } }, [convite]); // eslint-disable-line react-hooks/exhaustive-deps
   const linha = (p, botao) => (
     <li key={p.id}>
-      <div><b>{p.nome}</b><small>{regrasDaSala(p)}</small><small>{p.assentos.length} de {p.vagas} lugares</small></div>
-      <span className="rostos">{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={28} />)}</span>
+      <div><b>{p.nome}</b><small>{regrasDaSala(p)}</small></div>
+      <span className="assentos">{p.assentos.map((a) => <Rosto key={a.id} n={a.avatar} cor={HEX[a.cor]} t={40} />)}{Array.from({ length: p.vagas - p.assentos.length }, (_, i) => <i key={i} />)}<small>{p.assentos.length} de {p.vagas} lugares</small></span>
       {botao}
     </li>
   );
@@ -50,23 +50,24 @@ function Salas() {
     <main className="pagina">
       <h1>Salas</h1>
       {config.manutencao && <p className="aviso">As salas estão em manutenção. O jogo contra a IA continua funcionando.</p>}
-      <div className="barra-salas">
+      <div className="cais">
+        <section className="cais-principal"><div><h2>Tripulação à espera</h2><p>A partida rápida coloca você na sala aberta mais cheia, ou abre uma nova se não houver nenhuma.</p><div className="botoes">
         <button type="button" className="forte" disabled={config.manutencao || ocupado} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then(abrir)}>Partida rápida</button>
-        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button>
-        <form onSubmit={(e) => { e.preventDefault(); entrar(codigo); }}>
-          <label className="sr" htmlFor="codigo">Código da sala</label>
-          <input id="codigo" placeholder="Código da sala" value={codigo} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button></div></div><Busto n={1} /></section>
+        <form className="bilhete folha graduada" onSubmit={(e) => { e.preventDefault(); entrar(codigo); }}>
+          <label htmlFor="codigo">Código da sala</label>
+          <input id="codigo" className="letras" placeholder="ABC123" value={codigo} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+          <small>São 6 letras ou números.</small>
           <button type="submit" disabled={ocupado || codigo.length !== 6}>Entrar com código</button>
         </form>
       </div>
-      <p className="nota">A partida rápida coloca você na sala aberta mais cheia, ou abre uma nova se não houver nenhuma.</p>
       {erro && !nova && <p className="aviso" role="alert">{erro}</p>}
-      {emAberto?.length > 0 && <><h2>Suas partidas</h2><ul className="salas">{emAberto.map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>{p.vez === uid ? 'Jogar' : 'Abrir'}</Link>))}</ul></>}
+      {emAberto?.length > 0 && <><h2>Suas partidas</h2><ul className="mesas">{emAberto.map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>{p.vez === uid ? 'Jogar' : 'Abrir'}</Link>))}</ul></>}
       <h2>Salas abertas</h2>
-      {!outras ? <p>Procurando salas…</p> : outras.length === 0
-        ? <p>Nenhuma sala esperando gente agora. Crie a sua e mande o código para a turma.</p>
-        : <ul className="salas">{outras.map((p) => linha(p, p.assentos.length >= p.vagas ? <small>Cheia</small> : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'entrar', id: p.id })).then(abrir)}>Entrar</button>))}</ul>}
-      {aoVivo.some((p) => !p.membros.includes(uid)) && <><h2>Ao vivo agora</h2><ul className="salas">{aoVivo.filter((p) => !p.membros.includes(uid)).map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>Assistir</Link>))}</ul></>}
+      {!outras ? <Carregando>Procurando salas…</Carregando> : outras.length === 0
+        ? <Vazio figura={5} titulo="Nenhuma vela no horizonte"><p>Nenhuma sala esperando gente agora. Crie a sua e mande o código para a turma.</p></Vazio>
+        : <ul className="mesas">{outras.map((p) => linha(p, p.assentos.length >= p.vagas ? <span className="etiqueta">Cheia</span> : <button type="button" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'entrar', id: p.id })).then(abrir)}>Entrar</button>))}</ul>}
+      {aoVivo.some((p) => !p.membros.includes(uid)) && <><h2>Ao vivo agora</h2><ul className="mesas">{aoVivo.filter((p) => !p.membros.includes(uid)).map((p) => linha(p, <Link className="botao" to={`/sala/${p.id}`}>Assistir</Link>))}</ul></>}
       <p className="nota">Prefere campeonato? <Link to="/torneios">Veja os torneios</Link>. Procurando uma partida que acabou? <Link to="/perfil">Veja no seu perfil</Link>.</p>
       {nova && (
         <Janela titulo="Criar sala" fechar={() => setNova(null)}>
@@ -138,9 +139,9 @@ function Sala({ id }) {
     return v;
   }, [p?.visao, p?.versao, p?.membros, meu, uid]);
 
-  if (p === undefined) return <main className="pagina"><p>Abrindo a sala…</p></main>;
-  if (!p && esteve.current) return <main className="pagina estreita"><h1>Você não está mais nesta sala</h1><p>Você saiu desta sala, foi tirado dela ou ela foi encerrada.</p><Link className="botao forte" to="/salas">Ver outras salas</Link></main>;
-  if (!p) return <main className="pagina estreita"><h1>Sala não encontrada</h1><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link to="/salas">Ver salas</Link></main>;
+  if (p === undefined) return <main><Carregando>Abrindo a sala…</Carregando></main>;
+  if (!p && esteve.current) return <main className="pagina estreita"><Vazio figura={2} como="h1" titulo="Você não está mais nesta sala"><p>Você saiu desta sala, foi tirado dela ou ela foi encerrada.</p><Link className="botao forte" to="/salas">Ver outras salas</Link></Vazio></main>;
+  if (!p) return <main className="pagina estreita"><Vazio figura={9} como="h1" titulo="Sala não encontrada"><p>Ela foi encerrada ou é privada. Para sala privada, use o código.</p><Link className="botao" to="/salas">Ver salas</Link></Vazio></main>;
   const dentro = p.membros.includes(uid);
   if (!dentro && s) {
     return (
@@ -149,19 +150,19 @@ function Sala({ id }) {
     );
   }
   if (p.expulsos?.includes(uid)) {
-    return <main className="pagina estreita"><h1>Você não está mais nesta sala</h1><p>Quem comanda "{p.nome}" tirou você da sala de espera.</p><Link className="botao forte" to="/salas">Ver outras salas</Link></main>;
+    return <main className="pagina estreita"><Vazio figura={2} como="h1" titulo="Você não está mais nesta sala"><p>Quem comanda "{p.nome}" tirou você da sala de espera.</p><Link className="botao forte" to="/salas">Ver outras salas</Link></Vazio></main>;
   }
   if (!dentro) {
     return (
       <main className="pagina estreita"><h1>{p.nome}</h1>
-        {p.status === 'sala' && <><p>{regrasDaSala(p)}.</p><ul className="etiquetas">{p.assentos.map((a) => <li key={a.id} className="etiqueta"><Rosto n={a.avatar} cor={HEX[a.cor]} t={28} />{a.nome}</li>)}</ul></>}
+        {p.status === 'sala' && <><p>{regrasDaSala(p)}.</p><Assentos p={p} /></>}
         <p>{p.status !== 'sala' ? 'Esta partida foi encerrada.' : p.assentos.length < p.vagas ? `${p.assentos.length} de ${p.vagas} lugares ocupados.` : 'A sala está cheia. Quando começar, dá para assistir por aqui.'}</p>
         {erro && <p className="aviso" role="alert">{erro}</p>}
         {p.status === 'sala' && <button type="button" className="forte" disabled={ocupado || p.assentos.length >= p.vagas} onClick={() => fazer(() => fb.partida({ op: 'entrar', id }))}>Entrar na sala</button>}</main>
     );
   }
   if (p.status === 'sala') return <Espera p={p} id={id} recados={recados} />;
-  if (!s) return <main className="pagina"><p>Abrindo o mapa…</p></main>;
+  if (!s) return <main><Carregando>Abrindo o mapa…</Carregando></main>;
   const cobrar = async () => { if (cobrando.current) return; cobrando.current = true; await fazer(() => fb.partida({ op: 'cobrar', id })); cobrando.current = false; };
   return (
     <>

@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { aplicar, novaPartida, quemDecide, visao } from '../src/engine/engine.js';
 import { decidir } from '../src/engine/ai.js';
 import {
-  BANDEIRAS, CONQUISTAS, DADOS, VELAS, conquistasDe, feitosDaPartida, somarFeitos, temporadaAnterior, temporadaDe, visualValido,
+  BANDEIRAS, CASCOS, CONQUISTAS, DADOS, VELAS, conquistasDe, feitosDaPartida, somarFeitos, temporadaAnterior, temporadaDe, visualValido,
 } from '../src/engine/premios.js';
+import { NAVIOS } from '../src/game/navios.js';
 import { montarFita, quadro } from '../src/engine/replay.js';
 import { gente, semente } from './apoio.js';
 
@@ -62,6 +63,12 @@ test('o dado escolhido é livre; inventado ou em branco fica ausente', () => {
   const s = { jogadores: [{ id: 'a', visual: { dado: 'gelo' } }, { id: 'b' }] };
   assert.deepEqual([peleDe(s, 'a', 'atacar'), peleDe(s, 'b', 'atacar'), peleDe(s, null, 'defender')], ['gelo', 'sangue', 'obsidiana']);
   for (const id of Object.keys(DADOS)) assert.ok(existsSync(new URL(`../public/dados/${id}.webp`, import.meta.url)), id);
+});
+
+test('casco: vale de 0 a 7; o resto fica ausente e usa o lugar na mesa', () => {
+  assert.equal(CASCOS, NAVIOS.length);
+  for (const casco of [0, 7]) assert.equal(visualValido({ casco }, {}).casco, casco);
+  for (const casco of [8, -1, 1.5, '3', null, undefined]) assert.ok(!('casco' in visualValido({ casco }, {})));
 });
 
 test('visual bloqueado ou inventado volta ao padrão; todo prêmio aponta para conquista real', () => {

@@ -108,14 +108,18 @@ export const DADOS = {
   relampago: { nome: 'Relâmpago', fundo: '#171025', pinta: '#d9c4ff', um: '#d9c4ff', metal: 0.05, aspero: 0.24 },
 };
 
+/** Quantos cascos há para escolher, todos livres: 0 a 7, na ordem de NAVIOS em src/game/navios.js. */
+export const CASCOS = 8;
+
 export const VISUAL_PADRAO = { vela: 'lona', bandeira: 'caveira' };
 
 export const liberado = (item, feitos) => !item.pede || conquistou(CONQUISTAS.find((c) => c.id === item.pede), feitos);
 
-/** Devolve um visual válido: o que não existe ou ainda não foi liberado volta ao padrão. Dado sem escolha continua ausente. */
+/** Devolve um visual válido: o que não existe ou ainda não foi liberado volta ao padrão. Dado e casco sem escolha continuam ausentes. */
 export function visualValido(v, feitos) {
   const um = (lista, id, padrao) => (Object.hasOwn(lista, id || '') && liberado(lista[id], feitos) ? id : padrao);
-  return { vela: um(VELAS, v?.vela, VISUAL_PADRAO.vela), bandeira: um(BANDEIRAS, v?.bandeira, VISUAL_PADRAO.bandeira), ...(Object.hasOwn(DADOS, v?.dado || '') && { dado: v.dado }) };
+  return { vela: um(VELAS, v?.vela, VISUAL_PADRAO.vela), bandeira: um(BANDEIRAS, v?.bandeira, VISUAL_PADRAO.bandeira), ...(Object.hasOwn(DADOS, v?.dado || '') && { dado: v.dado }),
+    ...(Number.isInteger(v?.casco) && v.casco >= 0 && v.casco < CASCOS && { casco: v.casco }) };
 }
 
 // ---------------------------------------------------------------- temporadas

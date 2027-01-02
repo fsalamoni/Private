@@ -1,0 +1,48 @@
+/* Escolha de capitão, navio e dado (game/aparencia.jsx). A largura que manda é a do lugar onde ela está: janela, perfil ou celular. */
+.aparencia { container-type: inline-size; } .aparencia > div { display: grid; gap: 12px; } .aparencia-escolha { min-width: 0; } .aparencia h3 { margin: 16px 0 6px; }
+.aparencia-cena .nota { margin: 8px 0 0; text-align: center; max-width: none; }
+
+/* a cena: sol baixo, navio ao largo, capitão na areia */
+.retrato-mar { position: relative; isolation: isolate; height: clamp(118px, 35dvh - 130px, 200px); overflow: hidden; border: 3px solid var(--contorno); border-radius: 4px; box-shadow: 0 4px var(--contorno); background: radial-gradient(circle at 46% 66%, #fff6d3 0 17%, transparent 17.5%), repeating-conic-gradient(from 3deg at 46% 66%, #f7d489 0 9deg, #f1bf6b 0 18deg); }
+.retrato-mar > * { position: absolute; } .retrato-mar .navio-figura { left: 7%; bottom: 13%; height: 84%; width: auto; animation: atracar .55s cubic-bezier(.2, .8, .2, 1); }
+.retrato-mar .praia { z-index: 0; left: auto; right: -13%; top: auto; bottom: 0; width: 128%; height: 34%; translate: none; }
+.retrato-mar .figura { right: 5%; bottom: 3%; height: 92%; width: auto; max-width: none; animation: embarcar .4s cubic-bezier(.2, .8, .2, 1); }
+.retrato-mar .mastro { right: 41%; bottom: 8%; height: 38%; animation: embarcar .4s cubic-bezier(.2, .8, .2, 1); } .retrato-mar .mastro svg { width: auto; height: 100%; }
+.retrato-mar .dado-areia { right: 3%; bottom: 3%; width: 15%; max-width: 62px; animation: rolar-dado .5s cubic-bezier(.2, .8, .2, 1); } .dado-areia svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 0 rgb(43 26 20 / .55)); }
+@keyframes atracar { from { opacity: 0; transform: translateX(-45%) rotate(-5deg); } } @keyframes rolar-dado { from { opacity: 0; transform: translateX(70px) rotate(260deg); } }
+
+/* as três escolhas, sempre à vista com o que está valendo */
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.trio button { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 0; padding: 4px 4px 9px; line-height: 1.15; } .trio button > span { display: grid; place-items: end center; height: 48px; width: 100%; } .trio :is(.busto, .navio-figura) { width: 50px; height: 48px; } .trio svg { height: 42px; width: auto; }
+.trio small { display: none; font-weight: 400; } .trio [aria-pressed=true] small { color: inherit; }
+
+/* prateleira: no celular duas fileiras que correm para o lado; com espaço, grade */
+.prateleira { --m: 104px; position: relative; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: var(--m); gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--traco) transparent; margin: 0 -4px; padding: 4px 4px 10px; } .prateleira.fila { --m: 96px; grid-template-rows: auto; }
+.prateleira label { position: relative; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 4px 4px 10px; border: 2px solid var(--b-borda); border-radius: 4px; background: var(--b-fundo); box-shadow: inset 0 -4px var(--b-base); text-align: center; line-height: 1.12; cursor: pointer; scroll-snap-align: center; }
+.prateleira input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: none; outline: 0; opacity: 0; }
+.prateleira label > span { display: grid; grid-template-rows: 100%; place-items: center; width: 100%; height: 66px; } .prateleira :is(.busto, .navio-figura) { width: 100%; height: 100%; } .prateleira b { font-size: .9375rem; } .prateleira small { font-weight: 400; line-height: 1.15; } .fila.fila label > span { height: 62px; }
+.prateleira label:has(:checked) { background: var(--marcado); border-color: var(--contorno); outline: 3px solid var(--latao); outline-offset: -1px; box-shadow: inset 0 -4px var(--latao); } .folha .prateleira label:has(:checked) { background: var(--latao); border-color: var(--tinta); outline-color: var(--tinta); box-shadow: inset 0 -4px #a87420; }
+.prateleira label:has(:checked)::after { content: ''; position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border: 2px solid var(--contorno); border-radius: 50%; background: var(--xis) center / 76% no-repeat var(--latao3); }
+.prateleira label:has(:focus-visible) { outline: 3px solid var(--foco); outline-offset: 1px; }
+.prateleira .trancada { background: none; border-style: dashed; box-shadow: none; color: var(--letra2); cursor: not-allowed; } .trancada svg { filter: saturate(.4); }
+@media (hover: hover) { .prateleira label:not(.trancada) > span > * { transition: transform .15s; } .prateleira label:not(.trancada):hover > span > * { transform: translateY(-3px) scale(1.05); } }
+@container (width >= 660px) {
+  .aparencia > div { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 24px; align-items: start; } .aparencia-cena { position: sticky; top: 0; } .retrato-mar { height: clamp(300px, 54dvh, 440px); }
+  .retrato-mar .navio-figura { left: -3%; bottom: 22%; height: 75%; width: 84%; object-position: 50% 100%; } .retrato-mar .praia { right: -42%; width: 190%; height: 32%; } .retrato-mar .figura { right: -2%; height: 62%; bottom: 4%; } .retrato-mar .mastro { right: 55%; bottom: 5%; height: 21%; } .retrato-mar .dado-areia { right: auto; left: 47%; bottom: 3%; }
+  .trio button { grid-template-columns: 58px minmax(0, 1fr); justify-items: start; text-align: left; align-content: center; padding: 6px 8px 10px 4px; } .trio button > span { grid-row: span 2; height: 56px; } .trio small { display: block; align-self: start; } .trio b { align-self: end; }
+  .prateleira { grid-auto-flow: row; grid-template: none; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); overflow: visible; } .prateleira.esquadra { grid-template-columns: repeat(4, 1fr); } .prateleira label > span { height: 84px; } .esquadra label > span { height: 112px; }
+}
+.janela.larga.vestiario { width: min(1080px, 100vw - 16px); }
+@media (max-width: 560px) { .prateleira b { font-size: .875rem; } .vestiario .janela-dentro > header h2 { font-size: 1.4rem; } .vestiario .janela-corpo { padding: 10px 12px 12px; } .vestiario .janela-dentro > header { padding-block: 4px; } .vestiario .janela-dentro > footer { padding-block: 8px 10px; } }
+
+/* miniatura do navio e do dado ao lado de um retrato */
+.navio-figura { display: block; object-fit: contain; }
+.pertences { position: absolute; inset: 0; pointer-events: none; } .pertences .navio-figura { position: absolute; top: 4px; right: 2px; width: 62px; height: 62px; } .pertences svg { position: absolute; right: 4px; bottom: 4px; } .cadeira { position: relative; } .cadeira .busto { position: relative; } .voce .pertences .navio-figura { width: 104px; height: 104px; } .cadeira .pertences svg { right: auto; left: 4px; bottom: 16px; z-index: 1; }
+.perfil .aparencia { margin-bottom: 18px; } .perfil .com-dado { margin-top: 4px; }
+
+/* Conquistas: o caminho para a escolha */
+.atalho-visual { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; margin: 20px 0 36px; } .atalho-visual h2 { margin: 0 0 8px; } .atalho-visual .retrato-mar { height: 250px; } .atalho-visual .premios { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 10px; list-style: none; margin: 0 0 14px; padding: 0; }
+@media (max-width: 700px) { .atalho-visual { grid-template-columns: minmax(0, 1fr); gap: 16px; } .atalho-visual .retrato-mar { height: 190px; } .atalho-visual button { width: 100%; } }
+
+/* perfil de outro capitão: o navio e o dado dele */
+.ancorado { display: flex; align-items: center; gap: 18px; margin: 18px 0 20px; } .ancorado .navio-figura { width: min(46%, 210px); height: 190px; } .ancorado b { display: block; font: 700 1.5rem/1.1 var(--titulo); } .ancorado p { margin: 2px 0 0; display: flex; align-items: center; gap: 8px; }

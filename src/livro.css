@@ -1,0 +1,50 @@
+/* Regras como livro: índice ao lado, folha de papel e as cartas desenhadas. Também veste a Ajuda da mesa (.regras sem .pagina) e o kit impresso (.solta). */
+.pagina.regras { max-width: 1140px; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 0 28px; align-items: start; } .pagina.regras > h1 { grid-column: 1 / -1; }
+.regras .indice { position: sticky; top: 12px; z-index: 2; display: grid; }
+.regras .indice a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 10px; border-left: 4px solid var(--sup2); color: var(--letra); font-weight: 700; line-height: 1.15; text-decoration: none; } .regras .indice svg { flex: none; color: var(--destaque); }
+.regras .indice a:hover { background: var(--sup); } .regras .indice [aria-current] { border-color: var(--destaque); background: var(--sup); }
+.regras .livro.folha { padding: 26px clamp(16px, 4vw, 40px) 36px; }
+.regras .abre { font-size: 1.25rem; line-height: 1.35; } .regras .abre::first-letter { float: left; padding: 6px 8px 0 0; font: 700 3.9rem/.72 var(--titulo); color: var(--lacre); }
+.regras section { scroll-margin-top: 14px; }
+.regras section > h2 { display: flex; align-items: center; gap: 12px; margin: 1.5em 0 .6em; padding-top: 22px; font-size: 1.9rem; background: repeating-linear-gradient(90deg, var(--letra) 0 22px, transparent 22px 44px) 0 0 / 100% 6px no-repeat; } .regras section > h2 svg { flex: none; }
+.regras section > h3 { margin: 1.5em 0 .4em; font-size: 1.4rem; }
+.regras li::marker { font-weight: 700; color: var(--lacre); } .regras section > :is(ul, ol):not([class]) { max-width: 65ch; padding-left: 1.3em; } .regras section > :is(ul, ol):not([class]) > li { margin-bottom: 10px; }
+/* de onde vem a regra: presente, sem brigar com a frase */
+.regras .origem { padding: 0; border: 0; font-size: .8125rem; font-weight: 400; font-style: italic; color: var(--letra2); opacity: 1; } .regras .origem::before { content: '('; } .regras .origem::after { content: ')'; } .regras .nosso { text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* listas desenhadas */
+.regras :is(.pecas, .grade, .barras) { list-style: none; padding: 0; } .regras :is(.pecas, .grade) li { margin: 0; }
+.regras .pecas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr)); gap: 12px 24px; } .regras .pecas li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 0 12px; align-items: center; justify-items: start; line-height: 1.25; } .regras .pecas svg { grid-row: span 2; justify-self: center; } .regras .pecas b { align-self: end; font-size: 1.0625rem; } .regras .pecas span { align-self: start; }
+.regras .grade { --c-larg: 150px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 14px; margin: 20px 0 24px; justify-items: center; } .regras .grade li { display: grid; justify-items: center; align-content: start; gap: 10px; } .regras .grade small { font-weight: 700; color: var(--letra); }
+.regras .grade.deitada { --c-larg: 280px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.regras .grade.recursos { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); max-width: 560px; } .regras .recursos .c-recurso, .kit .c-recurso { --c-larg: 100px; --c-alt: 138px; --c-folga: 5px; --c-lado: 0; } .regras .recursos svg { width: 78px; } .regras .recursos .c-recurso small { font-size: 1rem; color: var(--c-tinta); } .regras .recursos .c-recurso b { min-width: 32px; height: 32px; font-size: 1.125rem; border-radius: 16px; }
+.regras .com-carta { --c-larg: 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 30px 36px; padding: 22px 0 14px 22px; } .regras .com-carta > div { flex: 1 1 260px; }
+.regras .barras { max-width: 480px; } .regras .barras span { width: auto; } .regras .barras li > span:first-child { width: 92px; } .regras .barras .regua { flex: 1; --c: var(--lacre); } .regras .barras b { width: 4em; text-align: right; }
+.regras .duelo { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 6px; } .duelo > span { display: flex; align-items: center; gap: 5px; position: relative; padding: 24px 12px 8px; border: 2px solid var(--traco); } .duelo > .venceu { border-color: var(--contorno); background: var(--latao); box-shadow: 0 4px 0 var(--contorno); color: var(--tinta); }
+.duelo small { position: absolute; top: 3px; left: 12px; font-weight: 700; color: inherit; } .duelo .dado { width: 40px; } .duelo b { font-size: 1.25rem; } .duelo span span { display: flex; margin: 0 -5px 0 0; } .duelo b:last-child { margin-left: 6px; }
+
+/* tabelas: no lugar estreito cada linha vira um bloco, em vez de esmagar a coluna do texto */
+.regras .rolagem { container-type: inline-size; overflow: visible; } .regras table { font-size: 1rem; } .regras :is(th, td) { border-color: var(--traco); } .regras .obras th svg { vertical-align: middle; margin-right: 10px; } .regras .obras tbody th { white-space: nowrap; } .regras .obras .custo { font-size: 1.0625rem; }
+@container (max-width: 560px) {
+  .dobra thead { display: none; } .dobra, .dobra tbody { display: block; } .dobra tr { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 12px 0; border-bottom: 2px solid var(--traco); }
+  .regras .dobra :is(th, td) { display: block; flex: 1 1 100%; padding: 0; border: 0; } .regras .obras [data-r] { flex: 0 1 auto; } .dobra th { font-size: 1.125rem; } .dobra [data-r]::before { content: attr(data-r) ': '; font-weight: 700; }
+}
+
+@media (max-width: 900px) {
+  .pagina.regras { display: block; padding-inline: 0; } .pagina.regras > h1 { margin-inline: 16px; }
+  .regras .indice { top: 0; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--mesa); border-bottom: 2px solid var(--traco); } .regras .indice a { flex: none; min-height: 48px; border-left: 0; border-bottom: 4px solid transparent; white-space: nowrap; font-size: .9375rem; }
+  .regras section { scroll-margin-top: 58px; } .regras .livro.folha { border-width: 10px 0; padding-inline: 16px; }
+}
+/* dentro da Ajuda da mesa: mesma folha da janela */
+div.regras .indice { position: sticky; top: -14px; display: flex; overflow-x: auto; scrollbar-width: none; background: var(--mesa); border-bottom: 2px solid var(--traco); } div.regras .indice a { flex: none; border-left: 0; border-bottom: 4px solid transparent; white-space: nowrap; font-size: .9375rem; } div.regras section { scroll-margin-top: 50px; } div.regras .livro { padding-top: 14px; }
+
+/* política de privacidade */
+.documento { max-width: 760px; margin: 0 auto; padding: 24px clamp(14px, 4vw, 36px) 30px; } .documento li { margin-bottom: 8px; }
+
+/* kit impresso: as cartas do jogo em células de 44 × 62 mm, com tudo do lado de dentro do corte */
+.kit .celula { position: relative; width: 44mm; height: 62mm; overflow: hidden; outline: .2mm solid #8a8272; --c-larg: 100%; line-height: 1.2; }
+.kit .celula :is(.c-folha, .c-recurso) { min-height: 62mm; box-shadow: none; } .kit .c-recurso { --c-larg: 100%; --c-alt: 62mm; border-radius: 0; } .kit .celula .c-recurso b { display: none; } .kit .celula .c-recurso svg { width: 34mm; } .kit .folha .c-recurso small { font-size: 13pt; padding: 2mm 0; color: var(--c-tinta); }
+.kit .celula .c-selo { top: 0; left: 0; } .kit .celula .c-tom { left: 20px; } .kit .celula .c-missao .c-tom { left: 0; } .kit .celula .c-um { top: 1mm; left: 1mm; } .kit .celula .c-lacre { right: 1mm; bottom: 1mm; } .kit .folha .c-ponto small { font-size: 7.500pt; color: inherit; }
+.kit .celula.deitada .c-carta { position: absolute; left: 50%; top: 50%; width: 62mm; max-width: none; transform: translate(-50%, -50%) rotate(90deg); } .kit .celula.deitada .c-folha { min-height: 0; height: 44mm; } .kit .celula.deitada .c-placa { margin-top: 0; }
+@media print { html:root { background: #fff; } } .solta .regras .indice { display: none; } .solta .regras { max-width: none; } .solta .regras .grade { --c-larg: 34mm; grid-template-columns: repeat(5, 1fr); gap: 1mm 2mm; } .solta .regras .grade li { padding-top: 3mm; gap: 1mm; } .solta .regras .grade.deitada { --c-larg: 58mm; grid-template-columns: repeat(3, 1fr); } .solta .regras .com-carta { --c-larg: 42mm; }
+.solta .regras :is(li, tr, .com-carta) { break-inside: avoid; } .solta .regras :is(h2, h3) { break-after: avoid; } .solta .regras section > h2 { font-size: 15pt; } .solta .regras section > h3 { font-size: 12pt; }

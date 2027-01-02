@@ -1,20 +1,55 @@
 import { CARTAS_RECURSO, CUSTOS, MODOS, TESOUROS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
 import { chance } from '../engine/engine.js';
-import { Custo } from '../game/pecas.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { CartaEvento, CartaMissao, CartaPonto, CartaRecurso, CartaTesouro } from '../game/cartas.jsx';
+import { Custo, Dado, Icone, NOME_RECURSO, Regua, Traco } from '../game/pecas.jsx';
+import { CartaCapitao, Simbolo } from '../game/visuais.jsx';
+import '../livro.css';
 
 const LINHAS = [
-  ['Navio', CUSTOS.navio, '3 por frota', 'Entra com 3 vidas em um porto livre seu ou ao lado de outro navio seu. Vale 1 ponto.'],
-  ['Mastro', CUSTOS.mastro, '2 por navio', '1 casa a mais por turno, só para aquele navio.'],
-  ['Canhão', CUSTOS.canhao, '2 por navio', 'Soma 1 no dado, no ataque e na defesa.'],
-  ['Vida', CUSTOS.vida, '3 por navio', 'Recupera 1 vida perdida.'],
-  ['Enterrar tesouro', CUSTOS.enterrar, 'sem limite', 'Vira 1 Carta de Ponto de Saque, que ninguém tira de você.'],
+  ['navio', 'Navio', CUSTOS.navio, '3 por frota', 'Entra com 3 vidas em um porto livre seu ou ao lado de outro navio seu. Vale 1 ponto.'],
+  ['mastro', 'Mastro', CUSTOS.mastro, '2 por navio', '1 casa a mais por turno, só para aquele navio.'],
+  ['canhao', 'Canhão', CUSTOS.canhao, '2 por navio', 'Soma 1 no dado, no ataque e na defesa.'],
+  ['vida', 'Vida', CUSTOS.vida, '3 por navio', 'Recupera 1 vida perdida.'],
+  ['saque', 'Enterrar tesouro', CUSTOS.enterrar, 'sem limite', 'Vira 1 Carta de Ponto de Saque, que ninguém tira de você.'],
 ];
 /** Marca de onde vem a regra: do manual do jogo (com a página) ou criada para esta versão. */
 const Manual = ({ p }) => <small className="origem">do manual{p ? `, pág. ${p}` : ''}</small>;
 const Nosso = () => <small className="origem nosso">criado para o jogo</small>;
-const TOM = { bom: 'Boa', rival: 'Contra rivais', ruim: 'Ruim' };
-const RECURSO = { madeira: 'Madeira', ferro: 'Ferro', rum: 'Rum', ouro: 'Ouro' };
+const Caveira = ({ t = 22 }) => <svg width={t} height={t} viewBox="0 0 24 24" aria-hidden="true"><Simbolo visual={{ bandeira: 'caveira' }} cor="currentColor" /></svg>;
+/** Cada peça que se vê no mapa e o que ela vale. */
+const PECAS = [
+  ['navio', 'Navio', 'Vale 1 ponto no mar. Tem 3 vidas.'], ['ilha', 'Ilha', 'Vale 1 ponto com a sua bandeira e rende 1 carta por turno.'], ['mastro', 'Mastro', 'Leva o navio 1 casa mais longe.'],
+  ['canhao', 'Canhão', 'Soma 1 no dado da batalha.'], ['vida', 'Vida', 'Cada batalha perdida tira 1.'], ['caveira', 'Caveira', 'Cada uma soma 1 na defesa da ilha.'],
+  ['xis', 'X do tesouro', 'Onde se cava uma carta de Tesouro.'], ['saque', 'Ponto de Saque', 'Carta que vale 1 ponto para sempre.'],
+];
+const CAPITULOS = {
+  comeco: ['Começo', 'leme'], turno: ['Seu turno', 'dado'], construcao: ['Construção', 'navio'], combate: ['Combate', 'sabres'], dados: ['Os dados e o que soma neles', 'dado'], cartas: ['As cartas', 'mapa'], negociacao: ['Negociação', 'tripulacao'],
+  tesouros: ['Tesouros', 'rota'], tempestade: ['Tempestade', 'bussola'], naufrago: ['Sem navios', 'luneta'], modos: ['Outros modos', 'bandeira'], origem: ['O que vem do manual e o que foi criado', 'pena'], variedades: ['Variedades', 'coroa'],
+};
+const Capitulo = ({ id, children }) => <section id={`regra-${id}`}><h2><Traco nome={CAPITULOS[id][1]} t={30} />{CAPITULOS[id][0]}</h2>{children}</section>;
+/** A conta de um lado da batalha em desenho. O texto ao lado já diz o mesmo, por isso o leitor de tela pula. */
+const Lado = ({ quem, n, pele, soma, peca, venceu }) => (
+  <span className={venceu ? 'venceu' : ''}><small>{quem}</small><Dado n={n} pele={pele} /><b>+</b>{Array.from({ length: soma }, (_, i) => <span key={i}>{peca}</span>)}<b>= {n + soma}</b></span>
+);
+const Duelo = ({ children }) => <span className="duelo" aria-hidden="true">{children}</span>;
+
+/** Atalhos dos capítulos: coluna ao lado da folha no computador e faixa presa no alto no celular. */
+function Indice({ embutida }) {
+  const nav = useRef(null);
+  const [aqui, setAqui] = useState('comeco');
+  useEffect(() => {
+    if (!embutida && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    const o = new IntersectionObserver((l) => l.forEach((x) => x.isIntersecting && setAqui(x.target.id.slice(6) || 'comeco')), { rootMargin: '-20% 0px -70%' });
+    nav.current.parentElement.querySelectorAll('.abre, section[id]').forEach((s) => o.observe(s));
+    return () => o.disconnect();
+  }, [embutida]);
+  useEffect(() => { const a = nav.current.querySelector('[aria-current]'); nav.current.scrollLeft = a.offsetLeft - nav.current.clientWidth / 2 + a.offsetWidth / 2; }, [aqui]);
+  // dentro da janela de Ajuda o endereço é o da partida: o atalho só rola
+  const pular = (e) => { if (!embutida) return; e.preventDefault(); document.getElementById(e.currentTarget.hash.slice(1)).scrollIntoView(); };
+  return <nav ref={nav} className="indice" aria-label="Capítulos">{Object.entries(CAPITULOS).map(([id, [t, icone]]) => <a key={id} href={`#regra-${id}`} aria-current={aqui === id ? 'true' : undefined} onClick={pular}><Traco nome={icone} t={20} />{t}</a>)}</nav>;
+}
 const DIFERENCAS = [
   ['X novo sob um navio', 'Se o X cai sob um navio seu, você pega outra carta na hora. Se cai sob um navio rival, o dono coleta no início do turno dele (pág. 11).', 'Nada é automático: quem está na casa cava se quiser, com a ação de cavar.'],
   ['Carta que move o navio', 'Se o navio cai em terra ou sobre outro navio, você escolhe uma casa de mar vizinha (pág. 10).', 'O jogo põe o navio na casa de mar livre mais próxima.'],
@@ -33,12 +68,17 @@ export default function Regras({ embutida }) {
   return (
     <Fora className={embutida ? 'regras' : 'pagina regras'}>
       {!embutida && <h1>Regras</h1>}
+      <Indice embutida={embutida} />
+      <div className={embutida ? 'livro' : 'livro folha graduada'}>
       <p className="abre">Vence na hora quem somar {MODOS.livre.meta} Pontos de Saque. Cada navio no mar vale 1, cada ilha com sua bandeira vale 1 e cada Carta de Ponto de Saque vale 1. Navios afundam e ilhas trocam de dono, mas as cartas são suas para sempre.</p>
 
-      <h2>Começo</h2>
+      <Capitulo id="comeco">
       <p>Todos rolam um dado. O maior resultado escolhe primeiro uma ilha de 1 caveira, e a escolha segue no sentido anti-horário. Você começa com a ilha, um navio no porto e 3 cartas. Quem escolheu por último joga primeiro, e a partida segue no sentido horário.</p>
+      <h3>As peças</h3>
+      <ul className="pecas">{PECAS.map(([i, n, x]) => <li key={i}>{i === 'caveira' ? <Caveira t={44} /> : <Icone nome={i} t={52} />}<b>{n}</b><span>{x}</span></li>)}</ul>
+      </Capitulo>
 
-      <h2>Seu turno</h2>
+      <Capitulo id="turno">
       <ol>
         <li><b>Coleta.</b> Cada ilha sua rende 1 carta do baralho fechado. É automática.</li>
         <li><b>Construção antes do dado.</b> Navio ou mastro comprado agora já anda neste turno.</li>
@@ -47,69 +87,83 @@ export default function Regras({ embutida }) {
         <li><b>Fim.</b> Você encerra, ou o turno acaba se seu último navio afundar ou uma carta mandar.</li>
       </ol>
       <p>Navios andam para cima, para baixo e para os lados, nunca na diagonal. Não passam por ilhas, barreiras nem outros navios.</p>
+      </Capitulo>
 
-      <h2>Construção</h2>
-      <div className="rolagem"><table><thead><tr><th>Item</th><th>Custo</th><th>Limite</th><th>Efeito</th></tr></thead>
-        <tbody>{LINHAS.map(([n, c, l, t]) => <tr key={n}><th scope="row">{n}</th><td><Custo c={c} /></td><td>{l}</td><td>{t}</td></tr>)}</tbody></table></div>
+      <Capitulo id="construcao">
+      <div className="rolagem"><table className="dobra obras"><thead><tr><th>Item</th><th>Custo</th><th>Limite</th><th>Efeito</th></tr></thead>
+        <tbody>{LINHAS.map(([i, n, c, l, t]) => <tr key={n}><th scope="row"><Icone nome={i} t={40} />{n}</th><td data-r="Custo"><Custo c={c} /></td><td data-r="Limite">{l}</td><td>{t}</td></tr>)}</tbody></table></div>
+      </Capitulo>
 
-      <h2>Combate</h2>
+      <Capitulo id="combate">
       <p>Cada lado rola um dado e soma os canhões. Ilhas somam as caveiras. <b>Empate é do atacante.</b> Quem perde fica com 1 vida a menos, e quem afunda um navio ganha 1 Carta de Ponto de Saque, mesmo defendendo. Um navio não ataca o mesmo alvo duas vezes no turno, mas outro navio seu pode.</p>
       <p>Para atacar um navio, fique em uma casa vizinha. Para atacar uma ilha, entre no porto dela, marcado com a âncora.</p>
-      <ul className="barras">{CHANCES.map(([t, a, d]) => { const p = chance(a, d) * 100; return <li key={t}><span>{t}</span><i style={{ width: `${p * 0.6}%` }} /><b>{p.toFixed(1).replace('.', ',')}%</b></li>; })}</ul>
+      <ul className="barras">{CHANCES.map(([t, a, d]) => { const p = chance(a, d) * 100; return <li key={t}><span>{t}</span><Regua n={p / 10} de={10} rotulo={`${p.toFixed(1).replace('.', ',')}%`} /><b aria-hidden="true">{p.toFixed(1).replace('.', ',')}%</b></li>; })}</ul>
       <p className="nota">Chance de o atacante vencer, conforme a diferença entre os bônus.</p>
+      </Capitulo>
 
-      <h2>Os dados e o que soma neles</h2>
+      <Capitulo id="dados">
       <p>Na partida padrão só três coisas somam em um dado, e as três vêm do manual.</p>
       <ul>
-        <li><b>Canhão: 1 a mais por canhão, no ataque e na defesa.</b> <Manual p="7 e 8" /> Seu navio tem 2 canhões e você tira 4: <b>4 + 2 canhões = 6</b>. O navio rival tem 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. Deu empate, e empate é do atacante: você vence.</li>
-        <li><b>Caveira: 1 a mais por caveira, na defesa da ilha.</b> <Manual p="8" /> Você ataca uma ilha de 3 caveiras com 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. A ilha tira 4: <b>4 + 3 caveiras = 7</b>. A ilha vence e seu navio perde 1 vida.</li>
+        <li><b>Canhão: 1 a mais por canhão, no ataque e na defesa.</b> <Manual p="7 e 8" /> Seu navio tem 2 canhões e você tira 4: <b>4 + 2 canhões = 6</b>. O navio rival tem 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. Deu empate, e empate é do atacante: você vence.
+          <Duelo><Lado quem="Você ataca" n={4} pele="sangue" soma={2} peca={<Icone nome="canhao" t={30} />} venceu /><Lado quem="Rival" n={5} pele="obsidiana" soma={1} peca={<Icone nome="canhao" t={30} />} /></Duelo></li>
+        <li><b>Caveira: 1 a mais por caveira, na defesa da ilha.</b> <Manual p="8" /> Você ataca uma ilha de 3 caveiras com 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. A ilha tira 4: <b>4 + 3 caveiras = 7</b>. A ilha vence e seu navio perde 1 vida.
+          <Duelo><Lado quem="Você ataca" n={5} pele="sangue" soma={1} peca={<Icone nome="canhao" t={30} />} /><Lado quem="Ilha" n={4} pele="obsidiana" soma={3} peca={<Caveira />} venceu /></Duelo></li>
         <li><b>Mastro: 1 casa a mais por mastro, só para aquele navio.</b> <Manual p="6 e 7" /> Você tira 3 no dado de navegação e tem dois navios, um deles com 2 mastros. As 3 casas do dado são divididas entre os dois como você quiser, e o navio com mastros anda mais 2, que só ele pode usar.</li>
         <li><b>Empate é do atacante.</b> <Manual p="8" /> Por isso atacar com os mesmos bônus dá 58,3% de chance, e não 50%.</li>
         <li><b>Dado de navegação 1.</b> <Manual p="5" /> A Tempestade muda de lugar e você joga com 1 casa, mais os mastros.</li>
       </ul>
       <p>Com as variedades ligadas, entram outros adicionais. <Nosso /> Capitães: Artilheira soma 1 ao atacar navios, Guardiã soma 1 na defesa das ilhas dela, Navegador soma 1 no dado de navegação. Eventos: Ventos alísios somam 2 na navegação, Calmaria tira 1 e Pólvora molhada faz os canhões não somarem. Na batalha, a mesa mostra a conta inteira de cada lado, como em “4 + 2 canhões = 6”.</p>
+      </Capitulo>
 
-      <h2>As cartas</h2>
+      <Capitulo id="cartas">
       <h3>Cartas de recurso</h3>
-      <p>São {Object.values(CARTAS_RECURSO).reduce((a, b) => a + b, 0)} cartas de quatro tipos. <Manual p="2" /> Ficam escondidas na sua mão e servem para construir, pagar a Tempestade, negociar e subornar. A divisão por tipo é {Object.entries(CARTAS_RECURSO).map(([r, n]) => `${n} de ${RECURSO[r]}`).join(', ')}. <Nosso /> O manual dá só o total.</p>
+      <p>São {Object.values(CARTAS_RECURSO).reduce((a, b) => a + b, 0)} cartas de quatro tipos. <Manual p="2" /> Ficam escondidas na sua mão e servem para construir, pagar a Tempestade, negociar e subornar. A divisão por tipo é {Object.entries(CARTAS_RECURSO).map(([r, n]) => `${n} de ${NOME_RECURSO[r]}`).join(', ')}. <Nosso /> O manual dá só o total.</p>
       <p><b>Quando você recebe:</b> 3 no começo; 1 por ilha sua no início de cada turno seu; em trocas, ameaças e subornos; e em cartas de Tesouro. <b>Como usa:</b> toque em Construir, ou ofereça em uma negociação. Exemplo: um canhão custa 2 Ferro, 1 Rum e 1 Ouro.</p>
+      <ul className="grade recursos">{Object.entries(CARTAS_RECURSO).map(([r, n]) => <li key={r}><CartaRecurso tipo={r} qtd={n} /></li>)}</ul>
       <h3>Cartas de Ponto de Saque</h3>
-      <p>Cada uma vale 1 ponto, fica à vista e ninguém tira de você. <Manual p="2" /> Você ganha uma ao afundar um navio em batalha, mesmo defendendo; ao enterrar 5 Ouro; ou quando uma carta de Tesouro dá. Com Missões secretas ligadas, cada missão cumprida também dá uma. <Nosso /></p>
+      <div className="com-carta"><CartaPonto /><div>
+      <p>Cada uma vale 1 ponto, fica à vista e ninguém tira de você. <Manual p="2" /> Você ganha uma ao afundar um navio em batalha, mesmo defendendo; ao enterrar 5 Ouro; ou quando uma carta de Tesouro dá. Com Missões secretas ligadas, cada missão cumprida também dá uma. <Nosso /></p></div></div>
       <h3>Cartas de Tesouro</h3>
       <p>São {TESOUROS.reduce((a, t) => a + t.n, 0)} cartas, e cada uma vale na hora em que você cava o X. <Manual p="2 e 10" /> O manual diz quantas são e como funcionam, mas não traz a lista. Os {TESOUROS.length} títulos abaixo, o que cada um faz e quantas cópias existem foram criados para o jogo. <Nosso /></p>
-      <div className="rolagem"><table><thead><tr><th>Carta</th><th>Cópias</th><th>Tipo</th><th>O que faz</th></tr></thead>
-        <tbody>{TESOUROS.map((t) => <tr key={t.id}><th scope="row">{t.titulo}</th><td>{t.n}</td><td>{TOM[t.tom]}</td><td>{t.efeito}</td></tr>)}</tbody></table></div>
+      <ul className="grade">{TESOUROS.map((x) => <li key={x.id}><CartaTesouro carta={x} /><small>{x.n} cópias</small></li>)}</ul>
       <p className="nota">Afundar um navio com uma carta não dá Carta de Ponto de Saque. Roubo é sempre às cegas. Se você não tem tudo o que a carta manda pagar, paga o que tiver. <Manual p="10 e 11" /></p>
+      </Capitulo>
 
-      <h2>Negociação</h2>
+      <Capitulo id="negociacao">
       <p>Você negocia no seu turno, com quem estiver ao alcance: navios vizinhos, você no porto dele, ele no seu porto, ou um dos dois em uma Ilha Mercante. Na Ilha Mercante você também troca 2 cartas quaisquer por 1 à sua escolha.</p>
       <p>Aceitar uma troca, ceder a uma ameaça ou aceitar um suborno cria um tratado: até o fim do turno, o jogador da vez não pode prejudicar o outro.</p>
+      </Capitulo>
 
-      <h2>Tesouros</h2>
+      <Capitulo id="tesouros">
       <p>Entre na casa do X e cave. Se o X estiver em terra, basta parar ao lado. A carta vale na hora e pode ser boa ou ruim. Depois o X muda de lugar. Cavar é opcional.</p>
+      </Capitulo>
 
-      <h2>Tempestade</h2>
+      <Capitulo id="tempestade">
       <p>Cobre 9 casas. Entrar ou sair custa 2 cartas quaisquer; andar dentro dela é de graça. Nada acontece através da borda: nem ataque, nem troca, nem coleta de X. Porto coberto não comercia, e ilha com todos os portos cobertos não rende carta.</p>
+      </Capitulo>
 
-      <h2>Sem navios</h2>
+      <Capitulo id="naufrago">
       <p>Ninguém é eliminado. No seu turno, role dois dados: se der dupla, ganha um navio de graça. Se não der, compre um pagando o custo normal, 5 Ouro, 1 Carta de Ponto de Saque ou abrindo mão de uma ilha. Sem ilha e sem Carta de Ponto, você ainda recebe 1 recurso à escolha.</p>
+      </Capitulo>
 
-      <h2>Outros modos</h2>
+      <Capitulo id="modos">
       <ul>
         <li><b>Duelo (2 jogadores).</b> Mapa de 4 placas, sem Ilhas Mercantes, com 2 X.</li>
         <li><b>Equipes.</b> Os pontos dos aliados se somam: {MODOS['2x2'].meta} em 2 contra 2 e 3 contra 3, {MODOS['2x2x2'].meta} em três duplas. Aliados trocam uma vez por turno, com ganho de no máximo 1 carta, e podem ceder ilhas. O tratado vale para a equipe inteira.</li>
         <li><b>Por tempo.</b> Quando o relógio zera, vence quem tem mais pontos.</li>
       </ul>
+      </Capitulo>
 
-      <h2>O que vem do manual e o que foi criado</h2>
+      <Capitulo id="origem">
       <p><b>Do manual:</b> o objetivo e os pontos, o tabuleiro, o turno, a navegação, os custos e limites de construção, o combate com canhões e caveiras, o empate do atacante, o comércio, as ameaças, os subornos e tratados, a caça ao X, a Tempestade, o capitão sem navio, o duelo, as equipes, a meta ajustável e a partida por tempo.</p>
       <p><b>Criado para o jogo e presente em toda partida:</b> a lista das cartas de Tesouro, a divisão das cartas de recurso por tipo, o desenho das placas do mapa, os nomes das ilhas e o desempate quando o tempo acaba (mais pontos, depois mais Cartas de Ponto de Saque, depois mais navios).</p>
       <p><b>Criado para o jogo e opcional:</b> tudo o que está em Variedades, além da campanha, dos torneios, da IA, das conquistas e do ranking.</p>
       <h3>Onde o jogo faz diferente do manual</h3>
-      <div className="rolagem"><table><thead><tr><th>Assunto</th><th>No manual</th><th>No jogo</th></tr></thead>
-        <tbody>{DIFERENCAS.map(([a, m, j]) => <tr key={a}><th scope="row">{a}</th><td>{m}</td><td>{j}</td></tr>)}</tbody></table></div>
+      <div className="rolagem"><table className="dobra"><thead><tr><th>Assunto</th><th>No manual</th><th>No jogo</th></tr></thead>
+        <tbody>{DIFERENCAS.map(([a, m, j]) => <tr key={a}><th scope="row">{a}</th><td data-r="No manual">{m}</td><td data-r="No jogo">{j}</td></tr>)}</tbody></table></div>
+      </Capitulo>
 
-      <h2>Variedades</h2>
+      <Capitulo id="variedades">
       <p>São opcionais e você liga ao montar a partida ou a sala. Sem elas, vale só o que está acima. <Nosso /></p>
       <h3>Mapas</h3>
       <ul>{Object.values(MAPAS).filter((m) => m.regra).map((m) => <li key={m.nome}><b>{m.nome}.</b> {m.regra}</li>)}</ul>
@@ -119,13 +173,15 @@ export default function Regras({ embutida }) {
       <ul>{Object.values(TAMANHOS).map((t) => <li key={t.nome}><b>{t.nome}.</b> {t.placas[0] * 6} × {t.placas[1] * 6} casas, para {t.capitaes[0]} a {t.capitaes[1]} capitães, com {t.xs} X de tesouro.</li>)}</ul>
       <h3>Capitães</h3>
       <p>Cada jogador escolhe um capitão ou recebe um sorteado. O poder vale a partida inteira.</p>
-      <ul>{Object.values(CAPITAES).map((c) => <li key={c.nome}><b>{c.nome}, {c.titulo}.</b> {c.poder}</li>)}</ul>
+      <ul className="grade">{Object.keys(CAPITAES).map((c) => <li key={c}><CartaCapitao id={c} /></li>)}</ul>
       <h3>Eventos no mar</h3>
       <p>A partir da segunda rodada, cada rodada começa com um evento sorteado, que vale para todos.</p>
-      <ul>{Object.values(EVENTOS).map((e) => <li key={e.titulo}><b>{e.titulo}.</b> {e.efeito}</li>)}</ul>
+      <ul className="grade deitada">{Object.keys(EVENTOS).map((e) => <li key={e}><CartaEvento evento={e} /></li>)}</ul>
       <h3>Missões secretas</h3>
       <p>Cada capitão recebe uma missão que só ele vê. Quem cumpre ganha 1 Carta de Ponto de Saque e recebe outra missão, até {MAX_MISSOES} por partida. Feitos contam a partir do momento em que a missão chega.</p>
-      <ul>{Object.values(MISSOES).map((m) => <li key={m.titulo}><b>{m.titulo}.</b> {m.texto}</li>)}</ul>
+      <ul className="grade">{Object.keys(MISSOES).map((m) => <li key={m}><CartaMissao missao={m} /></li>)}</ul>
+      </Capitulo>
+      </div>
     </Fora>
   );
 }

@@ -5,11 +5,14 @@
 import { CARTAS_RECURSO, CORES, CUSTOS, PLACAS, RECURSOS, TESOUROS } from '../engine/data.js';
 import { montarMapa } from '../engine/engine.js';
 import { CAPITAES, EVENTOS, MISSOES } from '../engine/extras.js';
-import { Filtros, Terra, U } from '../game/Tabuleiro.jsx';
+import { U } from '../game/grade.js';
+import { Filtros, Terra } from '../game/Tabuleiro.jsx';
 import { CartaEvento, CartaMissao, CartaPonto, CartaRecurso, CartaTesouro } from '../game/cartas.jsx';
 import { Custo, Icone } from '../game/pecas.jsx';
 import { CartaCapitao, Simbolo } from '../game/visuais.jsx';
+import { useConta } from '../core/conta.jsx';
 import { DEMO } from '../core/firebase.js';
+import { ehManual } from '../engine/regras.js';
 import Regras from './Regras.jsx';
 
 const fatiar = (l, n) => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
@@ -52,6 +55,7 @@ const Casco = ({ cor, nome, k }) => (
 );
 
 export default function Imprimir() {
+  const { config } = useConta();
   const recursos = RECURSOS.flatMap((r) => vezes(CARTAS_RECURSO[r], (i) => <div key={r + i} className="celula"><CartaRecurso tipo={r} /></div>));
   const tesouros = TESOUROS.flatMap((t) => vezes(t.n, (i) => <div key={t.id + i} className="celula"><CartaTesouro carta={t} /></div>));
   const saques = vezes(56, (i) => <div key={i} className="celula"><CartaPonto /></div>);
@@ -69,6 +73,7 @@ export default function Imprimir() {
       <header className="pagina nao-imprime">
         <h1>Jogo de mesa para imprimir</h1>
         <p>São 51 folhas A4 coloridas, em tamanho real (escala 100%). Use papel de 180 g nas cartas e cole as placas em papelão. Você também precisa de 3 dados comuns, 2 clipes, 2 lápis e uns 80 marcadores pequenos, como feijões, para vidas, mastros e canhões.</p>
+        {!ehManual(config?.regras) && <p className="aviso">O jogo de mesa segue as regras do manual. As trocas que estão valendo no jogo digital não entram no impresso.</p>}
         {DEMO ? <p>Nesta demonstração, imprima pelo arquivo PDF que acompanha o projeto.</p>
           : <button type="button" className="forte" onClick={() => window.print()}>Imprimir ou salvar em PDF</button>}
       </header>

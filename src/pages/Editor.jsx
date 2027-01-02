@@ -28,7 +28,8 @@ const exemplo = () => desenhoDe(montarMapa([0, 1, 2, 3, 4, 5].map((placa) => ({ 
 
 export default function Editor() {
   const ir = useNavigate();
-  const { perfil } = useConta();
+  const { perfil, config } = useConta();
+  const grade = config.regras?.grade; // o mapa desenhado vale na grade das próximas partidas
   const chegou = useGuardado();
   const [mapas, setMapas] = useState(meusMapas);
   const [qual, setQual] = useState(null); // índice do mapa guardado que está aberto
@@ -48,7 +49,7 @@ export default function Editor() {
   const colunas = linhas[0].length;
   const emPe = useMemo(() => matchMedia('(max-width: 760px) and (orientation: portrait)').matches, []);
 
-  const s = useMemo(() => ({ ...lerDesenho(linhas), mapa: clima, navios: [], xs: [], tempestade: null, jogadores: [], gelo: [], fim: true }), [linhas, clima]); // `fim` deixa o mapa sem névoa
+  const s = useMemo(() => ({ ...lerDesenho(linhas), grade, mapa: clima, navios: [], xs: [], tempestade: null, jogadores: [], gelo: [], fim: true }), [linhas, clima, grade]); // `fim` deixa o mapa sem névoa
   const laudo = useMemo(() => { try { return { vagas: validarDesenho(linhas).vagas }; } catch (e) { return { erro: e.message }; } }, [linhas]);
 
   const pintar = (casa) => setLinhas((l) => {

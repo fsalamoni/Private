@@ -1,5 +1,6 @@
 /**
- * Compara as regras em teste com a do manual: node scripts/comparar-regras.mjs [partidas] [jogadores].
+ * Compara as regras em teste com a do manual: node scripts/comparar-regras.mjs [partidas] [jogadores] [filtro].
+ * `filtro` é uma expressão regular sobre o nome: serve para dividir o trabalho entre vários processos.
  * Mesa só de IA nível 3, com as mesmas sementes em todas as variantes.
  */
 import { novaPartida, aplicar, quemDecide, visao } from '../src/engine/engine.js';
@@ -17,16 +18,21 @@ const VARIANTES = {
   'Soma, vento': { dados: 'soma', empate: 'vento' },
   'Por canhão, ataque': { dados: 'porCanhao', limites: tres },
   'Por canhão, defesa': { dados: 'porCanhao', empate: 'defesa', limites: tres },
+  'Por canhão, vento': { dados: 'porCanhao', empate: 'vento', limites: tres },
   'Hexágono, manual': { grade: 'hexagonal' },
   'Hexágono, soma, ataque': { grade: 'hexagonal', dados: 'soma' },
   'Hexágono, soma, defesa': { grade: 'hexagonal', dados: 'soma', empate: 'defesa' },
   'Hexágono, soma, vento': { grade: 'hexagonal', dados: 'soma', empate: 'vento' },
+  'Hexágono, por canhão, ataque': { grade: 'hexagonal', dados: 'porCanhao', limites: tres },
+  'Hexágono, por canhão, defesa': { grade: 'hexagonal', dados: 'porCanhao', empate: 'defesa', limites: tres },
+  'Hexágono, por canhão, vento': { grade: 'hexagonal', dados: 'porCanhao', empate: 'vento', limites: tres },
 };
+const filtro = new RegExp(process.argv[4] || '');
 const pct = (a, b) => `${((a / b) * 100).toFixed(0)}%`.padStart(5);
 
 console.log(`${total} partidas de ${mesa} capitães, IA nível 3`);
-console.log('regra'.padEnd(28), 'rodadas', 'batalhas', 'ataque', 'navio', 'ilha 1/2/3'.padStart(16), 'afund.', '1º joga');
-for (const [nome, regras] of Object.entries(VARIANTES)) {
+console.log('regra'.padEnd(30), 'rodadas', 'batalhas', 'ataque', 'navio', 'ilha 1/2/3'.padStart(16), 'afund.', '1º joga');
+for (const [nome, regras] of Object.entries(VARIANTES).filter(([n]) => filtro.test(n))) {
   const t = { rodadas: 0, batalhas: 0, ganhou: 0, navio: [0, 0], ilha: { 1: [0, 0], 2: [0, 0], 3: [0, 0] }, afundou: 0, primeiro: 0, presas: 0 };
   for (let k = 0; k < total; k += 1) {
     const rand = semente(k + 7000);
@@ -50,6 +56,6 @@ for (const [nome, regras] of Object.entries(VARIANTES)) {
     t.rodadas += s.rodada;
     if (s.fim.vencedores[0] === s.primeiro) t.primeiro += 1;
   }
-  console.log(nome.padEnd(28), (t.rodadas / total).toFixed(1).padStart(7), (t.batalhas / total).toFixed(1).padStart(8), pct(t.ganhou, t.batalhas).padStart(6), pct(...t.navio),
+  console.log(nome.padEnd(30), (t.rodadas / total).toFixed(1).padStart(7), (t.batalhas / total).toFixed(1).padStart(8), pct(t.ganhou, t.batalhas).padStart(6), pct(...t.navio),
     [1, 2, 3].map((c) => pct(...t.ilha[c])).join(' ').padStart(16), (t.afundou / total).toFixed(1).padStart(6), pct(t.primeiro, total).padStart(7), t.presas ? `${t.presas} sem fim` : '');
 }

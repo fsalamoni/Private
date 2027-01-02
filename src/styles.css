@@ -462,6 +462,7 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
   .abertura.filme::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(6 16 24 / .88)); }
   .abertura.filme .letreiro { z-index: 1; place-self: end start; text-align: left; margin: 0 0 8px clamp(8px, 3vw, 48px); }
   .abertura.filme .letreiro h1 { font-size: clamp(2.4rem, 8vw, 6rem); }
+  .abertura.filme .logotipo { max-width: 76vh; } /* celular deitado: o nome não cobre o capitão nem sai da tela */
   .abertura.filme button { z-index: 1; }
 }
 @media (orientation: portrait) { .abertura video, .abertura > img { inset: auto 0; top: 50%; translate: 0 -50%; height: auto; aspect-ratio: 4 / 3; object-position: 68% 50%; mask: linear-gradient(transparent, #000 9%, #000 91%, transparent); } }

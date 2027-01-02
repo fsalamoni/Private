@@ -44,6 +44,7 @@ const TRACOS = {
   pena: 'M20.500 3Q10 4 7 14l-3.500 7.500M7 14q9 1 11-5.500M9.500 9.500l5 1M12.500 6.500l4.500.500',
   bussola: 'M12 2.500a9.500 9.500 0 1 1 0 19 9.500 9.500 0 0 1 0-19zM16 8l-2.500 5.500L8 16l2.500-5.500zM12 5v.01M12 19v.01M5 12h.01M19 12h.01',
   chave: 'M2.500 12a4.500 4.500 0 1 1 9 0 4.500 4.500 0 0 1-9 0zM11.500 12H22M18 12v4M21.500 12v3M7 12h.01',
+  sino: 'M12 2v2.500M4.500 17.500Q7 15 7 9.500a5 5 0 0 1 10 0Q17 15 19.500 17.500zM10 20.500a2 2 0 0 0 4 0',
 };
 export const Traco = ({ nome, t = 24 }) => (
   <svg width={t} height={t} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round"><path d={TRACOS[nome]} /></svg>

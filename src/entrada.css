@@ -36,7 +36,15 @@
 @media (min-width: 821px) and (max-width: 1240px) { /* sem largura para cinco: ficam três, e ninguém cobre o texto */
   .frontispicio { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); } .tripulacao .figura:is(:nth-of-type(1), :nth-of-type(4)) { display: none; } .tripulacao .rosa { width: 440px; height: 440px; }
 }
-@media (min-width: 821px) and (max-width: 960px) { .tripulacao { height: min(390px, calc(100dvh - 210px)); } .tripulacao .rosa { width: 360px; height: 360px; } }
+@media (orientation: landscape) and (max-height: 500px) { /* celular deitado: marca e botões de um lado, tripulação do outro */
+  .frontispicio { min-height: 0; padding-inline: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 12px; align-items: end; }
+  .chamada { order: -1; background: none; padding: 10px 0 14px; align-self: center; } .chamada::before { display: none; }
+  .chamada .logotipo { width: 156px; margin: 0 0 6px; } .chamada h1 { font-size: 1.3rem; margin: 0 0 10px; text-align: left; } .chamada > p { display: none; }
+  .chamada .botoes { display: grid; } .chamada .botoes > * { min-height: 46px; } .chamada .forte { padding-inline: 16px; font-size: 1rem; }
+  .tripulacao { height: 210px; margin-bottom: 8px; } .tripulacao .rosa { width: 240px; height: 240px; bottom: 0; } .tripulacao .figura { margin-inline: -22px; }
+  .praia { left: 0; top: auto; bottom: 0; width: 100%; height: 70px; translate: none; }
+}
+@media (min-width: 821px) and (min-height: 501px) and (max-width: 960px) { .tripulacao { height: min(390px, calc(100dvh - 210px)); } .tripulacao .rosa { width: 360px; height: 360px; } }
 
 /* início: destinos. Cada modo tem cor e cena, e o cartão inteiro leva até lá */
 .inicio > .pagina { padding-block: 26px 30px; max-width: 1152px; } .inicio .pagina h2 { margin-top: 0; }

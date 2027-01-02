@@ -12,7 +12,6 @@
 .capitaes-mesa { list-style: none; padding: 0; margin: 0; } .capitaes-mesa li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--casco2); }
 .capitaes-mesa li > span:nth-child(2) { display: grid; line-height: 1.3; } .capitaes-mesa .ficha-capitao { grid-column: 2; }
 .acontecimento.evento { background: none; border: 0; box-shadow: none; padding: 0; } .acontecimento.erupcao { border-color: #ff7a2e; } .acontecimento.missao { border-color: #6fd6a4; }
-.carta-tesouro.evento { background: #d6e4ec; border-color: #1d4466; } .carta-tesouro .emblema { color: #1d4466; }
 
 /* mapas */
 .brasa { animation: brasa 2.4s ease-in-out infinite alternate; } .lava { animation: brasa 1.3s ease-in-out infinite alternate; }

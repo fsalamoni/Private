@@ -3,7 +3,7 @@
  * `await carregar('navio-mapa', 'ilhas')` e depois `copia('navio-mapa')` ou `copia('forte')`.
  * Medidas: 1 casa = 40, Y para cima, proa em +X, linha d'água ou chão em Y = 0.
  */
-import { Group, InstancedMesh, Matrix4 } from 'three';
+import { Group, InstancedMesh, Matrix4, ShaderChunk } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Materiais que cada cópia pode tingir sem mudar as outras. Os demais são compartilhados. */
@@ -13,6 +13,28 @@ const nos = new Map(); // nome → nós que formam a miniatura
 
 /** A pintura das figuras já traz luz e sombra: parte dela brilha por conta própria, para não escurecer na cena. */
 function acender(m, quanto) { m.metalness = 0; m.roughness = 1; m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = quanto; }
+
+/** Segundos que passam para as folhas: a vista adianta este relógio, e parado não há vento. */
+export const vento = { value: 0 };
+/** Folhas recortadas: os dois lados pegam a mesma luz, a beirada sai lisa e a copa balança. Pedra e tronco baixo ficam firmes. */
+function folhear(m) {
+  m.alphaToCoverage = true;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.vento = vento;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float vento;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float onde = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
+      #else
+        float onde = modelMatrix[3].x * 0.05 + modelMatrix[3].z * 0.07;
+      #endif
+      if (!(uv.x > 0.4375 && uv.y > 0.383 && uv.y < 0.883)) { // o quadro das pedras em mata.webp
+        float solta = min(position.y * position.y * 0.0016, 0.5) + min(position.y, 2.) * 0.025;
+        transformed.xz += solta * vec2(sin(vento * 1.1 + onde) + 0.35 * sin(vento * 2.7 + onde * 3. + position.x * 0.6), 0.7 * cos(vento * 0.9 + onde));
+        transformed.y += 0.05 * solta * sin(vento * 3.1 + position.x + position.z);
+      }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', ShaderChunk.normal_fragment_begin.replaceAll('normal *= faceDirection;', ''));
+  };
+}
 
 /** Lê os bytes de um arquivo. Alguns servidores já entregam o .gz aberto, por isso a conferência. */
 export async function lerGlb(bytes) {
@@ -25,6 +47,7 @@ export async function lerGlb(bytes) {
 export async function abrir(arquivo, bytes) {
   const { scene } = await lerGlb(bytes);
   if (arquivo.startsWith('navios/')) scene.traverse((o) => { if (o.material?.map) acender(o.material, 0.4); });
+  if (arquivo === 'ilhas') { const vistos = new Set(); scene.traverse((o) => { if (o.material?.name === 'mata') vistos.add(o.material); }); vistos.forEach(folhear); }
   if (arquivo.startsWith('navio')) { nos.set(arquivo, scene.children); return; }
   // "forte_bandeira" e "bau_tampa" acompanham "forte" e "bau"
   const nomes = scene.children.map((o) => o.name);

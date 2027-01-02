@@ -92,6 +92,7 @@ COLECOES = {'ilhas': (8, 42), 'pecas': (4, 15), 'cenario': (7, 100)}
 def colecao(nome):
     """Várias miniaturas no mesmo arquivo, cada uma com a base na origem."""
     import cenario
+    import mata
     import pecas
     limpar()
     alcance, passo = COLECOES[nome]
@@ -100,6 +101,7 @@ def colecao(nome):
     if nome == 'cenario':  # aqui a parte móvel é filha da peça e vem junto na cópia
         for g in grupos:
             for o in g[1:]: o.parent = g[0]
+    if nome == 'ilhas': grupos.append([mata.chao()])
     objs = [o for g in grupos for o in g]
     malha.exportar(objs, str(RAIZ / f'public/modelos/{nome}.glb'))
     relatar(nome, objs)

@@ -1,9 +1,10 @@
 """Ilhas e peças do Maré de Saque. Cada miniatura nasce na origem, com a base em Z = 0, e cabe em uma casa (40 × 40)."""
 import math
 
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 from malha import Malha
+from mata import MATA, arbusto, palmeira_a, palmeira_b, pedra_a, pedra_b, por_pedra  # noqa: F401 (os vídeos pedem por aqui)
 
 AREIA, ROCHA, MUSGO = '#ecd59c', '#8c8378', '#6ea04f'
 PEDRA = ['#b3a894', '#a2977f', '#c0b6a1', '#978c78']
@@ -18,6 +19,7 @@ def em(x=0, y=0, z=0, giro=0, k=1):
 
 
 def por_palmeira(m, x=0, y=0, z=0, alto=15, curva=3.5, giro=0.0, k=1, folhas=8):
+    """Palmeira de facetas, sem figura: a do cenário da mesa e a das cartas. As das ilhas estão em mata.py."""
     g = em(x, y, z, giro, k)
     n = 8
     eixo = [Vector((curva * (i / n) ** 2, 0, alto * i / n)) for i in range(n + 1)]
@@ -42,56 +44,6 @@ def por_palmeira(m, x=0, y=0, z=0, alto=15, curva=3.5, giro=0.0, k=1, folhas=8):
     for i in range(3):
         a = i * 2.1
         m.pedra(g @ (topo + Vector((math.cos(a) * 0.9, math.sin(a) * 0.9, -0.5))), (0.72 * k,) * 3, '#6b4526', semente=i, rugas=0.05, detalhe=1, liso=True)
-
-
-def palmeira_a():
-    m = Malha('palmeira_a'); por_palmeira(m); return [m]
-
-
-def palmeira_b():
-    m = Malha('palmeira_b', semente=3)
-    por_palmeira(m, 1.5, 0, alto=12, curva=4.5, folhas=7)
-    por_palmeira(m, -1.5, 1, alto=16.5, curva=3.8, giro=2.5, folhas=8)
-    m.pedra((-0.5, -2.2, 0.5), (1.8, 1.4, 1.2), ROCHA, semente=4, topo='#a59c8e', corte=-0.5, detalhe=1)
-    return [m]
-
-
-def arbusto():
-    m = Malha('arbusto')
-    for i, (x, y, r) in enumerate(((0, 0, 3.2), (3, 1, 2.4), (-2.6, 1.4, 2.5), (0.8, -2.4, 2.1))):
-        m.pedra((x, y, r * 0.55), (r, r, r * 0.9), FOLHA[i % 4], semente=i, rugas=0.5, topo='#6cc05c', corte=-r * 0.55, varia=0.14)
-    for i in range(6):
-        a = i * 1.05
-        m.pedra((math.cos(a) * 2.9, math.sin(a) * 2.6, 2.3 + (i % 3) * 0.6), (0.36,) * 3, '#ff7f6b' if i % 2 else '#ffe27a', rugas=0, detalhe=1)
-    return [m]
-
-
-def pedra_a():
-    m = Malha('pedra_a')
-    for i, (x, y, r, h) in enumerate(((0, 0, 5.2, 6.4), (5, 2, 3.2, 3.4), (-4.4, 2.6, 2.8, 2.6), (2.2, -4.2, 2.4, 1.9))):
-        m.pedra((x, y, h * 0.35), (r, r * 0.9, h), ROCHA, semente=i + 1, rugas=0.55, topo='#aaa294', corte=-h * 0.35)
-    return [m]
-
-
-def pedra_b():
-    """Arco de pedra, para dar variedade às barreiras e às ilhas pequenas."""
-    m = Malha('pedra_b', semente=5)
-    for i in range(9):
-        a = math.pi * i / 8
-        m.pedra((math.cos(a) * 6.5, math.sin(a * 2) * 0.6, math.sin(a) * 8 + 0.6), (2.5 + (i in (0, 8)) * 1.1, 2.5, 2.3), ROCHA, semente=i * 3, rugas=0.5, topo=MUSGO if 2 < i < 6 else '#aaa294', detalhe=2 if i in (0, 4, 8) else 1)
-    for f in m.v: f.z = max(0, f.z)
-    return [m]
-
-
-def pinheiro():
-    m = Malha('pinheiro_neve')
-    for x, y, k in ((0, 0, 1), (5, 2.2, 0.68)):
-        m.tubo([(x, y, 0), (x, y, 4 * k)], 0.8 * k, '#6d4a2c', lados=6, liso=False)
-        for i, (z, r) in enumerate(((2.4, 5), (5.8, 4), (9, 2.9), (11.8, 1.8))):
-            g = em(x, y, z * k, i * 0.5, k)
-            m.torno([(r * 0.35, 0.5), (r, 0), (r * 0.52, 2.2)], '#2f6b52', lados=9, m=g, liso=False, varia=0.1)
-            m.torno([(r * 0.6, 1.95), (r * 0.5, 2.5), (0, 4.6)], '#f4fbff', lados=9, m=g, liso=False)
-    return [m]
 
 
 def muro(m, a, b, alto, grosso=1.6, ameia=True):
@@ -216,31 +168,40 @@ def cabana():
 def vulcao():
     """Ilha central do mapa Boca do Vulcão: ocupa até 2 × 2 casas. A lava é material "luz"."""
     m = Malha('vulcao')
-    import random
-    r = random.Random(4)
-    n, perfil = 20, [(25, 0), (20, 4), (15.5, 10), (11, 18), (8, 25), (6.6, 28), (5.2, 27.2), (4.4, 24)]
-    jeito = [[1 + (r.random() - 0.5) * 0.2 for _ in range(n)] for _ in perfil]
-    pts = []
-    for i, (raio, z) in enumerate(perfil):
-        linha = []
-        for j in range(n):
-            a = 2 * math.pi * j / n
-            k = jeito[i][j] * (1 + (0.09 if j % 3 == 0 else -0.05) * (i < 5))
-            linha.append((raio * k * math.cos(a), raio * k * math.sin(a), max(0, z + (r.random() - 0.5) * 1.6 * (0 < i < 7))))
-        pts.append(linha + [linha[0]])
-    cores = ['#6f8a4a', '#6d5b50', '#5e4c45', '#54433e', '#493935', '#3d2e2b', '#7a3320']
-    m.grade(pts, lambda i, j: cores[i], fora=lambda c: Vector((0, 0, c.z - 6)) if c.length > 7 and math.hypot(c.x, c.y) > 6.2 else Vector((c.x * 3, c.y * 3, c.z - 1)), varia=0.13)
+    perfil = [(25, 0), (22.5, 1.6), (19, 5.5), (15, 11.5), (11, 18.5), (8.3, 25), (6.9, 27.6), (6.1, 28), (5.3, 26.8), (4.6, 24)]
+
+    def encosta(a, q):
+        """Ponto da encosta: `a` é o ângulo e `q` vai do pé (0) à boca (1). Gretas fundas descem da cratera e alargam no pé."""
+        i = min(len(perfil) - 2, int(q * (len(perfil) - 1)))
+        t = q * (len(perfil) - 1) - i
+        raio, z = (perfil[i][k] * (1 - t) + perfil[i + 1][k] * t for k in (0, 1))
+        d = Vector((math.cos(a), math.sin(a), 0))
+        fora = max(0, 1 - q / 0.78)
+        greta = abs(noise.noise(Vector((d.x * 2.6, d.y * 2.6, z * 0.035)))) * 2 - 0.45
+        miudo = noise.noise(Vector((d.x * raio * 0.45, d.y * raio * 0.45, z * 0.4)))
+        raio *= 1 + 0.2 * greta * min(1, fora * 2.2 + 0.1) + 0.05 * miudo
+        return d * raio + Vector((0, 0, max(0, z + (0.9 * miudo + 0.8 * noise.noise(d * 3)) * min(1, q * 6) if q < 0.95 else z))), greta, miudo
+    n, l = 64, 24
+    linhas = [[encosta(2 * math.pi * j / n, i / (l - 1)) for j in range(n + 1)] for i in range(l)]
+
+    def cor(i, j):
+        q, (p, greta, miudo) = i / (l - 1), linhas[i][j]
+        if q > 0.84: return '#8a3a20' if q > 0.9 else '#4a3732'
+        if p.z < 3.4 + miudo * 3: return ('#5f7d3f', '#6f8f49', '#557238')[(i * 7 + j * 3) % 3]
+        return ('#3a2c2b', '#54443f', '#6b5850', '#7f6b60')[max(0, min(3, int((greta + 0.45) * 3.2 + miudo * 1.6 + 0.6)))]
+    m.grade([[x[0] for x in y] for y in linhas], cor, fora=lambda c: Vector((0, 0, c.z - 6)) if math.hypot(c.x, c.y) > 6.2 else Vector((c.x * 3, c.y * 3, c.z - 1)), varia=0.12, liso=True)
     m.torno([(4.9, 25.2), (0, 25.8)], '#ff7a22', lados=12, mat='luz')
-    for a0, comp in ((-1.25, 1.0), (-2.2, 0.62), (0.35, 0.72), (2.4, 0.8)):  # rios de lava que descem a encosta
+    for a0, comp in ((-1.25, 0.92), (-2.2, 0.55), (0.35, 0.68), (2.4, 0.75)):  # rios de lava que descem a encosta
         esq, dire = [], []
-        for i in range(15):
-            q = i / 14 * comp
-            raio = 5.6 + 19 * q ** 1.35
-            z = next(z0 + (z1 - z0) * (raio - r0) / (r1 - r0) for (r0, z0), (r1, z1) in zip(perfil[5::-1], perfil[4::-1]) if raio <= r1) if raio > 6.6 else 28
-            a, w = a0 + 0.16 * math.sin(i * 0.9), (1.0 + 0.5 * math.sin(i * 1.7)) * (1 - 0.5 * q)
-            c, l = Vector((math.cos(a) * raio * 1.06, math.sin(a) * raio * 1.06, z + 0.9)), Vector((-math.sin(a), math.cos(a), 0))
-            esq.append(c - l * w); dire.append(c + l * w)
-        m.grade([esq, dire], lambda i, j: ('#ffb53a', '#ff7a22', '#f2521b')[min(2, j // 5)], mat='luz', fora=(0, 0, -20))
+        for i in range(23):
+            q = i / 22
+            a = a0 + 0.13 * math.sin(i * 0.6)
+            meia = (0.75 + 0.3 * math.sin(i * 1.1)) * (1 - 0.6 * q)
+            k = 0.78 * (1 - q * comp)
+            for lado, s in ((esq, -1), (dire, 1)):
+                p = encosta(a + s * meia / 9 * (1 - 0.35 * q), k)[0]
+                lado.append(p + Vector((p.x, p.y, 0)).normalized() * 0.35 + Vector((0, 0, 0.45)))
+        m.grade([esq, [(x + y) / 2 + Vector((0, 0, 0.3)) for x, y in zip(esq, dire)], dire], lambda i, j: ('#ffb53a', '#ff7a22', '#f2521b')[min(2, j // 8)], mat='luz', fora=(0, 0, -20), liso=True)
     for i in range(9):
         a = i * 0.72
         m.pedra((math.cos(a) * 22, math.sin(a) * 22, 0.8), (2 + i % 3, 2, 1.8), '#4a3a35', semente=i, corte=-0.8, detalhe=1, rugas=0.5)
@@ -286,7 +247,7 @@ def destrocos():
 
 def farol():
     m = Malha('farol')
-    m.pedra((0, 0, 0.8), (6.4, 6, 2.6), ROCHA, semente=8, topo='#aaa294', corte=-0.8, rugas=0.4)
+    por_pedra(m, 0, (0, 0, 0.9), (6.9, 6.5, 2.7), 1, 3, corte=0); por_pedra(m, 1, (4.6, -2.6, 0.5), (2.6, 2.2, 1.9), 2, corte=0)
     for i in range(6):
         r0, r1 = 3.5 - i * 0.26, 3.5 - (i + 1) * 0.26
         m.torno([(r0, 2 + i * 3), (r1, 5 + i * 3)], '#d8402f' if i % 2 else '#fff6e6', lados=12, liso=True)
@@ -302,7 +263,7 @@ def farol():
 
 
 def ILHAS():
-    return [palmeira_a(), palmeira_b(), arbusto(), pedra_a(), pedra_b(), pinheiro(), forte(), cais(), mercado(), cabana(), farol(), vulcao(),
+    return [*MATA(), forte(), cais(), mercado(), cabana(), farol(), vulcao(),
             gelo('iceberg_a', ((-1, 1, 5.5, 17), (4.6, -1.5, 3.8, 10), (-5.2, -2.5, 3.4, 7)), 2), gelo('iceberg_b', ((3, 1, 5, 11), (-4, 0.5, 4.6, 8), (0, -4, 3, 5)), 9), destrocos()]
 
 

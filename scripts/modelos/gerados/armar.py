@@ -1,7 +1,7 @@
 # Prende um personagem reduzido (.blend de reduzir.py) ao esqueleto comum, grava as animações e exporta as duas versões.
 # Uso: blender -b --factory-startup -P armar.py -- scripts/modelos entrada.blend saida/NN_nome juntas.json [prefixo_das_fotos_de_pose]
 import bpy, sys, json, math, gzip, shutil
-from mathutils import Vector
+from mathutils import Vector, Matrix
 a = sys.argv[sys.argv.index('--') + 1:]
 sys.path.insert(0, a[0])
 import personagens as P
@@ -86,7 +86,7 @@ if 'ombro' not in J0:  # braços abertos: parte do lado de fora do braço e cres
         om, ma = j('ombro', s_), j('mao', s_)
         def fora(p):  # quanto o ponto está para fora do eixo do braço
             return (p.x - (om.x + (ma.x - om.x) * min(1, max(0, (om.z - p.z) / (om.z - ma.z))))) * s_
-        def cabe(p, folga): return fora(p) > folga and p.x * s_ > om.x * s_ - J.get('braco_x', 0.02) and (p - om).dot((ma - om).normalized()) > -0.03 and dist(p, om, ma + (ma - om) * 0.4) < 0.12 and p.z < pesc.z
+        def cabe(p, folga): return fora(p) > folga and p.x * s_ > om.x * s_ - J.get('braco_x', 0.02) and (p - om).dot((ma - om).normalized()) > -0.03 and dist(p, om, ma + (ma - om) * 0.4) < J.get('braco_gordo', 0.12) and p.z < pesc.z
         co = [v.co for v in o.data.vertices]
         pilha = [i for i, p in enumerate(co) if p.x * s_ > 0 and cabe(p, -0.02)]
         dentro = set(pilha)
@@ -132,43 +132,103 @@ for v in o.data.vertices:
     soma = sum(x for _, x in top)
     for n, x in top:
         if x > 0.01: o.vertex_groups[n].add([v.index], x / soma, 'REPLACE')
-corpo = o.vertex_groups.new(name='_corpo'); corpo.add(list(range(len(o.data.vertices))), 1, 'REPLACE')  # a redução da versão leve só mexe aqui
-if J.get('item'):  # sabre ou colher na mão direita: peça própria, pintada num canto da mesma textura, presa ao antebraço
+# Peças à parte (sabre, colher, arara, macaco): formas simples pintadas num canto da mesma textura e presas a um osso.
+pecas, EXTRA, NOMES = None, 0, list(ossos)
+if J.get('item') or J.get('bicho'):
     import bmesh, numpy as np
     K = 0.9
     img = bpy.data.images['pintura']; L = img.size[0]; M = int(L * K)
     peq = img.copy(); peq.scale(M, M)
     px = np.zeros((L, L, 4), 'f'); px[..., 3] = 1
     g = np.empty(M * M * 4, 'f'); peq.pixels.foreach_get(g); px[:M, :M] = g.reshape(M, M, 4)
-    CORES = ('#cfd8dd', '#d2a23a', '#8a5a2b', '#3a2415')  # aço, ouro, madeira, couro
-    for i, c in enumerate(CORES):
-        rgb = [(int(c[k:k + 2], 16) / 255) ** 2.2 for k in (1, 3, 5)]
-        px[M:, i * (L // 10):(i + 1) * (L // 10), :3] = rgb
+    ACO, OURO, MADEIRA, COURO, VERMELHO, AMARELO, AZUL, PRETO, BRANCO, PELE = range(10)
+    for i, c in enumerate(('#cfd8dd', '#d2a23a', '#8a5a2b', '#3a2415', '#d8332a', '#f2c230', '#2b6fc2', '#1d1d1d', '#f2efe6', '#e0b48c')):
+        px[M:, i * (L // 10):(i + 1) * (L // 10), :3] = [(int(c[k:k + 2], 16) / 255) ** 2.2 for k in (1, 3, 5)]
     img.pixels.foreach_set(px.ravel()); img.pack(); bpy.data.images.remove(peq)
     uvs = o.data.uv_layers[0]
     for l in uvs.data: l.uv = l.uv * K
-    h = j('mao', -1)
-    bm = bmesh.new(); uv = bm.loops.layers.uv.new(uvs.name)
-    def fita(pontos, cor):  # pontos: (posição, meia altura em Z, meia espessura em X)
-        aneis = [[bm.verts.new(Vector(p) + Vector(d)) for d in ((0, 0, w), (t, 0, 0), (0, 0, -w), (-t, 0, 0))] for p, w, t in pontos]
-        faces = [bm.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k])) for r0, r1 in zip(aneis, aneis[1:]) for k in range(4)]
-        faces += [bm.faces.new(aneis[0][::-1]), bm.faces.new(aneis[-1])]
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new(uvs.name); pesos = bm.verts.layers.int.new('osso')
+    OSSO = [0]  # índice em ossos do osso que leva o que for desenhado a seguir
+    def pinta(faces, cor):
         for f in faces:
             for l in f.loops: l[uv].uv = ((cor + 0.5) / 10, (1 + K) / 2)
-    def de(y, z=0.0): return (h.x, h.y - y, h.z + z)
-    if J['item'] == 'sabre':
-        fita([(de(-0.05), 0.014, 0.014), (de(0.045), 0.014, 0.014)], 3)
-        fita([(de(0.045), 0.05, 0.02), (de(0.06), 0.05, 0.02)], 1)
-        fita([(de(0.06), 0.024, 0.007), (de(0.17, 0.012), 0.027, 0.007), (de(0.28, 0.04), 0.026, 0.006), (de(0.36, 0.08), 0.016, 0.004), (de(0.4, 0.105), 0.003, 0.002)], 0)
-    else:
-        fita([(de(-0.05), 0.011, 0.011), (de(0.16, 0.02), 0.011, 0.011), (de(0.19, 0.025), 0.035, 0.012), (de(0.24, 0.035), 0.045, 0.014), (de(0.29, 0.045), 0.03, 0.01)], 2)
+            for v in f.verts: v[pesos] = OSSO[0]
+    def fita(pontos, cor):  # pontos: (posição, meia altura em Z, meia espessura em X)
+        aneis = [[bm.verts.new(Vector(p) + Vector(d)) for d in ((0, 0, w), (t, 0, 0), (0, 0, -w), (-t, 0, 0))] for p, w, t in pontos]
+        pinta([bm.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k])) for r0, r1 in zip(aneis, aneis[1:]) for k in range(4)] + [bm.faces.new(aneis[0][::-1]), bm.faces.new(aneis[-1])], cor)
+    def tubo(pontos, r, cor):  # caminho qualquer, seção quadrada
+        pontos = [Vector(p) for p in pontos]; aneis = []
+        for i, p in enumerate(pontos):
+            d = (pontos[min(i + 1, len(pontos) - 1)] - pontos[max(i - 1, 0)]).normalized()
+            n = d.cross(Vector((1, 0, 0))); n = n.normalized() if n.length > 0.01 else Vector((0, 1, 0)); m = d.cross(n)
+            aneis.append([bm.verts.new(p + v * r) for v in (n, m, -n, -m)])
+        pinta([bm.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k])) for r0, r1 in zip(aneis, aneis[1:]) for k in range(4)] + [bm.faces.new(aneis[0][::-1]), bm.faces.new(aneis[-1])], cor)
+    def bola(c, e, cor):
+        e = (e, e, e) if isinstance(e, (int, float)) else e
+        vs = bmesh.ops.create_uvsphere(bm, u_segments=7, v_segments=5, radius=1, matrix=Matrix.Translation(c) @ Matrix.Diagonal((*e, 1)))['verts']
+        pinta({f for v in vs for f in v.link_faces}, cor)
+    if J.get('item'):
+        OSSO[0] = NOMES.index('antebraco_d'); h = j('mao', -1)
+        def de(y, z=0.0): return (h.x, h.y - y, h.z + z)
+        if J['item'] == 'sabre':
+            fita([(de(-0.05), 0.014, 0.014), (de(0.045), 0.014, 0.014)], COURO)
+            fita([(de(0.045), 0.05, 0.02), (de(0.06), 0.05, 0.02)], OURO)
+            fita([(de(0.06), 0.036, 0.011), (de(0.17, 0.012), 0.04, 0.011), (de(0.28, 0.04), 0.039, 0.009), (de(0.36, 0.08), 0.024, 0.006), (de(0.4, 0.105), 0.005, 0.003)], ACO)  # larga para não sumir de longe
+        else:
+            fita([(de(-0.05), 0.011, 0.011), (de(0.16, 0.02), 0.011, 0.011), (de(0.19, 0.025), 0.035, 0.012), (de(0.24, 0.035), 0.045, 0.014), (de(0.29, 0.045), 0.03, 0.01)], MADEIRA)
+    if J.get('bicho'):  # pousado no ombro esquerdo, olhando para a frente (-Y)
+        OSSO[0] = NOMES.index('tronco'); om = j('ombro', 1)
+        topo = max((v.co.z for v in o.data.vertices if abs(v.co.x - om.x) < 0.03 and abs(v.co.y - om.y) < 0.05 and v.co.z < om.z + 0.12), default=om.z)
+        B = Vector((om.x + J.get('bicho_x', 0.0), om.y, topo - 0.008))
+        def em(x, y, z): return B + Vector((x, y, z))
+        if J['bicho'] == 'arara':
+            bola(em(0, 0.005, 0.07), (0.04, 0.045, 0.062), VERMELHO)
+            bola(em(0, -0.012, 0.145), 0.038, VERMELHO)
+            for l in (-1, 1):
+                bola(em(l * 0.024, -0.03, 0.15), (0.012, 0.016, 0.018), BRANCO)
+                bola(em(l * 0.032, -0.038, 0.153), 0.006, PRETO)
+                bola(em(l * 0.038, 0.012, 0.085), (0.012, 0.036, 0.04), AMARELO)
+                bola(em(l * 0.04, 0.03, 0.055), (0.012, 0.034, 0.042), AZUL)
+                tubo([em(l * 0.015, -0.01, 0.02), em(l * 0.015, -0.025, 0.0)], 0.007, PRETO)
+            bola(em(0, -0.048, 0.14), (0.015, 0.024, 0.02), PRETO)
+            bola(em(0, -0.06, 0.124), (0.009, 0.012, 0.016), PRETO)
+            fita([(em(0, 0.03, 0.04), 0.012, 0.03), (em(0, 0.075, -0.04), 0.008, 0.024)], VERMELHO)
+            fita([(em(0, 0.075, -0.04), 0.008, 0.022), (em(0, 0.11, -0.13), 0.004, 0.008)], AZUL)
+        else:  # macaco
+            bola(em(0, 0.005, 0.06), (0.042, 0.04, 0.058), MADEIRA)
+            bola(em(0, -0.008, 0.148), 0.042, MADEIRA)
+            bola(em(0, -0.03, 0.14), (0.03, 0.022, 0.03), PELE)
+            bola(em(0, 0.0, 0.185), (0.03, 0.03, 0.012), VERMELHO)  # gorro
+            for l in (-1, 1):
+                bola(em(l * 0.044, 0.0, 0.155), (0.01, 0.016, 0.018), PELE)
+                bola(em(l * 0.013, -0.048, 0.152), 0.006, PRETO)
+                tubo([em(l * 0.036, -0.005, 0.095), em(l * 0.05, -0.03, 0.055), em(l * 0.04, -0.045, 0.02)], 0.011, MADEIRA)
+                tubo([em(l * 0.03, 0.0, 0.03), em(l * 0.04, -0.045, 0.02), em(l * 0.04, -0.05, 0.0)], 0.013, MADEIRA)
+            tubo([em(0, 0.035, 0.02), em(0, 0.08, 0.0), em(0, 0.11, 0.05), em(0, 0.1, 0.11), em(0, 0.075, 0.12)], 0.008, MADEIRA)
     bm.normal_update()
-    me = bpy.data.meshes.new('item'); bm.to_mesh(me); bm.free()
-    it = bpy.data.objects.new('item', me); bpy.context.scene.collection.objects.link(it)
-    me.materials.append(o.data.materials[0])
-    it.vertex_groups.new(name='antebraco_d').add(list(range(len(me.vertices))), 1, 'REPLACE')
+    pecas = bpy.data.meshes.new('pecas'); bm.to_mesh(pecas); bm.free()
+    pecas.materials.append(o.data.materials[0])
+    for pol in pecas.polygons: pol.use_smooth = True
+    EXTRA = sum(len(p.vertices) - 2 for p in pecas.polygons)
+
+def reduz(alvo):  # corta o corpo para que corpo e peças somem `alvo` triângulos
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if tris + EXTRA <= alvo: return
+    bpy.context.view_layer.objects.active = o
+    m = o.modifiers.new('d', 'DECIMATE'); m.ratio = (alvo - EXTRA) / tris
+    bpy.ops.object.modifier_move_to_index(modifier='d', index=0)
+    bpy.ops.object.modifier_apply(modifier='d')
+def junta():
+    if not pecas: return
+    me = pecas.copy(); it = bpy.data.objects.new('pecas', me); bpy.context.scene.collection.objects.link(it)
+    camada = me.attributes['osso'].data
+    for i in {x.value for x in camada}: it.vertex_groups.new(name=NOMES[i]).add([k for k, x in enumerate(camada) if x.value == i], 1, 'REPLACE')
+    me.attributes.remove(me.attributes['osso'])
     bpy.ops.object.select_all(action='DESELECT'); it.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.join()
+reduz(12000)
+so_corpo = o.data.copy()
+junta()
 o.parent = arm
 o.modifiers.new('esqueleto', 'ARMATURE').object = arm
 
@@ -212,19 +272,10 @@ def exportar(caminho):
                               export_skins=True, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True, export_def_bones=False)
     with open(caminho, 'rb') as f, gzip.open(caminho + '.gz', 'wb', 9) as g: shutil.copyfileobj(f, g)
     print('ARQ', caminho, len(open(caminho + '.gz', 'rb').read()) // 1024, 'KB', sum(len(p.vertices) - 2 for p in o.data.polygons), 'tris')
-def sem_corpo():
-    g = o.vertex_groups.get('_corpo')
-    if g: o.vertex_groups.remove(g)
-g0 = [v.index for v in o.data.vertices if any(x.group == o.vertex_groups['_corpo'].index for x in v.groups)]
-sem_corpo(); exportar(a[2] + '.glb')
-o.vertex_groups.new(name='_corpo').add(g0, 1, 'REPLACE')
-leve = int(J.get('leve', 2500))
-bpy.context.view_layer.objects.active = o
-m = o.modifiers.new('d', 'DECIMATE'); m.ratio = leve / sum(len(p.vertices) - 2 for p in o.data.polygons)
-m.vertex_group = '_corpo'
-bpy.ops.object.modifier_move_to_index(modifier='d', index=0)
-bpy.ops.object.modifier_apply(modifier='d')
-sem_corpo()
+exportar(a[2] + '.glb')
+o.data = so_corpo
+reduz(int(J.get('leve', 2500)))
+junta()
 for im in bpy.data.images:
     if im.size[0] > 512: im.scale(512, 512)
 exportar(a[2] + '.leve.glb')

@@ -1,8 +1,8 @@
 {"01_capitao_tricornio": {"pescoco": 0.65, "quadril": 0.33, "joelho": 0.19, "pe": 0.11, "cabeca_alt": 0.175, "cabeca_raio": 0.2, "item": "sabre"},
 "02_capita_bandana_vermelha": {"pescoco": 0.67, "quadril": 0.37, "joelho": 0.2, "pe": 0.105, "cabeca_alt": 0.165, "cabeca_raio": 0.2, "item": "sabre"},
 "03_espadachim_jovem": {"pescoco": 0.69, "quadril": 0.34, "joelho": 0.19, "pe": 0.12, "cabeca_alt": 0.155, "cabeca_raio": 0.2, "item": "sabre"},
-"04_contramestre_arara": {"pescoco": 0.68, "quadril": 0.34, "joelho": 0.19, "pe": 0.14, "cabeca_alt": 0.16, "cabeca_raio": 0.2},
-"05_marujo_tatuado": {"pescoco": 0.72, "quadril": 0.36, "joelho": 0.19, "pe": 0.14, "cabeca_alt": 0.14, "cabeca_raio": 0.2, "braco_x": 0.06},
+"04_contramestre_arara": {"pescoco": 0.68, "quadril": 0.34, "joelho": 0.19, "pe": 0.14, "cabeca_alt": 0.16, "cabeca_raio": 0.2, "bicho": "arara"},
+"05_marujo_tatuado": {"pescoco": 0.72, "quadril": 0.36, "joelho": 0.19, "pe": 0.14, "cabeca_alt": 0.14, "cabeca_raio": 0.2, "braco_x": 0.06, "ponte": 0.02, "braco_gordo": 0.17},
 "06_navegadora_luneta": {"pescoco": 0.69, "quadril": 0.37, "joelho": 0.2, "pe": 0.1, "cabeca_alt": 0.155, "cabeca_raio": 0.2},
 "07_lobo_do_mar_cachimbo": {"pescoco": 0.67, "quadril": 0.32, "joelho": 0.18, "pe": 0.14, "cabeca_alt": 0.165, "cabeca_raio": 0.2},
 "08_corsario_aristocrata": {"pescoco": 0.67, "quadril": 0.32, "joelho": 0.17, "pe": 0.11, "cabeca_alt": 0.165, "cabeca_raio": 0.2, "item": "sabre"},
@@ -12,5 +12,5 @@
 "12_grumete_sardento": {"pescoco": 0.66, "quadril": 0.32, "joelho": 0.17, "pe": 0.11, "cabeca_alt": 0.17, "cabeca_raio": 0.2},
 "13_bucaneiro_barba_trancada": {"pescoco": 0.72, "quadril": 0.36, "joelho": 0.2, "pe": 0.13, "cabeca_alt": 0.14, "cabeca_raio": 0.2, "braco_x": 0.03, "item": "sabre"},
 "14_rainha_pirata": {"pescoco": 0.67, "quadril": 0.36, "joelho": 0.19, "pe": 0.11, "cabeca_alt": 0.165, "cabeca_raio": 0.2, "item": "sabre"},
-"15_timoneiro_ancora": {"pescoco": 0.74, "quadril": 0.36, "joelho": 0.19, "pe": 0.15, "cabeca_alt": 0.13, "cabeca_raio": 0.2, "braco_x": 0.04},
-"16_ladino_macaquinho": {"pescoco": 0.71, "quadril": 0.37, "joelho": 0.2, "pe": 0.12, "cabeca_alt": 0.145, "cabeca_raio": 0.2, "item": "sabre"}}
+"15_timoneiro_ancora": {"pescoco": 0.74, "quadril": 0.36, "joelho": 0.19, "pe": 0.15, "cabeca_alt": 0.13, "cabeca_raio": 0.2, "braco_x": 0.04, "ponte": 0.02, "braco_gordo": 0.17},
+"16_ladino_macaquinho": {"pescoco": 0.71, "quadril": 0.37, "joelho": 0.2, "pe": 0.12, "cabeca_alt": 0.145, "cabeca_raio": 0.2, "item": "sabre", "bicho": "macaco"}}

@@ -7,6 +7,7 @@ import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/fire
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { admin as painel, devolverPunicao, guardarPunicao } from './admin.js';
+import * as contagem from './medidas.js';
 import * as partidas from './partidas.js';
 import * as salas from './salas.js';
 import * as social from './social.js';
@@ -35,6 +36,9 @@ export const partida = onCall({ region, maxInstances: 5 }, async ({ auth, data }
   partidas.conferirConvidado(perfil, data.op);
   return OPS[data.op](db, perfil, data);
 });
+
+/** Contagem de uso, com ou sem conta. Não recebe nem guarda quem mandou. */
+export const medir = onCall({ region, maxInstances: 1 }, ({ data }) => contagem.medir(db, data));
 
 export const admin = onCall({ region, maxInstances: 2 }, ({ auth, data }) => (
   painel({ db, auth, contas: getAuth(), donoEmail: DONO_EMAIL.value() }, data)

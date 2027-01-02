@@ -13,8 +13,9 @@ import {
 import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
 import Cinema, { useCinema } from './Cinema.jsx';
-import { useDadosNoMapa } from './dados.js';
+import { peleDe, useDadosNoMapa } from './dados.js';
 import { Contador, Custo, Dado as FaceDado, Dado3D, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
+import { Papel } from './visuais.jsx';
 import { ajustar, musica, querCalma, semCartas, tocar, useAjustes, vibrar } from './som.js';
 import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
@@ -205,9 +206,9 @@ function Acontecimento({ d, s, eu, dispensar, noMapa }) {
       {d.tipo === 'batalha' && (
         <>
           <span className="lados">
-            <span><Dado n={d.ataque[0]} cor="#c8322a" atraso={700} /><b>{d.ataque[0]} + {d.ataque[1]} <small>{d.ataque[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.ataque[0] + d.ataque[1]}</b><small>{jogador(s, d.quem).nome}</small></span>
+            <span><Dado n={d.ataque[0]} pele={peleDe(s, d.quem, 'atacar')} atraso={700} /><b>{d.ataque[0]} + {d.ataque[1]} <small>{d.ataque[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.ataque[0] + d.ataque[1]}</b><small><Papel nome="atacar" /> {jogador(s, d.quem).nome}</small></span>
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
-            <span><Dado n={d.defesa[0]} cor="#1c2630" atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} <small>{d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.defesa[0] + d.defesa[1]}</b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
+            <span><Dado n={d.defesa[0]} pele={peleDe(s, d.rival, 'defender')} atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} <small>{d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.defesa[0] + d.defesa[1]}</b><small><Papel nome="defender" /> {d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
           </span>
           <strong>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}</strong>
         </>
@@ -218,8 +219,8 @@ function Acontecimento({ d, s, eu, dispensar, noMapa }) {
           <span className={`carta-tesouro ${carta.tom}${carta.fx.saque ? ' rara' : ''}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small>{toque}</span>
         </span>
       )}
-      {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" atraso={90} /></span><strong>{d.texto}</strong></>}
-      {d.tipo === 'dado' && <><Dado n={d.dado} cor="#1b6a86" /><span className="sr">{d.texto}</span></>}
+      {d.tipo === 'sorte' && <><span className="lados">{d.dados.map((n, i) => <Dado key={i} n={n} pele={peleDe(s, d.quem, 'sorte')} atraso={i * 90} />)}</span><strong>{d.texto}</strong></>}
+      {d.tipo === 'dado' && <><Dado n={d.dado} pele={peleDe(s, d.quem, 'navegar')} /><span className="sr">{d.texto}</span></>}
       {d.tipo === 'evento' && <CartaEvento id={d.evento} />}
       {['tempestade', 'missao', 'erupcao', 'kraken'].includes(d.tipo) && <strong>{d.texto}</strong>}
       {!carta && toque}

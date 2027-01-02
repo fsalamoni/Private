@@ -1,5 +1,6 @@
 /** Desenhos pequenos dos visuais: a bandeira do capitão e a amostra da vela. */
-import { BANDEIRAS, VELAS, VISUAL_PADRAO } from '../engine/premios.js';
+import { BANDEIRAS, DADOS, VELAS, VISUAL_PADRAO } from '../engine/premios.js';
+import { fotoDado, PAPEIS } from './dados.js';
 import { Icone } from './pecas.jsx';
 
 /** "a vela Listrada", "a bandeira Sabres" ou nada. */
@@ -43,3 +44,26 @@ export const Amostra = ({ visual, cor = '#e0483e', t = 88 }) => {
     </svg>
   );
 };
+
+/** Espadas, escudo, âncora ou estrela: o que o dado está fazendo. */
+export const Papel = ({ nome, t = 14 }) => <svg width={t} height={t} viewBox="0 0 24 24" role="img" aria-label={PAPEIS[nome].nome} className="papel-dado"><path d={PAPEIS[nome].d} fill={PAPEIS[nome].cor} fillRule="evenodd" /></svg>;
+
+const LADOS = [ // face, encaixe no desenho, sombra e pintas
+  ['matrix(.866 .5 -.866 .5 32 5)', 0, [[8, 8], [22, 8], [15, 15], [8, 22], [22, 22]]],
+  ['matrix(.866 .5 0 1 6 20)', 0.18, [[8, 8], [15, 15], [22, 22]]],
+  ['matrix(.866 -.5 0 1 32 35)', 0.38, [[8, 8], [22, 8], [8, 15], [22, 15], [8, 22], [22, 22]]],
+];
+/** Dado no visual `dado`; sem ele, cada face mostra a cor de uma função (ataque, defesa e navegação). */
+export const AmostraDado = ({ dado, t = 52 }) => (
+  <svg width={t} height={t} viewBox="0 0 64 70" aria-hidden="true">
+    {LADOS.map(([m, sombra, pintas], i) => {
+      const id = dado || ['sangue', 'obsidiana', 'perola'][i];
+      return (
+        <g key={m} transform={m}>
+          <rect width="30" height="30" fill={DADOS[id].fundo} /><image href={fotoDado(id)} width="30" height="30" /><rect width="30" height="30" fillOpacity={sombra} stroke="#fff" strokeOpacity=".35" strokeWidth=".8" />
+          {pintas.map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r="2.700" fill={DADOS[id].pinta} />)}
+        </g>
+      );
+    })}
+  </svg>
+);

@@ -70,7 +70,7 @@ export async function convidar(db, perfil, { id, uid }) {
   });
 }
 
-/** Guarda vela e bandeira, só se a conquista que libera já foi ganha online. */
+/** Guarda vela, bandeira e dado; vela e bandeira só se a conquista que libera já foi ganha online. */
 export async function visual(db, perfil, d) {
   const v = visualValido(d, perfil.feitos);
   await db.doc(`perfis/${perfil.uid}`).update({ visual: v });

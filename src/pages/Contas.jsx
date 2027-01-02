@@ -4,9 +4,12 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { soltarAparelho } from '../core/avisos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
-import { Carregando, NOME_ROSTO, QTD_ROSTOS, Rosa, Rosto } from '../game/pecas.jsx';
+import { rostoLocal, visualLocal } from '../core/aparelho.js';
+import { visualValido } from '../engine/premios.js';
+import Aparencia from '../game/aparencia.jsx';
+import { Carregando, Rosa, Rosto } from '../game/pecas.jsx';
 import { SorteiaNome } from '../game/Variedade.jsx';
-import { Busto, Cartaz, Vazio } from '../game/visuais.jsx';
+import { Busto, Vazio } from '../game/visuais.jsx';
 import { Numeros } from './Capitao.jsx';
 
 /** Por que a conta foi pedida, conforme a página de onde a pessoa veio. */
@@ -121,28 +124,26 @@ function Perfil() {
   const ir = useNavigate();
   const de = useLocation().state?.de;
   const { perfil, pessoa } = c;
-  const [f, setF] = useState({ nome: perfil?.nome || pessoa.displayName?.slice(0, 24) || '', avatar: perfil?.avatar || 0, lema: perfil?.lema || '' });
+  const [f, setF] = useState({ nome: perfil?.nome || pessoa.displayName?.slice(0, 24) || '', avatar: perfil?.avatar ?? rostoLocal(), lema: perfil?.lema || '', visual: visualValido(perfil?.visual || visualLocal(), perfil?.feitos) });
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
   const [excluir, setExcluir] = useState('');
   useEffect(() => { setMsg(''); }, [f]);
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
-    try { await c.salvarPerfil({ ...f, nome: f.nome.trim(), lema: f.lema.trim() }); if (de) ir(de); else setMsg('Perfil salvo.'); } catch { setErro(fechada ? 'Conta suspensa ou bloqueada não troca nome, rosto nem lema.' : 'Não foi possível salvar. O nome precisa ter de 2 a 24 letras.'); }
+    try { await c.salvarPerfil({ ...f, nome: f.nome.trim(), lema: f.lema.trim() }); if (de) ir(de); else setMsg('Perfil salvo.'); } catch (x) { setErro(fechada ? 'Conta suspensa ou bloqueada não troca nome, rosto nem lema.' : x.code ? 'Não foi possível salvar. O nome precisa ter de 2 a 24 letras.' : `O navio e o dado não foram salvos. ${x.message}`); }
   };
   const fechada = perfil?.situacao && perfil.situacao !== 'ativa' && !(perfil.situacaoAte < Date.now() && perfil.situacaoAte);
   const [confirmou, setConfirmou] = useState('');
   return (
-    <main className="pagina com-cartaz perfil">
-      <section><Cartaz n={f.avatar} nome={f.nome.trim() || 'Sem nome'} premio={perfil && `${perfil.vitorias || 0} ${perfil.vitorias === 1 ? 'vitória' : 'vitórias'}`}>{f.lema.trim() && <p>“{f.lema.trim()}”</p>}</Cartaz></section>
-      <div>
+    <main className="pagina perfil">
       <h1>{perfil ? 'Seu perfil' : 'Como quer ser chamado?'}</h1>
       {fechada && <Punicao perfil={perfil} />}
       {!perfil && <p>É só isso para começar. Dá para mudar quando quiser.</p>}
       <form onSubmit={salvar}>
-        <div className="figuras" role="radiogroup" aria-label="Retrato">{Array.from({ length: QTD_ROSTOS }, (_, i) => <button key={i} type="button" role="radio" aria-checked={f.avatar === i} aria-label={NOME_ROSTO[i]} onClick={() => setF({ ...f, avatar: i })}><Busto n={i} /></button>)}</div>
-        <label>Nome de capitão<span className="com-dado"><input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /><SorteiaNome de="você" mudar={(nome) => setF({ ...f, nome })} /></span></label>
-        <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label>
+        <Aparencia avatar={f.avatar} visual={f.visual} feitos={perfil?.feitos} mudar={(x) => setF({ ...f, ...x })} />
+        <div className="campos"><label>Nome de capitão<span className="com-dado"><input required minLength={2} maxLength={24} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /><SorteiaNome de="você" mudar={(nome) => setF({ ...f, nome })} /></span></label>
+        <label>Lema<input maxLength={80} value={f.lema} placeholder="Aparece no ranking" onChange={(e) => setF({ ...f, lema: e.target.value })} /></label></div>
         {erro && <p className="aviso" role="alert">{erro}</p>}{msg && <p role="status">{msg}</p>}
         {fechada && <p className="nota">Conta suspensa ou bloqueada não troca nome, rosto nem lema.</p>}
         <button type="submit" className="forte" disabled={!!fechada}>{perfil ? 'Salvar perfil' : 'Entrar no porto'}</button>
@@ -150,7 +151,7 @@ function Perfil() {
       {perfil && (
         <>
           <h2>Seus números</h2><Numeros p={perfil} />
-          <p className="fileira"><Link className="botao" to="/conquistas">Conquistas, visual do navio e do dado</Link><Link className="botao" to={`/capitao/${pessoa.uid}`}>Como os outros me veem</Link></p>
+          <p className="fileira"><Link className="botao" to="/conquistas">Conquistas</Link><Link className="botao" to={`/capitao/${pessoa.uid}`}>Como os outros me veem</Link></p>
           <h2>Partidas terminadas</h2><Historico />
           <h2>Conta</h2>
           <p>Você entrou com {pessoa.email}. Nenhum outro jogador vê esse e-mail.</p>
@@ -165,7 +166,6 @@ function Perfil() {
             <button type="button" className="perigo" disabled={excluir !== 'EXCLUIR'} onClick={async () => { try { await c.fb.excluirConta(); await c.sair(); ir('/'); } catch (e) { setErro(e.message); } }}>Excluir conta</button></details>
         </>
       )}
-      </div>
     </main>
   );
 }

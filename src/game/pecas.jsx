@@ -78,7 +78,7 @@ export const Custo = ({ c }) => (
 );
 
 /** Face do dado. `pele` é um visual de DADOS. */
-const Dado = ({ n, pele }) => {
+const Dado = ({ n, pele = 'perola' }) => {
   const { fundo, pinta, um } = DADOS[pele];
   const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   return (

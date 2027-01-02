@@ -93,10 +93,13 @@ const menos = (mao, noAr) => Object.fromEntries(Object.keys(ZERO).map((r) => [r,
 function useVoo(mao, pausado) {
   const antes = useRef(mao);
   const pular = useRef(null);
+  const origem = useRef(mao); // a mão de antes do voo que está no ar
   const [vista, setVista] = useState(mao);
   useLayoutEffect(() => {
     if (pausado) { // o que saiu da mão aparece já; o que entrou espera o voo
-      setVista((v) => (v && mao ? Object.fromEntries(Object.keys(ZERO).map((r) => [r, Math.min(v[r], mao[r])])) : mao));
+      const volta = pular.current && origem.current; // o cartão abriu com cartas no ar: elas voltam e voam depois dele
+      if (volta) { antes.current = volta; pular.current(); }
+      setVista((v) => { const de = volta || v; return de && mao ? Object.fromEntries(Object.keys(ZERO).map((r) => [r, Math.min(de[r], mao[r])])) : mao; });
       return;
     }
     const a = antes.current;
@@ -112,6 +115,7 @@ function useVoo(mao, pausado) {
     cartas.splice(8); // ponytail: voam no máximo 8; o que passar disso entra direto no número
     if (!cartas.length) return;
     if (semCartas() || !palco || !document.body.animate) { cartas.forEach(pulsar); return; }
+    origem.current = a;
     setVista(menos(mao, cartas));
     const de = `translate(${palco.left + palco.width / 2 - 22}px, ${palco.top + palco.height / 2 - 31}px)`;
     const alto = `${de} translateY(-44px)`;
@@ -169,7 +173,9 @@ const enfileirar = (f) => { const sobra = f.filter((d) => !d.espera).slice(-3); 
 function useAcontecimentos(s, eu, pausado) {
   const visto = useRef(s.seq);
   const [fila, setFila] = useState([]);
+  const [lido, setLido] = useState(s.seq); // até ele alcançar `s.seq` ainda não se sabe se vem cartão: janela nenhuma abre
   useEffect(() => {
+    setLido(s.seq);
     const comigo = (d) => eu != null && ((['tesouro', 'missao'].includes(d.tipo) && d.quem === eu)
       || (d.tipo === 'batalha' && [d.quem, d.rival].includes(eu)) || (d.tipo === 'evento' && s.turno.jogador === eu));
     const novos = s.diario.filter((d) => d.seq > visto.current).flatMap((d) => {
@@ -189,7 +195,7 @@ function useAcontecimentos(s, eu, pausado) {
     const t = setTimeout(() => setFila((f) => f.slice(1)), DURA[fila[0].tipo] || 1700);
     return () => clearTimeout(t);
   }, [fila, pausado]);
-  return [fila[0], () => setFila((f) => f.slice(1))];
+  return [fila[0], () => setFila((f) => f.slice(1)), !fila.length && lido === s.seq];
 }
 
 /** Um lado da batalha: capitão e bandeira na cor dele, ou a ilha quando ela não tem dono. */
@@ -446,8 +452,8 @@ function Pilhas({ rotulo, valor, max, mudar }) {
 }
 /** As cartas de uma oferta, abertas na mesa. */
 const NaMesa = ({ c, vazio }) => <span className="na-mesa">{totalCartas(c) ? Object.keys(ZERO).filter((r) => c[r]).map((r) => <CartaRecurso key={r} tipo={r} qtd={c[r]} />) : <em>{vazio}</em>}</span>;
-/** O rival em pessoa, com o que ele quer dizer ao lado. */
-const Cara = ({ j, children }) => <div className="cara"><Quadro j={j} /><div><b>{j.nome}</b>{children}</div></div>;
+/** O rival em pessoa, com o que ele quer ao lado. O nome já está no título da janela. */
+const Cara = ({ j, children }) => <div className="cara"><Quadro j={j} /><div>{children}</div></div>;
 /** Botão de escolher um rival, com o rosto grande. */
 const Capitao = ({ j, children, ...resto }) => <button type="button" {...resto}><Quadro j={j} /><b>{j.nome}</b>{children}</button>;
 
@@ -523,7 +529,7 @@ function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
     <Janela titulo={`Atacar ${nome}?`} fechar={fechar}>
       <div className="lados">
         <Lado s={s} id={n.dono}><small>Você</small><b>dado + {fa}</b></Lado>
-        <em>×</em>
+        <em><Traco nome="sabres" t={40} /></em>
         <Lado s={s} id={dono}><small>{nome[0].toUpperCase() + nome.slice(1)}</small><b>dado + {fd}</b></Lado>
       </div>
       <Chance p={p}>de chance de vencer. Empate é seu.</Chance>
@@ -621,7 +627,7 @@ function Naufrago({ s, eu, agir, apagado, negociaCom, setJanela }) {
   const [confirma, setConfirma] = useState(null); // as duas saídas sem volta pedem um "sim"
   const minhas = ilhasDe(s, eu.id);
   if (!s.turno.tentou) {
-    return <><span className="gravura deriva"><Arte id="tesouro_deriva" /></span><p className="dica"><b>Você está sem navios.</b> Role 2 dados: se der dupla (1 chance em 6), você ganha um navio de graça.</p></>;
+    return <div className="deriva"><span className="gravura"><Arte id="tesouro_deriva" /></span><p className="dica"><b>Você está sem navios.</b> Role 2 dados: se der dupla (1 chance em 6), você ganha um navio de graça.</p></div>;
   }
   const dados = s.diario.findLast((d) => d.tipo === 'sorte' && d.quem === eu.id)?.dados;
   const resgatar = (a) => agir({ tipo: 'resgatar', ...a });
@@ -662,8 +668,7 @@ function LinhaDiario({ s, d, children }) {
 }
 
 /** De onde vêm os pontos: uma conta com desenhos. */
-const Parcela = ({ icone, n, children }) => <span><Icone nome={icone} t={26} /><b>{n}</b><small>{children}</small></span>;
-
+const Parcela = ({ icone, n, children }) => <span><Icone nome={icone} t={24} /><b>{n}</b><small>{children}</small></span>;
 
 // ------------------------------------------------------------ mesa
 
@@ -693,9 +698,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [zoom, setZoom] = useState(1);
   const [ilhaInicial, setIlhaInicial] = useState(null);
   const [erro, setErro] = useState('');
-  const [porque, setPorque] = useState(''); // motivo de um botão apagado; ocupa o lugar da dica até a próxima ação
+  const [porque, setPorque] = useState(null); // { texto, onde }: o balão com o motivo de um botão apagado, colado na fileira dele
   const [filme, fimDoFilme] = useCinema(s, euId);
-  const [acont, dispensar] = useAcontecimentos(s, euId, Boolean(filme));
+  const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme));
   // Enquanto passa um vídeo meu ou um cartão espera o meu toque, a IA local não joga por baixo.
   const parado = Boolean(filme || acont?.espera);
   useEffect(() => { aoEsperar?.(parado); return () => aoEsperar?.(false); }, [parado, aoEsperar]);
@@ -711,7 +716,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
 
   const agir = async (a) => {
     setErro('');
-    setPorque('');
+    setPorque(null);
     limparNoticia();
     setModo(null);
     try { await enviar(a); } catch (e) { setErro(e.message || 'A jogada não foi aceita.'); }
@@ -746,7 +751,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const tocar = (casa) => {
     if (escolhendo) { const i = iniciais.find((x) => x.casas.includes(casa) || x.portos.includes(casa)); if (i) setIlhaInicial(i.id); return; }
     if (!meuTurno) return;
-    setPorque('');
+    setPorque(null);
     if (livres.includes(casa)) { agir({ tipo: 'construir', item: 'navio', casa }); return; }
     setModo(null);
     const k = casasAlvo.indexOf(casa);
@@ -776,14 +781,25 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   // Perdeu a vez com uma janela de ação aberta: ela não vale mais nem deve reabrir no próximo turno.
   useEffect(() => { if (s.turno.jogador !== euId) setJanela(null); }, [s.turno.jogador, euId]);
 
-  // O motivo de um botão apagado não pode ficar no lugar da dica de quem espera a vez: qualquer novidade na mesa o limpa.
-  useEffect(() => setPorque(''), [s.seq]);
+  // O balão do motivo sai com o próximo toque em qualquer lugar e com qualquer novidade na mesa.
+  useEffect(() => setPorque(null), [s.seq]);
+  useEffect(() => {
+    if (!porque) return undefined;
+    const fechar = () => setPorque(null);
+    document.addEventListener('pointerdown', fechar);
+    return () => document.removeEventListener('pointerdown', fechar);
+  }, [porque]);
+  /** Escreve `texto` no balão, encostado na fileira do botão tocado: nada sai do lugar. */
+  const explicar = (e, texto) => {
+    const fila = e.currentTarget.closest('.mao, .fileira, .estaleiro');
+    setPorque({ texto, onde: fila.matches('.mao') ? { top: fila.offsetTop + fila.offsetHeight } : { bottom: fila.offsetParent.clientHeight - fila.offsetTop + 5 } });
+  };
   // O botão focado sumiu (começou, encerrou, dispensou o cartão) e o foco caiu na página: volta ao botão principal.
   useEffect(() => {
     if (document.activeElement === document.body) document.querySelector('.convés .forte')?.focus({ preventScroll: true });
   }, [meuTurno, acont?.seq]);
-  /** Botão que não vale continua focável: o toque (ou Enter) escreve o motivo no lugar da dica. */
-  const apagado = (motivo, fazer) => (motivo ? { 'aria-disabled': true, onClick: () => setPorque(motivo) } : { onClick: fazer });
+  /** Botão que não vale continua focável: o toque (ou Enter) abre o balão com o motivo. */
+  const apagado = (motivo, fazer) => (motivo ? { 'aria-disabled': true, onClick: (e) => explicar(e, motivo) } : { onClick: fazer });
   const peca = (item, campo, rotulo) => {
     const cheio = navio && navio[campo] >= LIMITES[campo];
     const motivo = cheio ? (campo === 'vidas' ? 'Este navio está inteiro.' : 'Este navio já tem os 2.') : !podePagar(eu.mao, item) && falta(eu.mao, item);
@@ -838,8 +854,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     const tirou = !noticia.startsWith('Saiu 1') && <b>Você tirou {s.turno.dado}.</b>; // a notícia do 1 já disse o número
     const casas = (n) => `${n} ${n === 1 ? 'casa' : 'casas'}`;
     // O dado é um só para a frota; o mastro é de cada navio.
-    if (mov) return <>{tirou} {frota.length < 2 ? `Este navio ainda anda ${casas(mov)}`
-      : `${s.turno.pontos ? `O dado ainda dá ${casas(s.turno.pontos)} para a frota toda` : 'Os movimentos do dado acabaram'}. O navio selecionado ainda anda ${casas(mov)}`}: toque em um ponto claro.<span className="tambem acoes"> Você também pode atacar, cavar, negociar, construir ou encerrar.</span></>;
+    if (mov) return <>{tirou} {frota.length < 2 ? `Este navio ainda anda ${casas(mov)}: toque`
+      : `${s.turno.pontos ? `O dado ainda dá ${casas(s.turno.pontos)} para a frota` : 'Os movimentos do dado acabaram'}; este navio anda até ${mov}. Toque`} em um ponto claro.<span className="tambem acoes"> Você também pode atacar, cavar, negociar, construir ou encerrar.</span></>;
     // Os mesmos motivos que o motor dá em `mover`.
     if (navio?.parado) return s.gelo?.includes(navio.casa) ? 'Este navio encalhou no gelo e só navega no próximo turno.' : !noticia.includes('só navega no próximo turno') && 'Este navio foi lançado depois do dado e só navega no próximo turno.';
     return <>{tirou} Os movimentos do dado acabaram.{sobra > 0 && ' Outro navio seu ainda anda com o mastro.'}</>;
@@ -897,23 +913,24 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         {/* Só este miolo rola: o botão principal fica embaixo, fora dele, e não cobre nada. */}
         <div className="rola">
         {!assistindo && <div className="mao" role="group" aria-label={`Suas cartas (${totalCartas(eu.mao)})`}>
-          {Object.keys(ZERO).map((r) => <button key={r} type="button" className="limpo" data-monte={r} aria-label={`${eu.mao[r]} ${NOME_RECURSO[r]}`} onClick={() => setPorque(paraQue(r))}><CartaRecurso tipo={r} qtd={naMao[r]} /></button>)}
-          <button type="button" className="limpo" data-monte="saque" aria-label={`${eu.saque} ${eu.saque === 1 ? 'Carta' : 'Cartas'} de Ponto de Saque`} onClick={() => (eu.saque ? setAba('saque') : setPorque(SEM_SAQUE))}>
+          {Object.keys(ZERO).map((r) => <button key={r} type="button" className="limpo" data-monte={r} aria-label={`${eu.mao[r]} ${NOME_RECURSO[r]}`} onClick={(e) => explicar(e, paraQue(r))}><CartaRecurso tipo={r} qtd={naMao[r]} /></button>)}
+          <button type="button" className="limpo" data-monte="saque" aria-label={`${eu.saque} ${eu.saque === 1 ? 'Carta' : 'Cartas'} de Ponto de Saque`} onClick={(e) => (eu.saque ? setAba('saque') : explicar(e, SEM_SAQUE))}>
             <span className={`c-recurso saque ${eu.saque ? '' : 'zero'} ${eu.saque > 1 ? 'duas' : ''} ${eu.saque > 2 ? 'tres' : ''}`}><Icone nome="saque" t={44} /><b>{eu.saque}</b><small>Ponto</small></span></button>
           <span className="molde" hidden><Verso tipo="recurso" /></span>
         </div>}
         <Bordo s={s} eu={euId} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
         {rolando ? <p className="dica"><b>Rolando…</b></p> : s.fase === 'naufrago' && meuTurno
-          ? <>{(porque || noticia) && <p className="dica noticia" aria-live="polite">{porque || noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
+          ? <>{noticia && <p className="dica noticia" aria-live="polite">{noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
           : <div className={`fala ${meuTurno ? '' : 'aguarda'}`}>{!meuTurno && !s.fim && <Quadro j={jogador(s, decide)} />}
-            <p className="dica" aria-live="polite">{noticia && !porque && <span className="noticia">{noticia} </span>}{porque || dica()}</p></div>}
+            <p className="dica" aria-live="polite">{noticia && <span className="noticia">{noticia} </span>}{dica()}</p></div>}
+        <p className="motivo" aria-live="polite" style={porque?.onde}>{porque?.texto}</p>
 
         {meuTurno && s.fase !== 'naufrago' && s.fase !== 'escolha' && (
           <>
             {frota.length > 1 ? (
               <div className="frota" role="radiogroup" aria-label="Navio selecionado">
-                {frota.map((n, i) => <button key={n.id} type="button" role="radio" aria-checked={navio?.id === n.id} onClick={() => { setPorque(''); setSel(n.id); }}><span>Navio {i + 1} <small>{coord(s, n.casa)}</small></span><Ficha n={n} t={frota.length > 2 ? 14 : 18} /></button>)}
+                {frota.map((n, i) => <button key={n.id} type="button" role="radio" aria-checked={navio?.id === n.id} onClick={() => setSel(n.id)}><span>Navio {i + 1} <small>{coord(s, n.casa)}</small></span><Ficha n={n} t={frota.length > 2 ? 14 : 18} /></button>)}
               </div>
             ) : navio && <p className="ficha-navio">Navio em {coord(s, navio.casa)} <Ficha n={navio} t={22} /></p>}
             {/* As quatro ações ficam sempre à vista: a que não vale fica apagada e o toque diz o motivo. */}
@@ -926,7 +943,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
               <button type="button" {...apagado(!banco && (antesDoDado || 'O banco troca 2 cartas suas por 1 à sua escolha. Só funciona com o navio no porto de uma Ilha Mercante, a ilha do barril e da tenda.'), () => setJanela({ tipo: 'banco' }))}><Icone nome="ouro" t={24} /><span>{banco ? 'Trocar' : 'Banco'} <span className="junto">2 por 1</span></span></button>
             </div>
             <div className="estaleiro">
-              <button type="button" aria-pressed={modo === 'navio'} {...apagado(semNavio && `${EFEITO.navio} ${semNavio}`, () => { setPorque(''); setModo(modo ? null : 'navio'); })}>
+              <button type="button" aria-pressed={modo === 'navio'} {...apagado(semNavio && `${EFEITO.navio} ${semNavio}`, () => setModo(modo ? null : 'navio'))}>
                 <Icone nome="navio" t={28} /><span>{modo === 'navio' ? 'Cancelar' : 'Navio'}</span>{frota.length >= LIMITES.navios ? <small>3 de 3</small> : <Preco item="navio" mao={eu.mao} />}</button>
               {peca('canhao', 'canhoes', 'Canhão')}{peca('mastro', 'mastros', 'Mastro')}{peca('vida', 'vidas', 'Vida')}
               <button type="button" {...apagado(!podePagar(eu.mao, 'enterrar') && `${EFEITO.enterrar} Você tem ${eu.mao.ouro} de 5 Ouro. ${DE_ONDE}`, () => agir({ tipo: 'enterrar' }))}><Icone nome="saque" t={28} /><span>Enterrar</span><Preco item="enterrar" mao={eu.mao} /></button>
@@ -947,7 +964,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           : <button type="button" className="forte" onClick={() => agir({ tipo: 'passar' })}>Encerrar turno{sobra > 0 && <small>({sobra === 1 ? 'sobra 1 movimento' : `sobram ${sobra} movimentos`})</small>}</button>)}
       </section>
 
-      {minha && s.pendente && !acont && <Resposta key={s.seq} s={s} eu={eu} agir={agir} />}
+      {minha && s.pendente && quieto && <Resposta key={s.seq} s={s} eu={eu} agir={agir} />}
       {janela?.tipo === 'ataque' && navio && alvos.some((a) => a.navio === janela.alvo.navio && a.ilha === janela.alvo.ilha) && <JanelaAtaque s={s} navio={navio.id} alvo={janela.alvo} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'troca' && <JanelaTroca s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'banco' && <JanelaBanco s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
@@ -963,7 +980,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
               return (
                 <li key={j.id}><Rosto n={j.avatar} cor={COR[j.cor]} t={52} /><b>{j.id === euId ? 'Você' : j.nome}</b><strong>{t}<small> de {s.meta}</small></strong>
                   <Regua n={t} de={s.meta} cor={COR[j.cor]} />
-                  <span className="parcelas"><Parcela icone="navio" n={n}>de navios</Parcela>+<Parcela icone="ilha" n={t - n - j.saque}>de ilhas</Parcela>+<Parcela icone="saque" n={j.saque}>de Saque</Parcela></span>
+                  <span className="parcelas"><Parcela icone="navio" n={n}>{n === 1 ? 'navio' : 'navios'}</Parcela>+<Parcela icone="ilha" n={t - n - j.saque}>das ilhas</Parcela>+<Parcela icone="saque" n={j.saque}>Saque</Parcela></span>
                   <small>{s.equipes > 0 && `Com a equipe: ${pontosDoLado(s, j.id)}. `}{j.id === euId ? `Faltam ${Math.max(0, s.meta - pontosDoLado(s, j.id))}.` : `Tem ${nCartas(cartasDe(j))} na mão.`}</small></li>
               );
             })}
@@ -991,7 +1008,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         </Janela>
       )}
       {filme && <Cinema nome={filme} aoFim={fimDoFilme} />}
-      {s.fim && !acont && !assistindo && !filme && (
+      {s.fim && quieto && !assistindo && !filme && (
         <Janela titulo={venci ? 'Vitória!' : 'Fim de partida'} className={`larga fim ${venci ? 'venceu' : 'perdeu'}`}>
           <div className="desfecho">
             <Cartaz n={jogador(s, s.fim.vencedores[0]).avatar} nome={s.fim.vencedores.map((id) => jogador(s, id).nome).join(' e ')} premio={`${pontosDoLado(s, s.fim.vencedores[0])} pontos`} />

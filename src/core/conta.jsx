@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Carregando } from '../game/pecas.jsx';
 import { Vazio } from '../game/visuais.jsx';
+import { guardarVisual } from './aparelho.js';
 import { conectar } from './firebase.js';
 import { tituloDe } from './titulos.js';
 
@@ -57,11 +58,15 @@ export function ProvedorConta({ children }) {
     esqueci: com((email) => fb.A.sendPasswordResetEmail(fb.auth, email)),
     confirmarEmail: com(() => fb.A.sendEmailVerification(fb.auth.currentUser)),
     sair: com(() => fb.A.signOut(fb.auth)),
-    salvarPerfil: async ({ nome, avatar, lema }) => {
+    /** Com `visual`, o navio e o dado vão junto: esses só o servidor grava, porque vela e bandeira dependem das conquistas. */
+    salvarPerfil: async ({ nome, avatar, lema, visual }) => {
       const ref = fb.F.doc(fb.db, 'perfis', pessoa.uid);
       const dados = { nome, nomeBusca: nome.toLowerCase(), avatar, lema };
       if (perfil) await fb.F.updateDoc(ref, dados);
       else await fb.F.setDoc(ref, { ...dados, criadoEm: fb.F.serverTimestamp() });
+      if (!visual) return;
+      if (JSON.stringify(visual) !== JSON.stringify(perfil?.visual)) await fb.partida({ op: 'visual', ...visual });
+      guardarVisual({ avatar, visual });
     },
   }), [fb, pessoa, perfil, nivel, config, com]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;

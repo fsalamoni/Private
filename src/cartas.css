@@ -12,7 +12,7 @@
 .c-folha > i { font-size: .875rem; line-height: 1.15; color: var(--c-tinta2); text-wrap: balance; padding: 2px 8px 8px; }
 /* a arte fica com toda a altura que o texto não usa: o corpo nunca tem vazio */
 .c-arte { display: block; position: relative; flex: 1 0 72cqw; overflow: hidden; background: var(--c-tipo); }
-.c-arte > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.c-arte > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; } .c-arte > img { object-position: 50% 50%; }
 .c-tom { position: absolute; top: 12px; left: 20px; padding: 3px 12px 3px 28px; font-size: .875rem; font-weight: 700; font-style: normal; line-height: 1.25; color: #fff; background: var(--c-tipo); border: 2px solid var(--c-k); }
 .c-selo { position: absolute; top: -13px; left: -13px; width: 56px; height: 56px; }
 
@@ -27,7 +27,7 @@
 .c-ponto .c-folha > strong { color: var(--c-tinta); }
 .c-ponto .c-efeito { text-align: left; font-size: 1.1875rem; padding: 10px 88px 12px 8px; text-wrap: wrap; } .c-ponto .c-efeito small { display: block; font-weight: 400; font-size: .9375rem; color: inherit; }
 .c-um { position: absolute; top: -18px; left: -18px; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 2.5rem; line-height: 1; background: var(--c-latao); border: 3px solid var(--c-k); box-shadow: inset 0 0 0 4px #ffe08a, 0 4px 0 var(--c-k); }
-.c-lacre { position: absolute; right: -10px; bottom: -14px; width: 104px; rotate: -8deg; }
+.c-lacre { position: absolute; right: -12px; bottom: -16px; width: 90px; rotate: -8deg; }
 
 /* Missão: ordem em papel, sem moldura graduada, com a tarja de segredo */
 .c-missao { --c-tipo: var(--c-tinta); }
@@ -40,6 +40,8 @@
 .c-evento { --c-tipo: #27566b; --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23a9d3dc' d='M0 0h36v36H0z'/%3E%3Cg fill='%23231b2c'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); width: var(--c-larg, 320px); }
 .c-evento .c-folha { position: relative; min-height: 80cqw; justify-content: flex-end; } .c-evento .c-arte { position: absolute; inset: 0; }
 .c-evento .c-tom { top: 0; left: 0; padding: 3px 10px; border-width: 0 2px 2px 0; font-size: .8125rem; }
+/* ilustração inteira à vista: a placa fica embaixo dela, não por cima */
+.c-evento .c-arte:has(> img) { position: relative; inset: auto; flex: 1 0 60cqw; } .c-evento .c-arte:has(> img) ~ .c-placa { margin-top: -8px; }
 .c-placa { position: relative; margin: 40cqw 6px 6px; padding: 7px 10px 8px; text-align: left; background: var(--c-papel2); border: 2px solid var(--c-k); } .c-placa > strong { display: block; font-size: min(7.500cqw, 1.5rem); } .c-placa .c-efeito { display: block; padding: 2px 0 0; font-weight: 400; text-wrap: pretty; }
 
 .c-verso { --c-tipo: #173e4b; --c-moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath fill='%23081d25' d='M0 0h36v36H0z'/%3E%3Cg fill='%23dca93f'%3E%3Cg transform='rotate(0 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(90 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(180 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3Cg transform='rotate(270 18 18)'%3E%3Crect x='9' y='2' width='9' height='5'/%3E%3Cpath d='M4.500 1.800L7.200 4.500 4.500 7.200 1.800 4.500z'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M8.400 8.400h19.200v19.200H8.400z' fill='none' stroke='%232b1a14' stroke-width='1.200'/%3E%3C/svg%3E"); } .c-verso .c-folha { height: 140cqw; background: var(--c-tipo); } .c-verso .c-folha > svg { flex: 1; min-height: 0; width: 100%; }

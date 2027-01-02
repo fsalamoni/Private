@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAcao, useAmigos } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
-import { CONQUISTAS, conquistasDe } from '../engine/premios.js';
+import { CONQUISTAS, conquistasDe, DADOS } from '../engine/premios.js';
+import '../aparencia.css';
 import { Carregando, Janela, Regua } from '../game/pecas.jsx';
-import { Bandeira, Cartaz, Cera, Vazio } from '../game/visuais.jsx';
+import { NAVIOS } from '../game/navios.js';
+import { AmostraDado, Bandeira, Cartaz, Cera, NavioFigura, Vazio } from '../game/visuais.jsx';
 
 const MOTIVOS = ['Ofendeu alguém na conversa', 'Nome ou lema impróprio', 'Abandona partidas de propósito', 'Combina resultado com outra pessoa'];
 
@@ -87,6 +89,7 @@ function Tela({ id }) {
           <button type="button" onClick={() => setDenunciando(true)}>Denunciar</button>
         </div>
       )}
+      {p.visual?.casco != null && <section className="ancorado"><NavioFigura casco={p.visual.casco} /><div><small>Navega com</small><b>{NAVIOS[p.visual.casco]?.nome}</b>{DADOS[p.visual.dado] && <p><AmostraDado dado={p.visual.dado} t={34} /> Dado {DADOS[p.visual.dado].nome}</p>}</div></section>}
       <h2>Números</h2>
       <Numeros p={p} />
       <h2>Conquistas</h2>

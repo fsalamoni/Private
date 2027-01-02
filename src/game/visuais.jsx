@@ -2,6 +2,7 @@
 import { CAPITAES } from '../engine/extras.js';
 import { BANDEIRAS, DADOS, VELAS, VISUAL_PADRAO } from '../engine/premios.js';
 import { fotoDado, PAPEIS } from './dados.js';
+import { NAVIOS } from './navios.js';
 import { PERSONAGENS } from './personagens.js';
 import { Rosa, Traco } from './pecas.jsx';
 import '../cartas.css';
@@ -49,11 +50,15 @@ export const Amostra = ({ visual, cor = '#e0483e', t = 88 }) => {
 
 // ------------------------------------------------------------ figuras
 
+const PASTA = globalThis.VIDEOS ? '' : import.meta.env.BASE_URL; // a demonstração em arquivo único leva as pastas de figuras ao lado dela
+
+/** A figura de um dos oito navios, pelo número do casco. */
+export const NavioFigura = ({ casco = 0 }) => <img className="navio-figura" src={`${PASTA}navios/${NAVIOS[casco].arquivo}.webp`} alt="" decoding="async" width="300" height="300" />;
+
 /** Cabeça e ombros, sem moldura. O tamanho vem do CSS; quem usa pode deixar o chapéu passar do topo da linha. */
 export const Busto = ({ n = 0, className = '' }) => (
   <span className={`busto ${className}`}>
-    {/* a demonstração em arquivo único leva a pasta de figuras ao lado dela */}
-    <img src={`${globalThis.VIDEOS ? '' : import.meta.env.BASE_URL}personagens/${PERSONAGENS[(n || 0) % PERSONAGENS.length]}.webp`} alt="" loading="lazy" width="336" height="488" />
+    <img src={`${PASTA}personagens/${PERSONAGENS[(n || 0) % PERSONAGENS.length]}.webp`} alt="" loading="lazy" width="336" height="488" />
   </span>
 );
 

@@ -30,8 +30,8 @@ const CAPITULOS = {
 };
 const Capitulo = ({ id, children }) => <section id={`regra-${id}`}><h2><Traco nome={CAPITULOS[id][1]} t={30} />{CAPITULOS[id][0]}</h2>{children}</section>;
 /** A conta de um lado da batalha em desenho. O texto ao lado já diz o mesmo, por isso o leitor de tela pula. */
-const Lado = ({ quem, n, cor, soma, peca, venceu }) => (
-  <span className={venceu ? 'venceu' : ''}><small>{quem}</small><Dado n={n} cor={cor} /><b>+</b>{Array.from({ length: soma }, (_, i) => <span key={i}>{peca}</span>)}<b>= {n + soma}</b></span>
+const Lado = ({ quem, n, pele, soma, peca, venceu }) => (
+  <span className={venceu ? 'venceu' : ''}><small>{quem}</small><Dado n={n} pele={pele} /><b>+</b>{Array.from({ length: soma }, (_, i) => <span key={i}>{peca}</span>)}<b>= {n + soma}</b></span>
 );
 const Duelo = ({ children }) => <span className="duelo" aria-hidden="true">{children}</span>;
 
@@ -105,9 +105,9 @@ export default function Regras({ embutida }) {
       <p>Na partida padrão só três coisas somam em um dado, e as três vêm do manual.</p>
       <ul>
         <li><b>Canhão: 1 a mais por canhão, no ataque e na defesa.</b> <Manual p="7 e 8" /> Seu navio tem 2 canhões e você tira 4: <b>4 + 2 canhões = 6</b>. O navio rival tem 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. Deu empate, e empate é do atacante: você vence.
-          <Duelo><Lado quem="Você ataca" n={4} cor="#a1232b" soma={2} peca={<Icone nome="canhao" t={30} />} venceu /><Lado quem="Rival" n={5} cor="#274f78" soma={1} peca={<Icone nome="canhao" t={30} />} /></Duelo></li>
+          <Duelo><Lado quem="Você ataca" n={4} pele="sangue" soma={2} peca={<Icone nome="canhao" t={30} />} venceu /><Lado quem="Rival" n={5} pele="obsidiana" soma={1} peca={<Icone nome="canhao" t={30} />} /></Duelo></li>
         <li><b>Caveira: 1 a mais por caveira, na defesa da ilha.</b> <Manual p="8" /> Você ataca uma ilha de 3 caveiras com 1 canhão e tira 5: <b>5 + 1 canhão = 6</b>. A ilha tira 4: <b>4 + 3 caveiras = 7</b>. A ilha vence e seu navio perde 1 vida.
-          <Duelo><Lado quem="Você ataca" n={5} cor="#a1232b" soma={1} peca={<Icone nome="canhao" t={30} />} /><Lado quem="Ilha" n={4} cor="#1f6157" soma={3} peca={<Caveira />} venceu /></Duelo></li>
+          <Duelo><Lado quem="Você ataca" n={5} pele="sangue" soma={1} peca={<Icone nome="canhao" t={30} />} /><Lado quem="Ilha" n={4} pele="obsidiana" soma={3} peca={<Caveira />} venceu /></Duelo></li>
         <li><b>Mastro: 1 casa a mais por mastro, só para aquele navio.</b> <Manual p="6 e 7" /> Você tira 3 no dado de navegação e tem dois navios, um deles com 2 mastros. As 3 casas do dado são divididas entre os dois como você quiser, e o navio com mastros anda mais 2, que só ele pode usar.</li>
         <li><b>Empate é do atacante.</b> <Manual p="8" /> Por isso atacar com os mesmos bônus dá 58,3% de chance, e não 50%.</li>
         <li><b>Dado de navegação 1.</b> <Manual p="5" /> A Tempestade muda de lugar e você joga com 1 casa, mais os mastros.</li>

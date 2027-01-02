@@ -9,7 +9,7 @@ import './instalar.js';
 const PRINCIPAIS = [['/nova', 'Jogar', 'navio'], ['/campanha', 'Campanha', 'rota'], ['/salas', 'Salas', 'bandeira'], ['/torneios', 'Torneios', 'sabres'], ['/ranking', 'Ranking', 'coroa'], ['/amigos', 'Amigos', 'tripulacao']];
 const GRUPOS = {
   Jogar: [['/nova', 'Partida no aparelho', 'Contra a IA ou em turma', 'navio'], ['/campanha', 'Campanha', 'Oito capítulos contra a IA', 'rota'], ['/salas', 'Salas online', 'Com amigos ou desconhecidos', 'bandeira'], ['/torneios', 'Torneios', 'Mata-mata de 3 a 32 capitães', 'sabres']],
-  'Seu capitão': [['/perfil', 'Perfil', 'Nome, números e partidas', 'chapeu'], ['/conquistas', 'Conquistas', 'Velas e bandeiras do navio', 'medalha'], ['/ranking', 'Ranking', 'A temporada do mês', 'coroa'], ['/amigos', 'Amigos', 'Quem joga com você', 'tripulacao']],
+  'Seu capitão': [['/conquistas?visual=1', 'Seu visual', 'Capitão, navio e dado', 'navio'], ['/perfil', 'Perfil', 'Nome, números e partidas', 'chapeu'], ['/conquistas', 'Conquistas', 'Lacres, velas e bandeiras', 'medalha'], ['/ranking', 'Ranking', 'A temporada do mês', 'coroa'], ['/amigos', 'Amigos', 'Quem joga com você', 'tripulacao']],
   Aprender: [['/tutorial', 'Tutorial', 'Uma partida guiada, lição por lição', 'luneta'], ['/regras', 'Regras', 'O manual completo', 'livro'], ['/imprimir', 'Tabuleiro', 'Imprima e jogue na mesa', 'dado']],
   'Do seu jeito': [['/editor', 'Criar mapa', 'Desenhe seu próprio mar', 'pena'], ['/ajustes', 'Ajustes', 'Som, letra, cores e avisos', 'bussola']],
 };

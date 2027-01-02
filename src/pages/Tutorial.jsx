@@ -1,11 +1,11 @@
 /** Tutorial guiado: a mesa de verdade com uma lição por vez no alto. O roteiro está em game/tutorial.js. */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { lembrar, visualLocal } from '../core/aparelho.js';
+import { lembrar, rostoLocal, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { Figura } from '../game/capa.jsx';
 import { visao } from '../engine/engine.js';
-import { adotar, PAUSA } from '../game/local.js';
+import { adotar, cadaUmSeuNavio, PAUSA } from '../game/local.js';
 import Mesa from '../game/Mesa.jsx';
 import { Regua } from '../game/pecas.jsx';
 import { cenaInicial, configTutorial, EU, jogarLicao, jogarRival, PASSOS, vezDoRival } from '../game/tutorial.js';
@@ -15,8 +15,8 @@ const espera = (ms) => new Promise((r) => { setTimeout(r, ms); });
 export default function Tutorial() {
   const ir = useNavigate();
   const { perfil } = useConta();
-  const [capitao] = useState(() => ({ ...(perfil && { nome: perfil.nome, avatar: perfil.avatar }), visual: visualLocal() }));
-  const [s, setS] = useState(() => cenaInicial(capitao));
+  const [capitao] = useState(() => ({ ...(perfil && { nome: perfil.nome }), avatar: perfil?.avatar ?? rostoLocal(), visual: visualLocal() }));
+  const [s, setS] = useState(() => { const c = cenaInicial(capitao); return { ...c, jogadores: cadaUmSeuNavio(c.jogadores) }; });
   const [i, setI] = useState(0);
   const titulo = useRef(null);
   const passo = PASSOS[i];
@@ -55,7 +55,7 @@ export default function Tutorial() {
     } finally { andando.current = false; }
   };
 
-  const continuar = () => { const { licao, ...resto } = s; adotar(resto, configTutorial(capitao)); ir('/partida'); };
+  const continuar = () => { const { licao, ...resto } = s; const c = configTutorial(capitao); adotar(resto, { ...c, jogadores: cadaUmSeuNavio(c.jogadores) }); ir('/partida'); };
 
   return (
     <div className="com-guia" data-brilho={feita ? undefined : passo.brilho}>

@@ -4,13 +4,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { MAPAS, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
-import { visualLocal } from '../core/aparelho.js';
-import { capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { feitosLocais, guardarVisual, rostoLocal, visualLocal } from '../core/aparelho.js';
+import { cadaUmSeuNavio, capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
+import { JanelaAparencia, Pertences } from '../game/aparencia.jsx';
 import { NovasConquistas } from '../game/visuais.jsx';
 import Mesa from '../game/Mesa.jsx';
 import { CartaMar, Figura, Silhueta } from '../game/capa.jsx';
 import { Arte } from '../game/cartas.jsx';
-import { Janela, NOME_ROSTO, QTD_ROSTOS, Traco } from '../game/pecas.jsx';
+import { Janela, QTD_ROSTOS, Traco } from '../game/pecas.jsx';
 import { concluir } from '../game/campanha.js';
 import { EscolhaCapitao, meusMapas, resumoVariedade, SorteiaNome } from '../game/Variedade.jsx';
 import { nomesPiratas } from '../engine/nomes.js';
@@ -124,18 +125,19 @@ export function Nova() {
       ...(meu ? { meu: Number(q.get('mapa')), desenho: meu.linhas, mapa: meu.clima } : { meu: null, desenho: null, mapa: 'classico' }),
     };
   });
-  const [lugares, setLugares] = useState(() => [
-    { nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, tipo: 'gente' },
-    ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: 'gente' } : { nome, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: '2' })),
-  ]);
-  const [trocando, setTrocando] = useState(null); // lugar que está escolhendo retrato
+  const eu = perfil?.avatar ?? rostoLocal();
+  const [lugares, setLugares] = useState(() => cadaUmSeuNavio([
+    { nome: perfil?.nome || 'Você', avatar: eu, tipo: 'gente', visual: visualLocal() },
+    ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: (eu + i + 1) % QTD_ROSTOS, tipo: 'gente' } : { nome, avatar: (eu + i + 1) % QTD_ROSTOS, tipo: '2' })),
+  ]));
+  const [trocando, setTrocando] = useState(null); // lugar que está escolhendo capitão, navio e dado
   const [erro, setErro] = useState('');
   const [salva] = useState(partidaSalva);
   const muda = (i, x) => setLugares(lugares.map((l, k) => (k === i ? { ...l, ...x } : l)));
   const jogar = (e) => {
     e.preventDefault();
     const js = lugares.slice(0, v.vagas).map((l, i) => ({
-      id: `j${i}`, ...(i === 0 && l.tipo === 'gente' && { visual: visualLocal() }), nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
+      id: `j${i}`, visual: l.visual, nome: l.nome.trim().slice(0, 24) || `Capitão ${i + 1}`, avatar: l.avatar, cor: CORES[i].id, ia: l.tipo !== 'gente', nivel: Number(l.tipo) || 2, capitao: l.capitao || undefined,
     }));
     if (js.every((j) => j.ia)) { setErro('Deixe pelo menos um lugar para uma pessoa.'); return; }
     const { mapa, desenho, tamanho, capitaes, eventos, missoes } = v;
@@ -153,7 +155,7 @@ export function Nova() {
             <ol className="convoca">
               {lugares.slice(0, v.vagas).map((l, i) => (
                 <li key={i} style={{ '--cor': CORES[i].hex }}>
-                  <button type="button" className="limpo retrato" aria-label={`Trocar o rosto de ${l.nome}`} onClick={() => setTrocando(i)}><Figura n={l.avatar} /><span aria-hidden="true">Trocar</span></button>
+                  <button type="button" className="limpo retrato" aria-label={`Trocar capitão, navio e dado de ${l.nome}`} onClick={() => setTrocando(i)}><Pertences visual={l.visual} /><Figura n={l.avatar} /><span aria-hidden="true">Trocar</span></button>
                   {MODOS[v.modo].equipes > 0 && <b className="equipe">Equipe {(i % MODOS[v.modo].equipes) + 1}</b>}
                   <span className="com-dado"><input aria-label={`Nome do capitão ${i + 1}`} value={l.nome} maxLength={24} onChange={(e) => muda(i, { nome: e.target.value })} /><SorteiaNome de={`o capitão ${i + 1}`} mudar={(nome) => muda(i, { nome })} /></span>
                   <select aria-label={`Quem controla ${l.nome}`} value={l.tipo} onChange={(e) => muda(i, { tipo: e.target.value })}>
@@ -174,11 +176,8 @@ export function Nova() {
       </form>
       <p className="nota">Quer outro mar? <Link to="/editor">Desenhe seu mapa</Link> ou siga a <Link to="/campanha">campanha</Link>.</p>
       {trocando != null && (
-        <Janela titulo="Quem vai no leme?" className="larga" fechar={() => setTrocando(null)}>
-          <div className="elenco" role="radiogroup" aria-label="Retrato">{NOME_ROSTO.map((nome, n) => (
-            <button key={nome} type="button" role="radio" aria-checked={lugares[trocando].avatar === n} onClick={() => { muda(trocando, { avatar: n }); setTrocando(null); }}><Figura n={n} /><b>{nome}</b></button>
-          ))}</div>
-        </Janela>
+        <JanelaAparencia titulo={lugares[trocando].nome === 'Você' ? 'Seu visual' : lugares[trocando].nome.trim() || `Capitão ${trocando + 1}`} avatar={lugares[trocando].avatar} visual={lugares[trocando].visual} feitos={feitosLocais()} cor={CORES[trocando].hex} lugar={trocando}
+          salvar={(x) => { muda(trocando, x); if (trocando === 0 && lugares[0].tipo === 'gente') guardarVisual(x); }} fechar={() => setTrocando(null)} />
       )}
     </main>
   );

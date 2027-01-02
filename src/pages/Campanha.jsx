@@ -1,13 +1,14 @@
 /** Campanha contra a IA: a rota dos oito capítulos, desenhada numa carta náutica. */
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { rostoLocal, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
 import { CAPITAES, MAPAS } from '../engine/extras.js';
 import { CAPITULOS, capitulosVencidos, configDe } from '../game/campanha.js';
 import { CartaMar, Figura, Ilha } from '../game/capa.jsx';
 import { Lacre } from '../game/cartas.jsx';
-import { comecar } from '../game/local.js';
+import { cadaUmSeuNavio, comecar } from '../game/local.js';
 import { Icone, Rosa, Rosto } from '../game/pecas.jsx';
 import { querCalma } from '../game/som.js';
 import { EscolhaCapitao } from '../game/Variedade.jsx';
@@ -20,6 +21,7 @@ const TRECHOS = PONTOS.slice(1).map(([x, y], i) => { const [a, b] = PONTOS[i]; r
 export default function Campanha() {
   const ir = useNavigate();
   const { perfil } = useConta();
+  const avatar = perfil?.avatar ?? rostoLocal();
   const vencidos = capitulosVencidos();
   const [k, setK] = useState(Math.min(vencidos, CAPITULOS.length - 1));
   const [capitao, setCapitao] = useState('');
@@ -31,7 +33,10 @@ export default function Campanha() {
     if (matchMedia('(max-width: 900px)').matches) ficha.current.scrollIntoView({ behavior: querCalma() ? 'auto' : 'smooth', block: 'start' });
   };
   const zarpar = () => {
-    try { comecar(configDe(k, { nome: perfil?.nome, avatar: perfil?.avatar, capitao }), k); ir('/partida'); } catch (e) { setErro(e.message); }
+    try {
+      const c = configDe(k, { nome: perfil?.nome, avatar, capitao });
+      comecar({ ...c, jogadores: cadaUmSeuNavio(c.jogadores.map((j) => (j.ia ? j : { ...j, visual: visualLocal() }))) }, k); ir('/partida');
+    } catch (e) { setErro(e.message); }
   };
   const c = CAPITULOS[k];
   const estado = (n) => (n < vencidos ? 'vencido' : n === vencidos ? 'aberto' : 'trancado');
@@ -57,13 +62,13 @@ export default function Campanha() {
           ))}</ol>
         </div>
         <section className="capitulo folha graduada" ref={ficha} aria-live="polite">
-          <div className="vista-mar"><CartaMar tema={c.mapa} /><div aria-hidden="true">{c.rivais.map((r, i) => <Figura key={r.nome} n={(perfil?.avatar || 0) + i + 1} />)}</div></div>
+          <div className="vista-mar"><CartaMar tema={c.mapa} /><div aria-hidden="true">{c.rivais.map((r, i) => <Figura key={r.nome} n={avatar + i + 1} />)}</div></div>
           <div className="texto">
             <small>Capítulo {k + 1}{estado(k) === 'vencido' ? ', vencido' : ''}</small>
             <h2>{c.titulo}</h2>
             <p className="etiquetas-rota"><span className="etiqueta">{MAPAS[c.mapa].nome}</span>{c.modo && <span className="etiqueta rival">{MODOS[c.modo].nome}</span>}<span className="etiqueta">até {c.meta} pontos</span>{extras.map((x) => <span key={x} className="etiqueta boa">{x}</span>)}</p>
             <ul className="rivais">{c.rivais.map((r, i) => (
-              <li key={r.nome + i}><Rosto n={(perfil?.avatar || 0) + i + 1} cor={CORES[i + 1].hex} t={46} /><div><b>{r.nome}{r.capitao && `, ${CAPITAES[r.capitao].titulo}`}</b><small>{c.modo && i === 1 ? 'Aliado, ' : ''}IA {NIVEIS[r.nivel]}{r.capitao && `. ${CAPITAES[r.capitao].poder}`}</small></div></li>
+              <li key={r.nome + i}><Rosto n={avatar + i + 1} cor={CORES[i + 1].hex} t={46} /><div><b>{r.nome}{r.capitao && `, ${CAPITAES[r.capitao].titulo}`}</b><small>{c.modo && i === 1 ? 'Aliado, ' : ''}IA {NIVEIS[r.nivel]}{r.capitao && `. ${CAPITAES[r.capitao].poder}`}</small></div></li>
             ))}</ul>
             <p className="historia">{c.historia}</p>
             {erro && <p className="aviso" role="alert">{erro}</p>}

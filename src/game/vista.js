@@ -133,6 +133,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     // as cores do tema vêm de variáveis herdadas da página; a foto é um documento à parte e precisa delas
     const vivo = getComputedStyle(svg);
     for (const p of vivo) if (p.startsWith('--')) copiaSvg.style.setProperty(p, vivo.getPropertyValue(p));
+    copiaSvg.style.background = 'none'; // na foto o SVG é o :root, e o fundo da página taparia o relevo e a água
     copiaSvg.style.color = vivo.color; copiaSvg.style.fontFamily = vivo.fontFamily;
     const texto = new XMLSerializer().serializeToString(copiaSvg);
     if (texto === ultimo) return;

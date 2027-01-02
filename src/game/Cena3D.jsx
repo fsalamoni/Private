@@ -216,6 +216,11 @@ function criarCena(canvas, aoMata, aoCasa) {
   const focar = (...a) => { if (!semCena) vista.focar(...a); };
   // Tripulação: os 16 personagens em 3D, com esqueleto. Enquanto o modelo baixa (ou se falhar), vale a figura plana dele.
   const texPirata = new Map();
+  // pá simples, nas medidas do modelo (altura 1): cabo ao longo do osso e lâmina na ponta
+  const geoCabo = new CylinderGeometry(0.012, 0.012, 0.42, 6).translate(0, 0.27, 0);
+  const geoLamina = new BoxGeometry(0.1, 0.13, 0.014).translate(0, 0.53, 0);
+  const matCabo = new MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.8 });
+  const matLamina = new MeshStandardMaterial({ color: '#9aa3ad', roughness: 0.5, metalness: 0.5 });
   const ALTO = 14; // altura do pirata na cena; o modelo tem altura 1
   const pirata = (n) => {
     const nome = PERSONAGENS[n % PERSONAGENS.length];
@@ -230,7 +235,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     cartaz.scale.set(9, ALTO, 1);
     cartaz.center.set(0.5, 0); // os pés no ponto
     p.add(cartaz);
-    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false;
+    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false; let mao = null; let pa = null;
     // ponytail: malha leve no aparelho simples e detalhada nos outros; trocar pela distância da câmera se pesar
     pessoa(nome, qualidade < 1).then((glb) => {
       if (fora) return;
@@ -238,6 +243,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       corpo.scale.setScalar(ALTO);
       p.remove(cartaz); cartaz.material.dispose();
       p.add(corpo);
+      mao = corpo.getObjectByName('antebraco_d');
       mixer = new AnimationMixer(corpo);
       acoes = Object.fromEntries(glb.animations.map((a) => [a.name, mixer.clipAction(a)]));
       p.posar(pose, passo);
@@ -247,6 +253,9 @@ function criarCena(canvas, aoMata, aoCasa) {
       pose = qual; passo = ritmo;
       const a = acoes[qual];
       if (!a) return;
+      // a pá só existe enquanto cava, presa ao antebraço; sabre e colher fazem parte da malha e não dá para esconder
+      if (qual === 'cavar' && mao && !pa) { pa = new Group().add(new Mesh(geoCabo, matCabo), new Mesh(geoLamina, matLamina)); mao.add(pa); }
+      if (pa) pa.visible = qual === 'cavar';
       mixer.stopAllAction();
       if (qual === 'pular' || qual === 'cair') { a.setLoop(LoopOnce); a.clampWhenFinished = true; }
       a.timeScale = ritmo;
@@ -261,16 +270,17 @@ function criarCena(canvas, aoMata, aoCasa) {
     return p;
   };
   /** Pirata que aparece numa casa, comemora por `seg` segundos e some. */
-  function figurante(x, z, n, seg = 2.6) {
+  function figurante(x, z, n, seg = 2.6, cava = null) {
     if (parada()) return;
     const p = pirata(n);
     p.position.set(x, 3, z);
-    p.rotation.y = (Math.random() - 0.5) * 0.8;
-    p.posar('comemorar');
+    p.rotation.y = cava ? Math.atan2(cava[0] - x, cava[1] - z) : (Math.random() - 0.5) * 0.8; // quem cava olha para o buraco
+    p.posar(cava ? 'cavar' : 'comemorar');
     cena.add(p);
-    let t = 0; const fase = Math.random() * 3;
+    let t = 0; const fase = Math.random() * 3; let cavando = !!cava;
     vivos.push((dt) => {
       t += dt;
+      if (cavando && t > 1.5) { cavando = false; p.posar('comemorar'); }
       p.viver(dt, Math.min(t * 5, (seg - t) * 4), Math.sin((t + fase) * 7) * 0.12);
       if (t < seg) return true;
       p.sair();
@@ -517,11 +527,20 @@ function criarCena(canvas, aoMata, aoCasa) {
     } else if (d.tipo === 'tesouro') {
       const sumiu = antes.xs.find((x, i) => s.xs[i] !== x) ?? antes.xs[0];
       if (sumiu == null) return;
-      const [x, z] = chao(sumiu);
+      let [x, z] = chao(sumiu);
+      const nav = s.casas[sumiu] < 0 && maisPerto(d.quem, [x, z]);
+      if (nav) { // X no mar: o navio está em cima dele, então o baú sobe ao lado do costado, do lado de dentro do mapa, e as velas abrem a vista
+        const ry = nav.modelo.raiz.rotation.y;
+        const [mx, mz] = chao(s.casas.length - 1).map((v) => v / 2);
+        const bordo = (Math.sin(ry) * (mx - x) + Math.cos(ry) * (mz - z) < 0 ? -0.8 : 0.8) * U;
+        x += Math.sin(ry) * bordo; z += Math.cos(ry) * bordo;
+        let tv = 0;
+        vivos.push((dt) => { tv += dt; const op = tv < 3.8 && navios.get(nav.id) === nav ? 1 - 0.72 * Math.min(1, tv / 0.4, (3.8 - tv) / 0.4) : 1; nav.modelo.velar(op); return op < 1 || tv < 0.1; });
+      }
       bau(x, z, TESOUROS.find((t) => t.id === d.carta)?.tom);
-      focar(x, z, 3.4, 0.24);
+      focar(x, z, 3.8, 0.16);
       const quem = Math.floor(Math.random() * PERSONAGENS.length); // dois piratas ao lado do baú
-      figurante(x - 9, z + 3, quem, 3.2); figurante(x + 9, z + 3, quem + 5, 3.2);
+      figurante(x - 9, z + 3, quem, 3.8, [x, z]); figurante(x + 9, z + 3, quem + 5, 3.8, [x, z]);
     } else if (d.tipo === 'conquista' && d.ilha != null) {
       const [x, z] = chao(s.ilhas[d.ilha].casas[0]);
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;

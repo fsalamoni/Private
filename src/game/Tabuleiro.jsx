@@ -203,7 +203,7 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
       <path d={[...Array(Math.round(W / U) - 1).keys()].map((i) => `M${(i + 1) * U} 0V${H}`).join('') + [...Array(Math.round(H / U) - 1).keys()].map((i) => `M0 ${(i + 1) * U}H${W}`).join('')}
         stroke="#d5f1f5" strokeOpacity=".1" fill="none" />
       <Terra s={s} deitado={deitado} semMata={tresD && mata} />
-      <Tema s={s} eu={eu} p={p} u={U} />
+      <Tema s={s} eu={eu} p={p} u={U} semMata={tresD && mata} />
 
       {s.ilhas.filter((i) => i.tipo === 'recurso').map((i) => {
         const [x, y] = p(i.casas[0]);

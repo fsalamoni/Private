@@ -5,7 +5,8 @@ import test from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { abrir, copia } from '../src/game/modelos.js';
 
-const TETO_KB = { navio: 350, 'navio-mapa': 200, ilhas: 400, pecas: 180, cenario: 450 };
+globalThis.self ??= globalThis; // o leitor de figuras do three.js procura a janela do navegador
+const TETO_KB = { navio: 350, 'navio-mapa': 200, ilhas: 650, pecas: 180, cenario: 450 };
 for (const [nome, teto] of Object.entries(TETO_KB)) {
   const b = await readFile(new URL(`../public/modelos/${nome}.glb.gz`, import.meta.url));
   test(`${nome} cabe em ${teto} KB`, () => assert.ok(b.length < teto * 1024, `${Math.round(b.length / 1024)} KB`));
@@ -32,7 +33,8 @@ test('navios têm as peças que a cena liga e desliga', () => {
 test('ilhas e peças existem, apoiam no chão e cabem na casa', () => {
   const grandes = { vulcao: 62, caveira: 40 };
   for (const nome of ['palmeira_a', 'palmeira_b', 'arbusto', 'pedra_a', 'pedra_b', 'pinheiro_neve', 'forte', 'cais', 'mercado', 'cabana', 'farol',
-    'vulcao', 'iceberg_a', 'iceberg_b', 'destrocos', 'bau', 'ouro', 'x_marca', 'bala', 'barril', 'rum', 'madeira', 'ferro', 'ancora', 'caveira']) {
+    'vulcao', 'iceberg_a', 'iceberg_b', 'destrocos', 'bau', 'ouro', 'x_marca', 'bala', 'barril', 'rum', 'madeira', 'ferro', 'ancora', 'caveira',
+    'moita', 'capim', 'samambaia', 'bananeira', 'pedrinha']) {
     const c = new Box3().setFromObject(copia(nome));
     assert.ok(Math.max(c.max.x - c.min.x, c.max.z - c.min.z) <= (grandes[nome] || 40), `${nome} passa da casa`);
     assert.ok(c.min.y > -3 && c.min.y < 2, `${nome} começa em ${c.min.y}`);

@@ -86,6 +86,15 @@ Para mudar um modelo, edite o script e gere de novo (Blender 5; usa a placa de v
 blender --background --factory-startup --python scripts/modelos/gerar.py -- navio-mapa --ver pasta-das-fotos
 ```
 
+As palmeiras, pedras e plantas das ilhas têm pintura. `mata.py` modela cada folha e esculpe cada pedra, fotografa tudo na placa de vídeo e guarda duas figuras ao lado dele: `mata.webp` (folhas, casca e pedras) e `chao.webp` (o desenho de areia, capim e rocha do terreno). As duas vão dentro de `ilhas.glb.gz`. Ao mudar uma folha ou pedra, pinte de novo e depois gere `ilhas`:
+
+```bash
+blender --background --factory-startup --python scripts/modelos/mata.py
+blender --background --factory-startup --python scripts/modelos/gerar.py -- ilhas
+```
+
+O relevo das ilhas é feito em `src/game/vista.js`, que também espalha capim, samambaias, moitas e pedrinhas, em menor número nos aparelhos simples. O vento que balança as folhas está em `src/game/modelos.js` e para quando a pessoa pede menos movimento.
+
 Sem nome, gera os cinco arquivos: `navio` (abertura), `navio-mapa`, `ilhas`, `pecas` e `cenario` (rosa dos ventos, monstros, recifes, moldura e enfeites da mesa).
 
 O three.js só é baixado quando a mesa ou a abertura abrem. Sem WebGL, ou com o 3D desligado em Ajustes, o mapa usa os navios em SVG. Quem pede menos movimento no sistema começa com o 3D e a abertura desligados.

@@ -13,7 +13,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
 
-MATERIAIS = ('solido', 'pintura', 'vela', 'bandeira', 'luz')
+MATERIAIS = ('solido', 'pintura', 'vela', 'bandeira', 'luz', 'mata')  # `mata` usa as figuras de mata.webp
 
 
 def rgb(hexa):
@@ -25,11 +25,12 @@ def rgb(hexa):
 class Malha:
     def __init__(self, nome, origem=(0, 0, 0), semente=7):
         self.nome, self.origem = nome, Vector(origem)
-        self.v, self.f, self.cor, self.mat, self.liso, self.uv = [], [], [], [], [], []
+        self.v, self.f, self.cor, self.mat, self.liso, self.uv, self.luz = [], [], [], [], [], [], []
         self.acaso = random.Random(semente)
 
-    def _por(self, verts, faces, cor, mat='solido', liso=False, varia=0.0, m=None, uvs=None, fora=None):
-        """Junta uma peça. `cor` é hex ou função(índice da face); `fora` é o ponto de dentro, que orienta as faces."""
+    def _por(self, verts, faces, cor, mat='solido', liso=False, varia=0.0, m=None, uvs=None, fora=None, luz=None):
+        """Junta uma peça. `cor` é hex ou função(índice da face); `fora` é o ponto de dentro, que orienta as faces.
+        `luz(ponto)` troca a direção para onde a superfície olha, para um punhado de folhas clarear como uma copa só."""
         base = len(self.v)
         vs = [(m @ Vector(p)) if m else Vector(p) for p in verts]
         self.v += vs
@@ -48,6 +49,7 @@ class Malha:
             self.mat.append(MATERIAIS.index(mat))
             self.liso.append(liso)
             self.uv.append([uvs[a] for a in f] if uvs else [(0, 0)] * len(f))
+            self.luz.append([luz(vs[a]).normalized() for a in f] if luz else [(0, 0, 0)] * len(f))
 
     def juntar(self, outra, m, tinge=None):
         """Copia outra malha para dentro desta. `tinge` = (cor, quanto) desbota tudo para uma cor e tira a pintura do dono."""
@@ -56,6 +58,7 @@ class Malha:
         self.f += [[base + a for a in f] for f in outra.f]
         self.liso += outra.liso
         self.uv += outra.uv
+        self.luz += [[(m.to_3x3() @ Vector(n)).normalized() for n in f] for f in outra.luz]
         if tinge:
             alvo, k = rgb(tinge[0]), tinge[1]
             luz, pintura = MATERIAIS.index('luz'), MATERIAIS.index('pintura')
@@ -68,7 +71,7 @@ class Malha:
     def cortar(self, z):
         """Tira as faces que ficam inteiras abaixo de z."""
         fica = [i for i, f in enumerate(self.f) if max(self.v[a].z for a in f) > z]
-        for campo in ('f', 'cor', 'mat', 'liso', 'uv'):
+        for campo in ('f', 'cor', 'mat', 'liso', 'uv', 'luz'):
             setattr(self, campo, [getattr(self, campo)[i] for i in fica])
         usados = sorted({a for f in self.f for a in f})
         novo = {a: i for i, a in enumerate(usados)}
@@ -149,14 +152,15 @@ class Malha:
     def objeto(self):
         me = bpy.data.meshes.new(self.nome)
         me.from_pydata([v - self.origem for v in self.v], [], self.f)
-        for m in MATERIAIS:
+        for m in MATERIAIS[:max(self.mat) + 1]:
             me.materials.append(material(m))
         me.polygons.foreach_set('material_index', self.mat)
         me.polygons.foreach_set('use_smooth', self.liso)
         cor = me.color_attributes.new('Cor', 'FLOAT_COLOR', 'CORNER')
         cor.data.foreach_set('color', [x for c, f in zip(self.cor, self.f) for _ in f for x in (*c, 1)])
-        if any(m == MATERIAIS.index('vela') for m in self.mat):
+        if any(MATERIAIS[m] in ('vela', 'mata') for m in self.mat):
             me.uv_layers.new(name='UV').data.foreach_set('uv', [x for u in self.uv for p in u for x in p])
+        if any(any(n) for f in self.luz for n in f): me.normals_split_custom_set([n for f in self.luz for n in f])
         me.validate()
         o = bpy.data.objects.new(self.nome, me)
         o.location = self.origem
@@ -174,7 +178,7 @@ def material(nome):
     if m: return m
     m = bpy.data.materials.new(nome)
     m.use_nodes = True
-    m.use_backface_culling = nome not in ('vela', 'bandeira')
+    m.use_backface_culling = nome not in ('vela', 'bandeira', 'mata')
     nos = m.node_tree
     b = next(n for n in nos.nodes if n.type == 'BSDF_PRINCIPLED')
     b.inputs['Roughness'].default_value = 0.8
@@ -184,6 +188,16 @@ def material(nome):
     a = nos.nodes.new('ShaderNodeVertexColor')
     a.layer_name = 'Cor'
     nos.links.new(a.outputs[0], b.inputs['Base Color'])
+    if nome == 'mata':  # figura × cor da peça, recortada onde é transparente
+        fig = nos.nodes.new('ShaderNodeTexImage')
+        fig.image = bpy.data.images.load(str(Path(__file__).with_name('mata.webp')), check_existing=True)
+        vezes = nos.nodes.new('ShaderNodeMix')
+        vezes.data_type, vezes.blend_type, vezes.inputs[0].default_value = 'RGBA', 'MULTIPLY', 1
+        nos.links.new(fig.outputs[0], vezes.inputs[6]); nos.links.new(a.outputs[0], vezes.inputs[7])
+        nos.links.new(vezes.outputs[2], b.inputs['Base Color'])
+        corte = nos.nodes.new('ShaderNodeMath')
+        corte.operation, corte.inputs[1].default_value = 'GREATER_THAN', 0.4
+        nos.links.new(fig.outputs[1], corte.inputs[0]); nos.links.new(corte.outputs[0], b.inputs['Alpha'])
     return m
 
 
@@ -230,8 +244,10 @@ def sombrear(objs, visiveis=(), alcance=9, piso=0.38, chao=False, amostras=96):
         a, c = [0.0] * n, [0.0] * n
         me.color_attributes['AO'].data.foreach_get('color', a)
         me.color_attributes['Cor'].data.foreach_get('color', c)
+        mata = MATERIAIS.index('mata')  # a figura já traz a sombra entre as folhas
+        pisos = [max(piso, 0.74) if f.material_index == mata else piso for f in me.polygons for _ in f.loop_indices]
         for i in range(0, n, 4):
-            s = piso + (1 - piso) * min(1, a[i] * 1.15)
+            s = pisos[i // 4] + (1 - pisos[i // 4]) * min(1, a[i] * 1.15)
             c[i] *= s; c[i + 1] *= s; c[i + 2] *= s
         me.color_attributes['Cor'].data.foreach_set('color', c)
         me.color_attributes.remove(me.color_attributes['AO'])
@@ -268,7 +284,7 @@ def exportar(objs, caminho, **mais):
         o.hide_render = False
         o.select_set(o in objs)
     bpy.ops.export_scene.gltf(**{**dict(filepath=caminho, export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
-                                        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_animations=False, export_skins=False, export_morph=False), **mais})
+                                        export_vertex_color='ACTIVE', export_image_format='WEBP', export_image_quality=88, export_all_vertex_colors=False, export_animations=False, export_skins=False, export_morph=False), **mais})
     glb = Path(caminho)
     Path(caminho + '.gz').write_bytes(gzip.compress(arredondar(glb.read_bytes()), 9, mtime=0))
     glb.unlink()

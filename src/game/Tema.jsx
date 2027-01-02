@@ -20,19 +20,19 @@ const Gelo = ({ x, y, c }) => (
   </g>
 );
 
-const Vulcao = ({ x, y, k }) => (
+const Vulcao = ({ x, y, k, monte }) => (
   <g transform={`translate(${x} ${y}) scale(${k})`}>
     <circle r="27" fill="url(#lava)" className="brasa" />
-    <path d="M-18 13L-7-9h14l11 22z" fill="#4d3d38" stroke="#201614" strokeWidth="1.5" strokeLinejoin="round" />
+    {monte && <><path d="M-18 13L-7-9h14l11 22z" fill="#4d3d38" stroke="#201614" strokeWidth="1.5" strokeLinejoin="round" />
     <path d="M-18 13L-7-9h5l-6 22z" fill="#6a554d" />
     <path d="M-7-9h14l-2.500 5-3-2.500-2.500 3.500-2-3.500z" fill="#ff7a2e" stroke="#ffd166" strokeWidth=".8" />
-    <path d="M-2-5q-3 8 0 17M3.500-4q3 6 1.500 11" stroke="#ffb13b" strokeWidth="1.800" fill="none" strokeLinecap="round" className="lava" />
+    <path d="M-2-5q-3 8 0 17M3.500-4q3 6 1.500 11" stroke="#ffb13b" strokeWidth="1.800" fill="none" strokeLinecap="round" className="lava" /></>}
     <g className="fumaca" fill="#d9d2cf"><circle cx="0" cy="-15" r="5" /><circle cx="5" cy="-22" r="4" /><circle cx="-2" cy="-28" r="3" /></g>
   </g>
 );
 
-/** Camada do tema: entra depois da terra e antes das peças. `p` converte casa em [x, y] e `u` é o lado da casa. */
-export function Tema({ s, eu, p, u }) {
+/** Camada do tema: entra depois da terra e antes das peças. Com `semMata`, o monte do vulcão já está em 3D e sai do desenho. `p` converte casa em [x, y] e `u` é o lado da casa. */
+export function Tema({ s, eu, p, u, semMata }) {
   const vistas = useMemo(() => casasVistas(s, eu), [s, eu]);
   const vulcao = s.vulcao != null ? s.ilhas[s.vulcao] : null;
   const meio = vulcao && vulcao.casas.map(p).reduce(([a, b], [x, y]) => [a + x / vulcao.casas.length, b + y / vulcao.casas.length], [0, 0]);
@@ -46,7 +46,7 @@ export function Tema({ s, eu, p, u }) {
         </pattern>
       </defs>
       {s.gelo?.map((c) => { const [x, y] = p(c); return <Gelo key={c} x={x + u / 2} y={y + u / 2} c={c} />; })}
-      {meio && <Vulcao x={meio[0] + u / 2} y={meio[1] + u / 2 - (vulcao.casas.length > 1 ? 0 : 9)} k={vulcao.casas.length > 1 ? 1 : 0.7} />}
+      {meio && <Vulcao x={meio[0] + u / 2} y={meio[1] + u / 2 - (vulcao.casas.length > 1 ? 0 : 9)} k={vulcao.casas.length > 1 ? 1 : 0.7} monte={!semMata} />}
       {vistas && (
         <g className="nevoa">
           <g filter="url(#bruma)">

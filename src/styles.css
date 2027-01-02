@@ -423,7 +423,7 @@ button.acontecimento:hover:not(:disabled) { filter: none; } .acontecimento:not(.
 .tabuleiro-caixa.livre .cena3d:active { cursor: grabbing; }
 .mesa .vista:not(.centro) { display: none; } /* na mesa o botão mora na fileira de ferramentas, para não cobrir casa do mapa */
 .vista { position: absolute; top: 6px; right: 6px; min-height: 44px; padding: 4px 14px; font-size: .9375rem; }
-.vista.centro { top: 48px; }
+.vista.centro { top: 48px; } .mesa .vista.centro { top: 6px; } .cena3d:not([data-mexida]) ~ .vista.centro { display: none; } /* só depois que a pessoa mexe na câmera */
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
 .palco:has(.tabuleiro-caixa.livre) { overflow: clip; }
 .palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); } /* a linha segue a altura do palco: sem isso o desenho em pé estica a cena e o palco corta o mapa */

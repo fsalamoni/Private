@@ -22,6 +22,7 @@ const ALTO = 13; // morro mais alto
 const FUNDO = 11; // fundo do mar longe das ilhas
 const FOV = 36;
 const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
+const FRENTE = 0.8; // inclinação da câmera quando a mesa está de frente
 /** Tempo de cada mapa na vista livre: cor e distância da névoa, céu, e o que cai ou sobe no ar. */
 const CLIMA = {
   classico: {},
@@ -547,8 +548,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       }
       const mudou = !alvo.dist || centro.x !== cx || centro.z !== cz; // mapa novo ou celular girado: enquadra de novo
       centro.set(cx, 0, cz);
-      recuo = Math.max(caixa.h / 2 / Math.tan((FOV * Math.PI) / 360), caixa.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA;
-      if (mudou) { Object.assign(alvo, { dist: recuo, x: cx, z: cz }); volta = null; }
+      medir(caixa.w, caixa.h);
+      if (mudou) { Object.assign(alvo, { dist: mesa, x: cx, z: cz }); volta = null; delete canvas.dataset.mexida; }
       nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1];
       oceano.nevoa(nevoa.color, nevoa.near, nevoa.far);
     }
@@ -656,10 +657,18 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
 
   // ---------------------------------------------------------------- câmera e toques
   const centro = new Vector3();
-  let recuo = 600;
-  const alvo = { az: 0, el: 0.8, dist: 0, x: 0, z: 0 }; // para onde a câmera vai
+  let recuo = 600; // medida do mar inteiro: limites de zoom e névoa
+  let mesa = 600; // distância em que a moldura enche o quadro, com a câmera de frente
+  const medir = (w, h) => {
+    const t = Math.tan((FOV * Math.PI) / 360);
+    recuo = Math.max(h / 2 / t, w / 2 / t / camera.aspect) * FOLGA;
+    // a borda de baixo é a mais perto da câmera: se os cantos dela cabem, o resto cabe
+    mesa = (h / 2) * Math.cos(FRENTE) + Math.max((w / 2 + 18) / camera.aspect, (h / 2) * Math.sin(FRENTE) + 18) / t / 0.94;
+  };
+  const alvo = { az: 0, el: FRENTE, dist: 0, x: 0, z: 0 }; // para onde a câmera vai
   const atual = { az: 0.9, el: 0.5, dist: 0, x: 0, z: 0 }; // onde ela está
-  const limitar = () => {
+  const limitar = () => { // só o gesto da pessoa passa aqui
+    canvas.dataset.mexida = ''; // mostra o botão Centralizar
     alvo.el = Math.min(1.45, Math.max(0.3, alvo.el));
     alvo.dist = Math.min(recuo * 1.7, Math.max(recuo * 0.28, alvo.dist));
     alvo.x = Math.min(vb.x + vb.w, Math.max(vb.x, alvo.x));
@@ -728,7 +737,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (lin >= 0 && col >= 0 && col < estado.colunas && lin < linhasDe(estado)) aoCasa(lin * estado.colunas + col);
   };
   const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
-  const duplo = () => { volta = null; if (ligada) Object.assign(alvo, { az: 0, el: 0.8, dist: recuo, x: centro.x, z: centro.z }); };
+  const duplo = () => { volta = null; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: 0, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
   canvas.addEventListener('pointerdown', desce);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', sobe);
@@ -838,13 +847,13 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       if (!on) dia.desligar();
       ultimo = ''; visto = '';
       sombrear();
-      if (on && querCalma()) Object.assign(atual, alvo, { dist: alvo.dist || recuo });
-      else if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || recuo) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
+      if (on && querCalma()) Object.assign(atual, alvo, { dist: alvo.dist || mesa });
+      else if (on) Object.assign(atual, { az: alvo.az + 0.9, el: 0.45, dist: (alvo.dist || mesa) * 1.5, x: alvo.x, z: alvo.z }); // chega voando
     },
     ajustar(larg, alt) {
       camera.aspect = larg / alt;
       camera.updateProjectionMatrix();
-      if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
+      if (vb.w > 1) { const antes = mesa; medir(vb.w, vb.h); if (alvo.dist === antes || !alvo.dist) alvo.dist = mesa; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
     },
     fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); dia.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };

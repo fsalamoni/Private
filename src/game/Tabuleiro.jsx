@@ -158,7 +158,11 @@ const Marcas = ({ s, cores, p, vb }) => {
   );
 };
 
-export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
+export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
+  const { tresD, marcas, vista } = useAjustes();
+  const [pronto, setPronto] = useState(false);
+  const livre = tresD && pronto && vista; // vista 3D que gira: o mapa desenhado some e vira a pele do relevo
+  const deitado = emPe && !livre; // no celular o palco é baixo e largo: em 3D o mapa fica de lado e enche o quadro
   const LINHAS = linhasDe(s);
   const W = (deitado ? LINHAS : s.colunas) * U;
   const H = (deitado ? s.colunas : LINHAS) * U;
@@ -174,12 +178,9 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
     return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}` : ''}${n ? `, navio de ${dono}` : ''}`;
   };
   const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
-  const { tresD, marcas, vista } = useAjustes();
   const desenho = useRef(null);
-  const [pronto, setPronto] = useState(false);
   const [mata, setMata] = useState(false); // as árvores 3D já estão no mapa: as desenhadas saem
   const vb = { x: -M, y: -M, w: W + 2 * M, h: H + 2 * M };
-  const livre = tresD && pronto && vista; // vista 3D que gira: o mapa desenhado some e vira a pele do relevo
   // o toque na vista livre aciona a mesma casa do mapa desenhado
   const tocar3d = (c) => desenho.current?.querySelector(`[data-casa="${c}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 

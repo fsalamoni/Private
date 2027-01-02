@@ -266,7 +266,7 @@ export default function Tabuleiro({ s, cores, eu, deitado, selecionado, passos, 
       })}
       {marcas && livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </svg>
-    {tresD && <Suspense fallback={null}><Cena3D s={s} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} livre={livre} svg={desenho} aoCasa={tocar3d} /></Suspense>}
+    {tresD && <Suspense fallback={null}><Cena3D s={s} eu={eu} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} livre={livre} svg={desenho} aoCasa={tocar3d} /></Suspense>}
     {tresD && pronto && (
       <button type="button" className="vista" aria-pressed={Boolean(vista)} onClick={() => ajustar({ vista: !vista })}
         title={vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>{vista ? 'Vista de cima' : 'Vista 3D'}</button>

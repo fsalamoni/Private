@@ -12,6 +12,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 import malha
 import navio as galeao
@@ -504,6 +505,8 @@ class Navio:
         self.rastro = rastro
         mar.marcas.append(self.espuma)
 
+    meia = galeao.B  # meia largura, para a espuma
+
     def matriz(self, t):
         """`andar(t)` devolve x, y, rumo e, se quiser, afunda, adernar (rolagem), arfar (proa para cima) e balanço."""
         e = {'afunda': 0, 'aderna': 0, 'arfa': 0, 'balanco': 1, **self.andar(t)}
@@ -526,7 +529,7 @@ class Navio:
         c, s = math.cos(e['rumo']), math.sin(e['rumo'])
         u, v = (px - e['x']) * c + (py - e['y']) * s, -(px - e['x']) * s + (py - e['y']) * c
         q = np.clip((u + 14) / 28, 0, 1)
-        larg = galeao.B * (0.7 + 0.3 * np.clip(q / 0.4, 0, 1)) * np.clip(1 - np.clip((q - 0.55) / 0.45, 0, 1) ** 2.3, 0, 1) ** 0.72
+        larg = self.meia * (0.7 + 0.3 * np.clip(q / 0.4, 0, 1)) * np.clip(1 - np.clip((q - 0.55) / 0.45, 0, 1) ** 2.3, 0, 1) ** 0.72
         fora = np.hypot(np.maximum(np.abs(u) - 14.2, 0), np.maximum(np.abs(v) - larg, 0))
         f = np.exp(-(fora / 1.1) ** 2) * 0.72
         if self.rastro and vel > 0.5:
@@ -540,6 +543,78 @@ class Navio:
 
 
 # ------------------------------------------------------------------ partículas
+
+class NavioFigura(Navio):
+    """Um dos oito navios de public/modelos/navios, com todos os mastros e canhões. Os pontos (conves, boca_e1...) ficam em `pontos`."""
+
+    def __init__(self, palco, mar, andar, nome, vento=1.0, bandeira=(7.6, 4.8), rastro=True, dano=0):
+        self.palco, self.mar, self.andar, self.rastro = palco, mar, andar, rastro
+        self.raiz = palco.vazio()
+        antes = set(bpy.data.objects)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'navio.glb'
+            f.write_bytes(gzip.decompress((RAIZ / f'public/modelos/navios/{nome}.glb.gz').read_bytes()))
+            bpy.ops.import_scene.gltf(filepath=str(f))
+        novos = {o.name.split('.')[0]: o for o in bpy.data.objects if o not in antes}
+        bpy.context.view_layer.update()
+        self.pontos = {k: o.matrix_world.translation.copy() for k, o in novos.items() if o.type == 'EMPTY'}
+        pano = novos['bandeira_2_0']
+        cantos = [pano.matrix_world @ v.co for v in pano.data.vertices]
+        self.topo = Vector((max(c.x for c in cantos), 0, max(c.z for c in cantos)))
+        some = ('bandeira', 'friso', 'mastreacao_0', 'mastreacao_1', 'canhoes_1', 'pau')  # o vídeo serve a qualquer jogador: sem a cor do dono
+        todos = [o for o in bpy.data.objects if o not in antes]  # as velas dividem o nome, por isso a lista e não o dicionário
+        fora = [o for o in todos if o.name.startswith(some)]
+        fica = [o for o in todos if o not in fora]
+        for o in fora: bpy.data.objects.remove(o)
+        for o in fica:
+            if o.parent is None: o.parent = self.raiz
+        for m in {m.name: m for o in fica if o.type == 'MESH' for m in o.data.materials if m}.values():
+            b = principal(m)
+            if b.inputs['Base Color'].links and m.name.startswith(('figura', 'velame')):
+                m.node_tree.links.new(b.inputs['Base Color'].links[0].from_socket, b.inputs['Emission Color'])
+                b.inputs['Emission Strength'].default_value = 0.12
+        self.casco, self.rombos = novos['casco'], [novos['dano_1'], novos['dano_2']]
+        self.avariar(dano)
+        me = self.casco.data
+        self.arv = BVHTree.FromPolygons([self.casco.matrix_world @ v.co for v in me.vertices], [tuple(q.vertices) for q in me.polygons])
+        self.meia = max(abs(v.co.y) for v in me.vertices) - 0.8
+        self.canos = self.soltar_canos(novos['canhoes_2'])
+        self.bandeira = Bandeira(palco, self.raiz, *self.topo, *bandeira, vento=vento)
+        palco.passos.append(self.atualizar)
+        mar.marcas.append(self.espuma)
+
+    def avariar(self, n):
+        for i, o in enumerate(self.rombos): o.scale = (1, 1, 1) if n == i + 1 else (0, 0, 0)
+
+    def soltar_canos(self, o):
+        """Separa da peça os canos de estibordo, para recuarem no tiro. Devolve [(objeto, boca)], da proa para a popa."""
+        bpy.ops.object.select_all(action='DESELECT')
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        antes = set(bpy.data.objects)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.remove_doubles(threshold=0.001)
+        bpy.ops.mesh.separate(type='LOOSE')
+        bpy.ops.object.mode_set(mode='OBJECT')
+        tubos = [q for q in [o, *(set(bpy.data.objects) - antes)] if len(q.data.vertices) > 60]
+        canos = []
+        for k in ('boca_e1', 'boca_e2'):
+            p = self.pontos[k]
+            canos.append((min(tubos, key=lambda q: (sum((q.matrix_basis @ v.co for v in q.data.vertices), Vector()) / len(q.data.vertices) - p).length), p))
+        return sorted(canos, key=lambda c: -c[1].x)
+
+    def costado(self, x, z, s=-1):
+        """Ponto do casco visto de fora, por estibordo."""
+        q = self.arv.ray_cast(Vector((x, s * 40, z)), Vector((0, -s, 0)))[0]
+        return q or Vector((x, s * self.meia, z))
+
+    def chao(self, x, y=None):
+        """Onde um pirata pisa em x; sem y, encostado na amurada de estibordo."""
+        if y is None: y = self.costado(x, self.pontos['conves'].z - 0.4).y + 1.9
+        q = self.arv.ray_cast(Vector((x, y, self.pontos['tombadilho'].z + 1.5)), Vector((0, 0, -1)))[0]
+        return Vector((x, y, (q.z if q else self.pontos['conves'].z) + 0.05))
+
 
 def gota(det=1):
     m = Malha('g')

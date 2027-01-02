@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { feitosLocais, lembrar, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
-import { BANDEIRAS, CONQUISTAS, VELAS, conquistasDe, conquistou, liberado, visualValido } from '../engine/premios.js';
+import { BANDEIRAS, CONQUISTAS, DADOS, VELAS, conquistasDe, conquistou, liberado, visualValido } from '../engine/premios.js';
 import { Regua } from '../game/pecas.jsx';
-import { Amostra, Bandeira, Cera, premioDe } from '../game/visuais.jsx';
+import { Amostra, AmostraDado, Bandeira, Cera, premioDe } from '../game/visuais.jsx';
 
 const nomeDe = (id) => CONQUISTAS.find((c) => c.id === id).nome;
 
@@ -54,12 +54,15 @@ export default function Conquistas() {
       <section className="estaleiro-visual">
         <div className="doca"><Amostra visual={visual} t={260} /></div>
         <div>
-          <h2>Seu navio</h2>
+          <h2>Seu navio e seu dado</h2>
           {erro && <p className="aviso" role="alert">{erro}</p>}
           <h3>Vela</h3>
           <Escolha titulo="Vela" lista={VELAS} atual={visual.vela} feitos={feitos} escolher={(vela) => mudar({ vela })} desenhar={(vela) => <Amostra visual={{ ...visual, vela }} t={72} />} />
           <h3>Bandeira</h3>
           <Escolha titulo="Bandeira" lista={BANDEIRAS} atual={visual.bandeira} feitos={feitos} escolher={(bandeira) => mudar({ bandeira })} desenhar={(bandeira) => <Bandeira visual={{ bandeira }} t={48} />} />
+          <h3>Dado</h3>
+          <p>Aparece quando é você quem rola, em qualquer função. Espadas marcam o ataque e o escudo marca a defesa. Não muda a sorte.</p>
+          <Escolha titulo="Dado" lista={{ '': { nome: 'Cor da função' }, ...DADOS }} atual={visual.dado || ''} feitos={feitos} escolher={(dado) => mudar({ dado })} desenhar={(dado) => <AmostraDado dado={dado} />} />
         </div>
       </section>
 

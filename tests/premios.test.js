@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import test from 'node:test';
+import { peleDe } from '../src/game/dados.js';
 import assert from 'node:assert/strict';
 import { aplicar, novaPartida, quemDecide, visao } from '../src/engine/engine.js';
 import { decidir } from '../src/engine/ai.js';
 import {
-  BANDEIRAS, CONQUISTAS, VELAS, conquistasDe, feitosDaPartida, somarFeitos, temporadaAnterior, temporadaDe, visualValido,
+  BANDEIRAS, CONQUISTAS, DADOS, VELAS, conquistasDe, feitosDaPartida, somarFeitos, temporadaAnterior, temporadaDe, visualValido,
 } from '../src/engine/premios.js';
 import { montarFita, quadro } from '../src/engine/replay.js';
 import { gente, semente } from './apoio.js';
@@ -52,6 +54,14 @@ test('feitos contam o que aconteceu, para quem fez', () => {
   }
   assert.equal(soma.partidas, 12);
   assert.ok(conquistasDe(soma).some((c) => c.id === 'viagem'));
+});
+
+test('o dado escolhido é livre; inventado ou em branco fica ausente', () => {
+  assert.equal(visualValido({ dado: 'safira' }, {}).dado, 'safira');
+  for (const dado of ['__proto__', 'diamante', '', null]) assert.ok(!('dado' in visualValido({ dado }, {})));
+  const s = { jogadores: [{ id: 'a', visual: { dado: 'gelo' } }, { id: 'b' }] };
+  assert.deepEqual([peleDe(s, 'a', 'atacar'), peleDe(s, 'b', 'atacar'), peleDe(s, null, 'defender')], ['gelo', 'sangue', 'obsidiana']);
+  for (const id of Object.keys(DADOS)) assert.ok(existsSync(new URL(`../public/dados/${id}.webp`, import.meta.url)), id);
 });
 
 test('visual bloqueado ou inventado volta ao padrão; todo prêmio aponta para conquista real', () => {

@@ -412,7 +412,8 @@ button.acontecimento:hover:not(:disabled) { filter: none; } .acontecimento:not(.
 .vista { position: absolute; top: 6px; right: 6px; min-height: 44px; padding: 4px 14px; font-size: .9375rem; }
 .vista.centro { top: 48px; }
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
-.palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
+.palco:has(.tabuleiro-caixa.livre) { overflow: clip; }
+.palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); } /* a linha segue a altura do palco: sem isso o desenho em pé estica a cena e o palco corta o mapa */
 .mesa:has(.tabuleiro-caixa.livre) .ferramentas button[aria-label="Mudar o zoom do mapa"] { display: none; }
 .vista-dica { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 4px; background: rgb(8 29 37 / .8); font-size: .875rem; width: max-content; max-width: calc(100% - 12px); text-align: center; pointer-events: none; animation: sumir 1s 5s both; }
 /* com calma a dica não esmaece: some de uma vez depois do mesmo tempo (vence o "animation: none" geral) */
@@ -427,6 +428,12 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 .cinema-pular { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); min-width: 110px; }
 @media (orientation: portrait) { .cinema :is(video, img) { width: calc(100vw - 20px); aspect-ratio: 4 / 5; object-position: 55% 50%; } }
 
+/* dados rolando no mapa: o cartão espera eles pararem, e até lá não recebe o toque */
+.acontecimento.no-mapa { animation: surgir .25s 1.4s ease-out both, intocavel 0s 1.4s backwards; }
+.acontecimento.no-mapa.batalha strong, .acontecimento.no-mapa.batalha em { animation-delay: 1.55s; } .no-mapa .dado { width: 40px; }
+.no-mapa.batalha .dado { display: none; } .no-mapa.batalha .lados { gap: 8px; } .no-mapa.batalha .lados > span { flex: 1; width: auto; min-width: 0; font-size: .875rem; } .no-mapa .lados b { white-space: nowrap; } .no-mapa .lados b small { font-size: .75rem; } /* as faces estão no mapa; aqui fica a conta */
+.acontecimento.no-mapa { align-self: start; margin-top: 8px; padding: 8px 12px; gap: 4px; } /* em cima: o meio é da batalha e embaixo param os dados */
+@keyframes intocavel { from { pointer-events: none; } }
 /* abertura */
 .abertura { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: grid; place-items: center; background: linear-gradient(#0a1822 0%, #1d3f5e 26%, #b8705a 44%, #f0b070 56%, #d98a62 70%); animation: surgir-abertura .5s both; }
 .abertura canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -435,6 +442,16 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 .letreiro h1 { font-size: clamp(2.8rem, 13vw, 7rem); margin: 0; color: #fff3d6; letter-spacing: -.02em; animation: titulo 1.4s 2.2s cubic-bezier(.2, .8, .2, 1) both; }
 .letreiro p { margin: 0 auto; font-weight: 700; font-size: 1.125rem; max-width: none; color: var(--ouro); animation: titulo 1s 3.4s both; }
 .letreiro p:first-child { animation-delay: 1.6s; }
+.abertura.filme { background: #0a1822; }
+.abertura.filme::before { content: ''; position: absolute; inset: -40px; background: var(--quadro) center / cover; filter: blur(26px) brightness(.55); }
+.abertura video, .abertura > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (orientation: landscape) { /* o nome vai embaixo, fora das velas claras */
+  .abertura.filme::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(6 16 24 / .88)); }
+  .abertura.filme .letreiro { z-index: 1; place-self: end start; text-align: left; margin: 0 0 8px clamp(8px, 3vw, 48px); }
+  .abertura.filme .letreiro h1 { font-size: clamp(2.4rem, 8vw, 6rem); }
+  .abertura.filme button { z-index: 1; }
+}
+@media (orientation: portrait) { .abertura video, .abertura > img { inset: auto 0; top: 50%; translate: 0 -50%; height: auto; aspect-ratio: 4 / 3; object-position: 68% 50%; mask: linear-gradient(transparent, #000 9%, #000 91%, transparent); } }
 .abertura button { position: absolute; bottom: max(20px, env(safe-area-inset-bottom)); right: 20px; }
 @keyframes titulo { from { opacity: 0; transform: translateY(26px) scale(.94); letter-spacing: .12em; } }
 @keyframes surgir-abertura { from { opacity: 0; } }

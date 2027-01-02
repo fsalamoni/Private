@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 // ------------------------------------------------------------ ajustes da pessoa
 const CHAVE = 'mare:ajustes:v1';
 const calmo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, videos: true, cartas: true, cena: true };
+let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, videos: true, cartas: true, cena: true, dados: true };
 try { ajustes = { ...ajustes, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { /* sem armazenamento: vale o padrão */ }
 const ouvintes = new Set();
 /** Leitura e movimento viram atributos do <html>, e o CSS faz o resto. */
@@ -86,6 +86,7 @@ const SONS = {
   agua: (t) => chiado(t, { vol: 0.35, dura: 0.5, tipo: 'bandpass', de: 2400, ate: 500, q: 0.9 }),
   moeda: (t) => [0, 0.07, 0.16].forEach((d, i) => { nota(t + d, 1568 + i * 262, { vol: 0.16, dura: 0.35, onda: 'sine' }); nota(t + d, 3136 + i * 524, { vol: 0.05, dura: 0.2, onda: 'sine' }); }),
   dado: (t) => [0, 0.09, 0.16, 0.27, 0.36].forEach((d) => chiado(t + d, { vol: 0.3, dura: 0.04, tipo: 'bandpass', de: 1800 + Math.random() * 1500, q: 3 })),
+  quique: (t, f) => { chiado(t, { vol: 0.08 + 0.34 * f, dura: 0.035, tipo: 'bandpass', de: 1500 + Math.random() * 1200, q: 2.5 }); nota(t, 300 + Math.random() * 90, { vol: 0.05 + 0.2 * f, dura: 0.05, onda: 'triangle', ate: 170 }); }, // um toque do dado na mesa
   carta: (t) => chiado(t, { vol: 0.16, dura: 0.12, tipo: 'bandpass', de: 5000, ate: 1800, q: 1.2 }),
   martelo: (t) => [0, 0.16].forEach((d) => { nota(t + d, 240, { vol: 0.35, dura: 0.09, onda: 'square', ate: 120 }); chiado(t + d, { vol: 0.2, dura: 0.04, de: 3000 }); }),
   vez: (t) => { nota(t, 587, { vol: 0.14, dura: 0.5, onda: 'sine' }); nota(t + 0.14, 880, { vol: 0.14, dura: 0.7, onda: 'sine' }); },
@@ -97,10 +98,10 @@ const SONS = {
   revela: (t) => { chiado(t, { vol: 0.12, dura: 0.5, tipo: 'bandpass', de: 600, ate: 5000, q: 1 }); nota(t + 0.1, 784, { vol: 0.1, dura: 0.8, onda: 'sine' }); },
 };
 
-/** Toca um som pelo nome, agora ou daqui a `atraso` milissegundos. */
-export function tocar(nome, atraso = 0) {
+/** Toca um som pelo nome, agora ou daqui a `atraso` milissegundos. `forca` (0 a 1) só vale no quique do dado. */
+export function tocar(nome, atraso = 0, forca = 1) {
   if (!ajustes.som || !motor() || ctx.state !== 'running') return;
-  SONS[nome]?.(ctx.currentTime + atraso / 1000);
+  SONS[nome]?.(ctx.currentTime + atraso / 1000, forca);
 }
 
 export function vibrar(padrao) {

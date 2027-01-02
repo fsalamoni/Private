@@ -157,7 +157,7 @@ A figura só mostra um bordo, por isso `barco.py` espelha o casco desse lado par
 | `enterro` | O baú some na areia, e um X marca o lugar (`enterrou`) |
 | `ventos`, `calmaria`, `polvora`, `patrulha`, `feira`, `generosa`, `mares` | O evento da rodada com esse mesmo nome. A `tormenta` usa `tempestade` |
 
-`canhoes`, `avaria` e `naufragio` têm também uma versão para cada um dos oito navios das figuras: `canhoes_03_brigue`, `avaria_07_junco` e assim por diante. Só o navio da situação aparece, sempre com dois mastros, dois canhões e bandeira preta. O vídeo sem navio no nome é a reserva. Para regravar: `python scripts/videos/gravar.py canhoes_03_brigue`.
+`canhoes`, `avaria`, `naufragio`, `kraken` e `estaleiro` têm também uma versão para cada um dos oito navios das figuras: `canhoes_03_brigue`, `avaria_07_junco` e assim por diante. Só o navio da situação aparece, sempre com dois mastros, dois canhões e bandeira preta. O vídeo sem navio no nome é a reserva. Para regravar: `python scripts/videos/gravar.py canhoes_03_brigue`.
 
 As cenas ficam em `scripts/videos/cenas.py` e, do `kraken` em diante, em `scripts/videos/eventos.py`. Para conferir uma cena em três quadros e depois gravar (Blender 5 e ffmpeg):
 

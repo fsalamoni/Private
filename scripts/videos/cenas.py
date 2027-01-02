@@ -231,7 +231,7 @@ def abordagem():
         for _ in range(12): faiscas.append(dict(t0=t0, vida=s.uniform(0.2, 0.45), p=o, v=[s.uniform(-6, 6) for _ in range(3)], g=9, r=s.uniform(0.05, 0.11), cor=s.choice(('#fff2b0', '#ffc04a'))))
     Particulas(p, gota(), material('faisca', None, 4), faiscas)
     Particulas(p, gota(3), nevoa('fumaca', 0.12), sum((fumaca(t0, o, d, 26, 6, (0.12, 0.36), (0.8, 1.5)) for t0, o, d in ((1.2, (5, -4, 5.5), (0, 1, 0.1)), (2.0, (-6, 5, 5.5), (0, -1, 0.2)), (3.1, (7.5, 5, 5.5), (-0.3, -1, 0.1)))), []))
-    p.camera(lambda t: ((entre(15, 11.5, suave(0, 4.6, t)), entre(-16, -8.5, suave(0, 4.6, t)), entre(17, 13, suave(0, 4.6, t))), (entre(-1, 0.6, suave(0, 4.6, t)), entre(0, 4.2, suave(0.5, 4, t)), entre(6, 4.2, suave(0, 4, t)))), 27)
+    p.camera(lambda t: ((entre(15, 10, suave(0, 4.6, t)), entre(-16, -2.5, suave(0, 4.6, t)), entre(17, 8.8, suave(0, 4.6, t))), (entre(-1, -0.5, suave(0, 4.6, t)), entre(0, 5.5, suave(0.5, 4, t)), entre(6, 5.8, suave(0, 4, t)))), 27)  # desce do alto até a altura do duelo
     neblina('#f2d3a4', 1000)
     return p
 
@@ -639,7 +639,7 @@ def tesouro():
         p.passos.append(cavando)
     c = Pirata(p, 3, '#f1e6d0', '#a8352c', chapeu=True)
     p.passos.append(lambda t: c.festejar((9.6, 2.6, chao.altura(9.6, 2.6, t)), -PI / 2 - 0.3, t, 0.8) if t > 3.1 else c.pose((9.6, 2.6, chao.altura(9.6, 2.6, t)), -PI / 2 - 0.3, (0, 0), (1.35 + 0.1 * math.sin(t * 3), 0), 0))
-    p.camera(lambda t: ((entre(-6.5, -2.5, suave(0, 5, t)), entre(-14.5, -15.5, suave(0, 4.5, t)), entre(7.4, 6.6, suave(0, 5, t))), (0, 0, entre(3.4, 4.9, suave(0.5, 3.5, t)))), 26)
+    p.camera(lambda t: ((entre(-6.5, -2.5, suave(0, 5, t)), entre(-12.5, -12, suave(0, 4.5, t)), entre(6.6, 5.6, suave(0, 5, t))), (0, 0, entre(3.2, 4.6, suave(0.5, 3.5, t)))), 26)
     neblina('#e2f1e6', 900)
     return p
 
@@ -703,6 +703,6 @@ def conquista():
             q = math.sin(t * 7 + i) * 0.5
             for o in g[1:]: o.rotation_euler = (q if o.name.startswith('asa_e') else -q, 0, 0)
         p.passos.append(voa)
-    p.camera(lambda t: ((entre(-9, 5, suave(0, 5, t)), entre(-17, -25, suave(0, 5, t)), ALTO + entre(2.2, 4.0, suave(0, 5, t))), (entre(0, -1.5, suave(0, 5, t)), 0, ALTO + entre(4.2, 8.2, suave(0.3, 3.8, t)))), 25)
+    p.camera(lambda t: ((entre(-9, 5, suave(0, 5, t)), entre(-18, -27, suave(0, 5, t)), ALTO + entre(2.2, 3.4, suave(0, 5, t))), (entre(0, -1.5, suave(0, 5, t)), 0, ALTO + entre(3.6, 6.6, suave(0.3, 3.8, t)))), 22)  # larga, para a tripulação caber junto com a bandeira
     neblina('#ffdcae', 900)
     return p

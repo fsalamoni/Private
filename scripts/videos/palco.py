@@ -17,7 +17,7 @@ import malha
 import navio as galeao
 import pecas
 from malha import Malha, rgb
-from personagens import posar
+from personagens import ANIMACOES, posar
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -640,16 +640,16 @@ class Pirata:
         a = math.sin(t * vel + fase)
         self.pose((p[0], p[1], p[2] + abs(a) * 0.12), rumo, (a * 0.8, -a * 0.8), (-a * 0.8, a * 0.8), 0.14, tronco=(0, 0, 0.15 * a))
 
-    def lutar(self, p, rumo, t, fase=0):
-        a = math.sin(t * 7 + fase)
-        bote = max(0, a) ** 2 * 0.45  # o golpe é do corpo inteiro: avança, gira o tronco e volta
-        q = (p[0] + math.cos(rumo) * bote, p[1] + math.sin(rumo) * bote, p[2])
-        self.pose(q, rumo, (0.35, -0.3), (1.5 + a * 0.75, -0.4 + a * 0.2), 0.06 + a * 0.1, tronco=(0, 0, 0.4 * a), cabeca=(0, 0, -0.3 * a), quadril=(0, 0, 0.12 * a))
+    def atuar(self, nome, p, rumo, t, fase=0.0):
+        """Toca uma das animações do jogo (scripts/modelos/personagens.py) no lugar e rumo dados; `fase` vai de 0 a 1."""
+        f, dura, laco = ANIMACOES[nome]
+        k = t / dura + fase
+        self.raiz.matrix_local = Matrix.Translation(p) @ Matrix.Rotation(rumo, 4, 'Z')
+        posar(self.arm, f(k % 1 if laco else min(1, max(0, k))))
 
-    def festejar(self, p, rumo, t, fase=0):
-        a = abs(math.sin(t * 5 + fase))
-        b = math.sin(t * 10 + fase)
-        self.pose((p[0], p[1], p[2] + a * 0.45), rumo, (0.3 * a, 0.3 * a), (0.6 * a, 0.6 * a), -0.05, tronco=(-0.08, 0, 0.12 * b), cabeca=(-0.2, 0, 0.12 * b))
+    def lutar(self, p, rumo, t, fase=0): self.atuar('lutar', p, rumo, t, fase / 6.3)
+
+    def festejar(self, p, rumo, t, fase=0): self.atuar('comemorar', p, rumo, t, fase / 6.3)
 
 
 def tricornio(m, g):

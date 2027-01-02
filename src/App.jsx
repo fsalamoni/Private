@@ -4,6 +4,7 @@ import { ProvedorAvisos } from './core/avisos.jsx';
 import { ProvedorConta } from './core/conta.jsx';
 import { AoTrocarDePagina, Barreira, Navegacao, SemConexao } from './core/navegacao.jsx';
 import { Carregando } from './game/pecas.jsx';
+import Apresentacao from './pages/Apresentacao.jsx';
 import Inicio from './pages/Inicio.jsx';
 import { Local, Nova } from './pages/Local.jsx';
 import Regras from './pages/Regras.jsx';
@@ -41,6 +42,7 @@ export default function App() {
           <Paginas>
             <Routes>
               <Route path="/" element={<Inicio />} />
+              <Route path="/conheca" element={<Apresentacao />} />
               <Route path="/nova" element={<Nova />} />
               <Route path="/partida" element={<Local />} />
               <Route path="/campanha" element={<Campanha />} />

@@ -14,7 +14,7 @@ import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
 import Cinema, { useCinema } from './Cinema.jsx';
 import { Contador, Custo, Dado3D as Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
-import { musica, querCalma, semCartas, tocar, useAjustes, vibrar } from './som.js';
+import { ajustar, musica, querCalma, semCartas, tocar, useAjustes, vibrar } from './som.js';
 import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
 
@@ -217,6 +217,8 @@ const mudou = (a, b, ganhos) => (a && b ? Object.keys(ZERO).filter((r) => (ganho
   .map((r) => `${b[r] > a[r] ? '+' : '−'}${Math.abs(b[r] - a[r])} ${NOME_RECURSO[r]}`).join(', ') : '');
 
 /** Tesouro de rival: o efeito da carta é escrito para quem cavou ("entrega a você"), então fica só o título. */
+// Sem conta, o jogador se chama "Você" e o texto do motor sai torto ("um navio de Você").
+const seu = (t) => t.replace(/navio de Você/g, 'navio seu').replace(/(cartas?) de Você/g, '$1 suas').replace('1 carta suas', '1 carta sua').replace(/Vez de Você\./g, 'Sua vez.');
 const semEfeito = (d) => `${d.texto.slice(0, d.texto.indexOf('": ') + 1)}.`;
 
 /** A consequência de cada linha do diário para mim, escrita depois do texto do motor. `c` = { s, eu, cartas, meu, inicio, lote }. */
@@ -256,7 +258,7 @@ function fraseDe(d, c) {
     return t ? `Saiu 1: a Tempestade foi para ${coord(s, t.casa)}. ${jogador(s, eu).capitao === 'tempestade' ? 'Ilha coberta não rende.' : 'Entrar ou sair dela custa 2 cartas, e ilha coberta não rende.'}` : '';
   }
   if (d.tipo === 'sorte' && d.dados[0] !== d.dados[1]) return ''; // sem dupla, o texto do náufrago já diz os dados
-  let texto = d.tipo === 'tesouro' && d.quem !== eu ? semEfeito(d) : d.texto;
+  let texto = seu(d.tipo === 'tesouro' && d.quem !== eu ? semEfeito(d) : d.texto);
   if (d.tipo === 'afundou' && d.por === eu) texto = texto.replace(`${jogador(s, eu).nome} ganhou`, 'Você ganhou');
   // As duas recusas têm os mesmos campos; só o texto do motor diz se era suborno.
   if (d.tipo === 'recusa' && d.rival === eu && !d.texto.includes('suborno')) texto = `${jogador(s, d.quem).nome} recusou sua proposta.`;
@@ -319,7 +321,7 @@ function useNoticia(s, eu, mao) {
       // O evento da rodada é anotado antes do `turno` do primeiro jogador: para quem joga por último, ainda é "minha vez".
       if (!entra || vez.current == null || (vez.current === eu && d.tipo !== 'evento')) return;
       if (d.tipo === 'tempestade') espera.current = espera.current.filter((x) => x.tipo !== 'tempestade'); // só vale onde ela parou
-      espera.current.push({ tipo: d.tipo, texto: d.tipo === 'tesouro' ? semEfeito(d) : d.texto, meu: comigo }); // sem a consequência, que já foi dita na hora
+      espera.current.push({ tipo: d.tipo, texto: seu(d.tipo === 'tesouro' ? semEfeito(d) : d.texto), meu: comigo }); // sem a consequência, que já foi dita na hora
     });
     if (frases.some(Boolean)) setNoticia(frases.filter(Boolean).join(' '));
   }, [s, eu, mao]);
@@ -754,6 +756,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       </section>
       <div className="ferramentas">
         <button type="button" onClick={() => setZoom(zoom === 1 ? 1.7 : zoom === 1.7 ? 2.6 : 1)} aria-label="Mudar o zoom do mapa">{zoom === 1 ? 'Ampliar' : zoom === 1.7 ? 'Ampliar mais' : 'Ver tudo'}</button>
+        {gosto.tresD && <button type="button" aria-pressed={Boolean(gosto.vista)} onClick={() => ajustar({ vista: !gosto.vista })} title={gosto.vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>{gosto.vista ? 'Vista de cima' : 'Vista 3D'}</button>}
         <button type="button" aria-pressed={aba === 'diario'} onClick={() => setAba('diario')}>Diário</button>
         {conversa && <button type="button" onClick={() => setAba('conversa')}>Conversa{novidades > 0 && <b className="conta">{novidades}<span className="sr"> {novidades === 1 ? 'recado novo' : 'recados novos'}</span></b>}</button>}
         <button type="button" onClick={() => setAba('regras')}>Ajuda</button>
@@ -819,7 +822,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {janela?.tipo === 'troca' && <JanelaTroca s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'banco' && <JanelaBanco s={s} eu={eu} agir={agir} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'pedagio' && <JanelaPedagio eu={eu} confirmar={janela.confirmar} fechar={() => setJanela(null)} />}
-      {aba === 'diario' && <Janela titulo="Diário de bordo" fechar={() => setAba(null)}><ol className="diario">{[...s.diario].reverse().map((d) => <li key={d.seq} style={{ '--cor': COR[jogador(s, d.quem)?.cor] || '#7d97a5' }}>{d.tipo === 'turno' && d.quem === euId ? d.texto.replace(`Vez de ${eu.nome}.`, 'Sua vez.') : d.texto}</li>)}</ol></Janela>}
+      {aba === 'diario' && <Janela titulo="Diário de bordo" fechar={() => setAba(null)}><ol className="diario">{[...s.diario].reverse().map((d) => <li key={d.seq} style={{ '--cor': COR[jogador(s, d.quem)?.cor] || '#7d97a5' }}>{seu(d.tipo === 'turno' && d.quem === euId ? d.texto.replace(`Vez de ${eu.nome}.`, 'Sua vez.') : d.texto)}</li>)}</ol></Janela>}
       {aba === 'conversa' && <Janela titulo="Conversa da mesa" fechar={() => setAba(null)}>{conversa}</Janela>}
       {aba === 'pontos' && (
         <Janela titulo="Pontos" fechar={() => setAba(null)}>
@@ -860,7 +863,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           <p>{s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>
           <ol className="final">{[...s.fim.placar].sort((a, b) => b.pontos - a.pontos).map((x) => { const j = jogador(s, x.id); return <li key={x.id}><Rosto n={j.avatar} cor={COR[j.cor]} />{j.nome}<b>{x.pontos}</b></li>; })}</ol>
           {fimExtra}
-          <button type="button" className={fimExtra ? '' : 'forte'} onClick={aoSair}>Voltar ao porto</button>
+          <div className="botoes"><button type="button" className={fimExtra ? '' : 'forte'} onClick={aoSair}>Voltar ao porto</button></div>
         </Janela>
       )}
     </div>

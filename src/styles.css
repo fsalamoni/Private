@@ -170,6 +170,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .tabuleiro-caixa.livre .tabuleiro { opacity: 0; }
 .tabuleiro-caixa.livre .cena3d { pointer-events: auto; touch-action: none; cursor: grab; border-radius: 10px; background: linear-gradient(var(--ceu-alto, #071421) 0%, color-mix(in srgb, var(--ceu-alto, #071421), var(--ceu, #155270)) 38%, var(--ceu, #155270) 62%); }
 .tabuleiro-caixa.livre .cena3d:active { cursor: grabbing; }
+.mesa .vista:not(.centro) { display: none; } /* na mesa o botão mora na fileira de ferramentas, para não cobrir casa do mapa */
 .vista { position: absolute; top: 6px; right: 6px; min-height: 36px; padding: 4px 12px; font-size: .8125rem; background: rgb(10 24 34 / .82); border-color: var(--ouro); color: var(--ouro); }
 .vista.centro { top: 48px; }
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */

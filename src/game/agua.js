@@ -35,17 +35,18 @@ float ruido(vec2 p) {
   return mix(mix(sorte(i), sorte(i + vec2(1.0, 0.0)), f.x), mix(sorte(i + vec2(0.0, 1.0)), sorte(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
+// `hora` são os valores que mudam com a hora do dia: tom, véu e quanto do véu (ver tempo.js)
 /**
  * Mar aberto. `centro` é o meio do tabuleiro; as ondas morrem longe dele, onde a névoa cobre.
  * `caixa` é o retângulo do tabuleiro: ali dentro este mar não é desenhado, senão as cristas furam o mar do mapa.
  */
-export function criarOceano({ fundo, raso, ceu, centro, caixa, leve }) {
+export function criarOceano({ fundo, raso, ceu, centro, caixa, leve, hora }) {
   const uniforms = {
     t: { value: 0 },
     fundo: { value: new Color(fundo) }, raso: { value: new Color(raso) }, ceu: { value: new Color(ceu) },
     sol: { value: new Vector3(-0.45, 0.62, -0.64).normalize() },
     meio: { value: new Vector2(centro.x, centro.z) }, canto: { value: new Vector2(caixa.x, caixa.y) }, lado: { value: new Vector2(caixa.w, caixa.h) },
-    nevoaCor: { value: new Color(ceu) }, nevoaPerto: { value: 900 }, nevoaLonge: { value: 3200 },
+    ...hora, nevoaCor: { value: new Color(ceu) }, nevoaPerto: { value: 900 }, nevoaLonge: { value: 3200 },
   };
   const material = new ShaderMaterial({
     uniforms,
@@ -64,7 +65,7 @@ export function criarOceano({ fundo, raso, ceu, centro, caixa, leve }) {
       }`,
     fragmentShader: `
       uniform float t; uniform vec3 fundo; uniform vec3 raso; uniform vec3 ceu; uniform vec3 sol;
-      uniform vec3 nevoaCor; uniform float nevoaPerto; uniform float nevoaLonge; uniform vec2 canto; uniform vec2 lado;
+      uniform vec3 tom; uniform vec3 veu; uniform float quanto; uniform vec3 nevoaCor; uniform float nevoaPerto; uniform float nevoaLonge; uniform vec2 canto; uniform vec2 lado;
       varying vec3 vMundo; varying float vAlto; varying float vForca;
       ${ONDAS}
       ${RUIDO}
@@ -84,16 +85,16 @@ export function criarOceano({ fundo, raso, ceu, centro, caixa, leve }) {
         vec3 olho = normalize(cameraPosition - vMundo);
         float rasante = pow(1.0 - max(dot(n, olho), 0.0), 3.0);
         vec3 cor = mix(fundo, raso, clamp(0.18 + vAlto * 0.09, 0.0, 0.5)); // a crista deixa passar mais luz
-        cor = mix(cor, ceu * 1.25, rasante * 0.55);
-        float brilho = pow(max(dot(reflect(-sol, n), olho), 0.0), 140.0);
-        cor += vec3(1.0, 0.93, 0.78) * brilho * 0.3;
+        cor = mix(cor, mix(ceu, veu, quanto) * 1.25, rasante * 0.55);
+        float brilho = pow(max(dot(reflect(-sol, n), olho), 0.0), 50.0);
+        cor += vec3(1.0, 0.93, 0.78) * mix(vec3(1.0), veu * 2.2, quanto) * brilho * 0.16;
         // espuma em fios finos no alto da onda, esticados no sentido dela; mancha cheia parecia nuvem
         vec2 q = vec2(dot(vMundo.xz, vec2(0.96, 0.28)), dot(vMundo.xz, vec2(-0.28, 0.96)));
         float fio = (1.0 - abs(2.0 * ruido(q * vec2(0.16, 0.05) + t * 0.12) - 1.0)) * (1.0 - abs(2.0 * ruido(q * vec2(0.34, 0.13) - t * 0.17) - 1.0));
         float espuma = smoothstep(1.9, 3.6, vAlto + a * 0.5) * smoothstep(0.5, 0.95, fio);
         cor = mix(cor, vec3(0.93, 0.97, 0.98), espuma * 0.55);
         float longe = smoothstep(nevoaPerto, nevoaLonge, distance(cameraPosition, vMundo));
-        gl_FragColor = vec4(mix(cor, nevoaCor, longe), 1.0);
+        gl_FragColor = vec4(mix(mix(cor * tom, veu, quanto * 0.1), nevoaCor, longe), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -121,13 +122,13 @@ export function criarOceano({ fundo, raso, ceu, centro, caixa, leve }) {
  * `terra` é o campo 0..1 (0,5 = linha da costa) com `nx` por `ny` pontos, o mesmo do relevo;
  * `larg` e `alt` são o tamanho do tabuleiro na cena.
  */
-export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu }) {
+export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu, hora }) {
   const bytes = new Uint8Array(nx * ny);
   for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.round(Math.min(1, Math.max(0, terra[i])) * 255);
   const mapa = new DataTexture(bytes, nx, ny, RedFormat, UnsignedByteType);
   mapa.magFilter = LinearFilter; mapa.minFilter = LinearFilter; mapa.needsUpdate = true;
   const uniforms = {
-    t: { value: 0 }, mapa: { value: mapa }, tam: { value: new Vector2(larg, alt) },
+    t: { value: 0 }, ...hora, mapa: { value: mapa }, tam: { value: new Vector2(larg, alt) },
     fundo: { value: new Color(fundo) }, raso: { value: new Color(raso) }, ceu: { value: new Color(ceu) },
     sol: { value: new Vector3(-0.45, 0.62, -0.64).normalize() },
   };
@@ -139,7 +140,7 @@ export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu }) {
       varying vec3 vMundo;
       void main() { vec4 m = modelMatrix * vec4(position, 1.0); vMundo = m.xyz; gl_Position = projectionMatrix * viewMatrix * m; }`,
     fragmentShader: `
-      uniform float t; uniform sampler2D mapa; uniform vec2 tam;
+      uniform float t; uniform vec3 tom; uniform vec3 veu; uniform float quanto; uniform sampler2D mapa; uniform vec2 tam;
       uniform vec3 fundo; uniform vec3 raso; uniform vec3 ceu; uniform vec3 sol;
       varying vec3 vMundo;
       ${RUIDO}
@@ -165,9 +166,9 @@ export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu }) {
         float r2 = abs(sin(q.y * 1.5 + sin(q.x * 0.9 - t * 0.5) * 1.8 - t * 0.2));
         float rede = pow(1.0 - min(r1, r2), 8.0);
         cor += vec3(0.75, 0.95, 0.9) * rede * (0.04 + 0.3 * (1.0 - fundura));
-        cor = mix(cor, ceu * 1.3, rasante * 0.4);
+        cor = mix(cor, mix(ceu, veu, quanto) * 1.3, rasante * 0.4);
         // brilho largo e manso, quebrado por um ruído fino: o reflexo duro virava uma trama de risquinhos
-        cor += vec3(1.0, 0.94, 0.8) * pow(max(dot(reflect(-sol, n), olho), 0.0), 40.0) * (0.06 + 0.22 * smoothstep(0.62, 0.95, ruido(chao * 0.5 + t * 0.5)));
+        cor += vec3(1.0, 0.94, 0.8) * pow(max(dot(reflect(-sol, n), olho), 0.0), 40.0) * mix(vec3(1.0), veu * 2.2, quanto) * (0.03 + 0.2 * smoothstep(0.62, 0.95, ruido(chao * 0.5 + t * 0.5)));
         // espuma: renda que vem do mar para a praia e uma linha branca na beira
         float costa = smoothstep(0.12, 0.47, m);
         float vai = sin(m * 30.0 - t * 1.4 + ruido(chao * 0.07) * 5.0);
@@ -176,7 +177,7 @@ export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu }) {
         float espuma = clamp(renda * 0.6 + beira, 0.0, 1.0);
         cor = mix(cor, vec3(0.96, 0.99, 1.0), espuma);
         float alfa = mix(0.42, 0.93, smoothstep(0.0, 0.7, fundura));
-        gl_FragColor = vec4(cor, clamp(alfa + espuma * 0.5 + rasante * 0.2, 0.0, 1.0));
+        gl_FragColor = vec4(mix(cor * tom, veu, quanto * 0.07), clamp(alfa + espuma * 0.5 + rasante * 0.2, 0.0, 1.0));
         #include <colorspace_fragment>
       }`,
   });

@@ -31,7 +31,7 @@ export function Controles({ children }) {
       <Grupo nome="Animações" icone="sabres">
         <p className="nota">Menos movimento desliga todas de uma vez; dos vídeos, sobra só a imagem parada do fim da partida.</p>
         {anima('cartas', 'Cartas chegando à mão')}
-        {anima('cena', 'Batalhas e efeitos na cena 3D', 'Tiros, abordagem e avaria das batalhas, piratas comemorando e câmera que se aproxima.')}
+        {anima('cena', 'Batalhas e efeitos na cena 3D', 'Tiros, abordagem e avaria das batalhas, piratas comemorando, chuva, dia e noite e câmera que se aproxima.')}
         {anima('dados', 'Dados rolando no mapa', 'Desligado, o dado aparece em um cartão. Precisa dos navios em 3D e dos efeitos da cena ligados.')}
         {caixa('videos', 'Vídeos das situações', querCalma() ? 'Com menos movimento, só aparece a imagem parada do fim da partida. Desmarque para não ver nem ela.' : 'Clipes de 5 segundos no fim da partida e na primeira vez de cada situação sua: canhões, avaria, abordagem, naufrágio, conquista, tesouro e tempestade. Um toque pula.')}
         {caixa('calmo', 'Menos movimento', 'Tira animações e a abertura.')}</Grupo>

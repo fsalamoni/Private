@@ -26,7 +26,7 @@ const OPS = {
   criar, entrar, robo, capitao, iniciar, agir, cobrar, revanche, ajustar, cor, subir, passarComando, lembrarDono, rapida, amizade, convidar, visual, aparelho, criarTorneio, entrarTorneio, sairTorneio, iniciarTorneio,
 };
 
-export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data }) => {
+export const partida = onCall({ region, maxInstances: 5 }, async ({ auth, data }) => {
   if (data?.op === 'sair' && auth) return partidas.sair(db, auth.uid, data);
   if (data?.op === 'aparelho' && data.ligar === false && auth) return social.aparelho(db, { uid: auth.uid }, data);
   if (!Object.hasOwn(OPS, data?.op || '')) throw new HttpsError('invalid-argument', 'Operação desconhecida.');
@@ -35,31 +35,31 @@ export const partida = onCall({ region, maxInstances: 20 }, async ({ auth, data 
   return OPS[data.op](db, perfil, data);
 });
 
-export const admin = onCall({ region, maxInstances: 5 }, ({ auth, data }) => (
+export const admin = onCall({ region, maxInstances: 2 }, ({ auth, data }) => (
   painel({ db, auth, contas: getAuth(), donoEmail: DONO_EMAIL.value() }, data)
 ));
 
 /** A cada jogada: avisa quem recebeu a vez e, em torneio, confere se a mesa foi decidida. */
-export const aoMudarPartida = onDocumentUpdated({ region, document: 'partidas/{id}', maxInstances: 10 }, async ({ data, params }) => {
+export const aoMudarPartida = onDocumentUpdated({ region, document: 'partidas/{id}', maxInstances: 3 }, async ({ data, params }) => {
   const antes = data.before.data();
   const depois = data.after.data();
   if (depois.torneio && torneios.decidida(depois) && !torneios.decidida(antes)) await torneios.avancar(db, depois.torneio);
   await social.avisarVez(db, getMessaging(), params.id, antes, depois).catch((e) => console.error('avisarVez', e));
 });
 
-export const aoCriarAviso = onDocumentCreated({ region, document: 'avisos/{id}', maxInstances: 10 }, ({ data, params }) => {
+export const aoCriarAviso = onDocumentCreated({ region, document: 'avisos/{id}', maxInstances: 3 }, ({ data, params }) => {
   const { para, texto, url } = data.data();
   return social.notificar(db, getMessaging(), para, { titulo: 'Maré de Saque', corpo: texto, url, tag: params.id });
 });
 
 /** Torneio não para: a cada 5 minutos a IA joga por quem estourou o prazo. */
-export const relogioDoTorneio = onSchedule({ region, schedule: 'every 5 minutes', timeoutSeconds: 120 }, async () => {
+export const relogioDoTorneio = onSchedule({ region, schedule: 'every 5 minutes', maxInstances: 1, timeoutSeconds: 120 }, async () => {
   await torneios.cobrarAtrasados(db);
   await torneios.conferirParados(db);
 });
 
 /** Exclusão pedida pela própria pessoa (LGPD): sai das partidas, apaga histórico pessoal e a conta. */
-export const excluirConta = onCall({ region, maxInstances: 5, timeoutSeconds: 120 }, async ({ auth }) => {
+export const excluirConta = onCall({ region, maxInstances: 1, timeoutSeconds: 120 }, async ({ auth }) => {
   if (!auth) throw new HttpsError('unauthenticated', 'Entre na conta que quer excluir.');
   const { uid } = auth;
   if (auth.token.email_verified) await guardarPunicao(db, uid, auth.token.email); // excluir a conta não apaga a punição
@@ -77,7 +77,7 @@ export const excluirConta = onCall({ region, maxInstances: 5, timeoutSeconds: 12
 });
 
 /** Faxina diária: partidas paradas há 30 dias somem, avisos velhos também, e a temporada do mês passado fecha. */
-export const faxina = onSchedule({ region, schedule: 'every day 05:00', timeZone: 'America/Sao_Paulo' }, async () => {
+export const faxina = onSchedule({ region, schedule: 'every day 05:00', maxInstances: 1, timeZone: 'America/Sao_Paulo' }, async () => {
   const limite = Timestamp.fromMillis(Date.now() - 30 * 86400000);
   const s = await db.collection('partidas').where('atualizadaEm', '<', limite).limit(300).get();
   for (const d of s.docs) await partidas.apagar(db, d.id);

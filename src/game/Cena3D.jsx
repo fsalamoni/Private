@@ -11,6 +11,8 @@ import {
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mapa as dadosMapa } from './dados.js';
+import { criarDados } from './dados3d.js';
 import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { querCalma, useAjustes } from './som.js';
@@ -42,6 +44,7 @@ function bolha() {
 // Ajuste `cena` (Ajustes > Animações): desligado, a mesa fica sem batalha animada, piratas e câmera que se aproxima.
 let semCena = false;
 const parada = () => semCena || querCalma();
+let semDados = false; // ajuste `dados`: desligado, o dado aparece só no cartão
 
 function criarCena(canvas, aoMata, aoCasa) {
   const render = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -494,6 +497,22 @@ function criarCena(canvas, aoMata, aoCasa) {
   let fechada = false;
   carregar('ilhas', 'pecas').then(() => { if (fechada) return; prontas = true; if (estado && vista.ligada) vista.montar(estado, deitado, caixa, prontas, tintas); plantar(); }, () => {});
 
+  // ---------------------------------------------------------------- dados rolando no mapa (dados3d.js)
+  const dados = criarDados(render, canvas, () => (vista.ligada ? vista.camera : camera), (x, z, forca, lado) => anel(x, z, { raio: lado * (0.5 + forca * 0.7), vida: 0.5 }));
+  /** Joga os dados de uma linha do diário, longe de navios, X e terra. `eu` é quem está olhando: o dado dos outros vem do alto da tela. Devolve os segundos até ele parar (0 sem dado no mapa). */
+  function jogarDados(d, s, eu) {
+    if (parada() || semDados) return 0;
+    const [larg, alt] = [caixa.w + 2 * caixa.x, (caixa.h + 2 * caixa.y) / est]; // só a água do tabuleiro, sem a moldura
+    const dentro = (x, z) => x > U * 0.7 && z > U * 0.7 && x < larg - U * 0.7 && z < alt - U * 0.7;
+    if (d.tipo === 'batalha') return dados.rolar([{ n: d.ataque[0], pele: 'sangue' }, { n: d.defesa[0], pele: 'obsidiana' }], { evitar: lugares(s, d.casa), dentro, embaixo: true, preso: vista.ligada, fica: 1.4 });
+    const pele = d.tipo === 'sorte' ? 'ouro' : 'perola';
+    return dados.rolar((d.dados || [d.dado]).map((n) => ({ n, pele })), { evitar: lugares(s), dentro, embaixo: d.tipo === 'sorte', deCima: eu != null && d.quem !== eu });
+  }
+  const lugares = (s, alvo) => [
+    ...s.navios.filter((n) => n.casa != null).map((n) => [...chao(n.casa), 1]), ...s.xs.map((c) => [...chao(c), 0.8]), ...(alvo == null ? [] : [[...chao(alvo), 1.4]]),
+    ...s.casas.flatMap((v, c) => (v >= 0 ? [[...chao(c), 0.6]] : [])),
+  ];
+
   // ---------------------------------------------------------------- estado → cena
   const maisPerto = (dono, alvo) => {
     let melhor = null;
@@ -506,6 +525,7 @@ function criarCena(canvas, aoMata, aoCasa) {
   };
 
   function acontecer(d, antes, s) {
+    if (['dado', 'sorte', 'batalha'].includes(d.tipo)) jogarDados(d, s, olhos);
     if (d.tipo === 'batalha') {
       if (semCena) return; // animações da cena desligadas em Ajustes: o resultado aparece no diário e nos navios
       const alvo = chao(d.casa);
@@ -561,13 +581,16 @@ function criarCena(canvas, aoMata, aoCasa) {
   function modo(livre) {
     if (livre === vista.ligada) return;
     est = livre ? 1 : SEN;
+    dados.limpar(); // o dado estava medido para a outra câmera
     vista.ligar(livre);
     render.setClearColor(0, 0);
     if (estado) sincronizar(estado, tintas, deitado, true);
     if (medida) ajustar(...medida);
   }
 
-  function sincronizar(s, cores, emPe, trocou = false) {
+  let olhos = null; // quem está olhando a mesa
+  function sincronizar(s, cores, emPe, trocou = false, eu = olhos) {
+    olhos = eu;
     const antes = estado;
     const virou = trocou || deitado !== emPe;
     estado = s;
@@ -686,9 +709,11 @@ function criarCena(canvas, aoMata, aoCasa) {
     // mar calmo e nada acontecendo: meia taxa de quadros poupa bateria
     pula = !pula;
     vista.quadro(dt, agora);
-    if (!vista.ligada && parado && !agenda.length && vivos.length < 4 && pula) return;
-    if (vista.ligada && qualidade < 1 && pula && !vista.mexendo && !agenda.length) return; // aparelho simples: metade dos quadros com a câmera parada
+    dados.quadro();
+    if (!vista.ligada && parado && !agenda.length && vivos.length < 4 && pula && !dados.rolando) return;
+    if (vista.ligada && qualidade < 1 && pula && !vista.mexendo && !agenda.length && !dados.rolando) return; // aparelho simples: metade dos quadros com a câmera parada
     render.render(cena, vista.ligada ? vista.camera : camera);
+    dados.desenhar();
   }
 
   /** Enquadra como o SVG: mesmo viewBox, mesmo "meet" centralizado. */
@@ -734,6 +759,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     fechar() {
       fechada = true;
       vista.fechar();
+      dados.fechar();
       cancelAnimationFrame(laco);
       navios.forEach((o) => o.modelo.descartar());
       textura.dispose();
@@ -746,8 +772,10 @@ function criarCena(canvas, aoMata, aoCasa) {
 }
 
 /** `livre` liga a vista que a pessoa gira; `svg` é o mapa desenhado, fotografado para cobrir o relevo; `aoCasa` recebe o toque. */
-export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () => {}, livre = false, svg, aoCasa }) {
-  semCena = useAjustes().cena === false;
+export default function Cena3D({ s, eu = null, cores, deitado, vb, aoPronto, aoMata = () => {}, livre = false, svg, aoCasa }) {
+  const gosto = useAjustes();
+  semCena = gosto.cena === false;
+  semDados = gosto.dados === false;
   const ref = useRef(null);
   const cena = useRef(null);
   const caixa = useRef(vb);
@@ -767,7 +795,8 @@ export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () =>
     olho.observe(canvas);
     medir();
     aoPronto(true);
-    return () => { olho.disconnect(); c.fechar(); cena.current = null; aoPronto(false); aoMata(false); };
+    dadosMapa.pronto = true;
+    return () => { dadosMapa.pronto = false; olho.disconnect(); c.fechar(); cena.current = null; aoPronto(false); aoMata(false); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -775,7 +804,7 @@ export default function Cena3D({ s, cores, deitado, vb, aoPronto, aoMata = () =>
     if (!c) return;
     if (import.meta.env.DEV && window.ensaio?.preso) return; // um roteiro de gravação está encenando: a partida de verdade espera
     c.ajustar(ref.current.clientWidth, ref.current.clientHeight, vb);
-    c.sincronizar(s, cores, deitado);
+    c.sincronizar(s, cores, deitado, false, eu);
     c.modo(livre);
     if (livre) c.pintar(svg?.current);
     if (import.meta.env.DEV) window.ensaio = { c, s, cores, deitado, preso: false }; // só no servidor de desenvolvimento: deixa um roteiro encenar situações para gravar

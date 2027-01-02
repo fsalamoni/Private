@@ -5,15 +5,18 @@ import { CORES } from '../engine/data.js';
 import { MODOS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
+import { COROAS, marDiferente, modoVitoria } from '../engine/modos.js';
+import { faltaPara } from '../engine/vitoria.js';
 import { nomePirata } from '../engine/nomes.js';
 import { textoNaRegra } from '../engine/regras.js';
 import { CartaEvento, CartaMissao } from './cartas.jsx';
-import { Janela } from './pecas.jsx';
+import { Janela, Traco } from './pecas.jsx';
 import { paleta } from './Tema.jsx';
 import { Busto } from './visuais.jsx';
 import '../extras.css';
 
-const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
+/** Cor de cada capitão e das Coroas, pelo campo `cor` do jogador. */
+export const COR = Object.fromEntries([...CORES.map((c) => [c.id, c.hex]), ...Object.entries(COROAS).map(([id, c]) => [id, c.cor])]);
 
 // ------------------------------------------------------------ desenhos
 
@@ -35,6 +38,7 @@ const TRACOS = {
   kraken: <path d="M5 21.500c0-8 1.500-10.500 4-10.500 2 0 2 3 0 3-2.500 0-3-6.500 2-9s9 1 8 6-5 4-5 1M14 21.500c0-3 1-5 3.500-5" />,
   mares: <path d="M5.500 5.500l13 13M18.500 5.500l-13 13" strokeWidth="3" />,
   tormenta: <><path d="M7 14a4 4 0 0 1 .500-8 5 5 0 0 1 9.500 1 3.500 3.500 0 0 1 0 7" /><path d="M12.500 11.500l-2.500 4.500h3.500L11 21.500" /></>,
+  objetivo: <><path d="M4 21V3M4 4h14l-3.500 4.500L18 13H4" fill="currentColor" fillOpacity=".25" /></>,
   missao: <><path d="M6 3h10l3 3v15H6z" fill="currentColor" fillOpacity=".25" /><path d="M9 9h7M9 13h7M9 17h4" /></>,
   mapa: <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />,
 };
@@ -148,17 +152,17 @@ export const FichaCapitao = ({ id, regras }) => {
 export function resumoVariedade(p) {
   const partes = [p.desenho ? 'mapa desenhado' : p.mapa && p.mapa !== 'classico' ? MAPAS[p.mapa]?.nome : null,
     !p.desenho && TAMANHOS[p.tamanho] && `mar ${TAMANHOS[p.tamanho].nome.toLowerCase()}`,
-    p.capitaes && 'capitães', p.eventos && 'eventos', p.missoes && 'missões'].filter(Boolean);
+    p.capitaes && 'capitães', p.eventos && 'eventos', p.missoes && 'missões', ...(p.regras ? marDiferente(p.regras) : []).map((x) => x[0].toLowerCase() + x.slice(1))].filter(Boolean);
   return partes.join(', ');
 }
 
 // ------------------------------------------------------------ na mesa
 
 /** Capitão de peito para cima, com o chapéu passando do quadro na cor dele. O tamanho vem de --b. */
-export const Quadro = ({ j }) => <span className="porta-retrato" style={{ '--cor': COR[j.cor] }}><Busto n={j.avatar} /></span>;
+export const Quadro = ({ j }) => <span className={`porta-retrato ${j.coroa ? 'deserta' : ''}`} style={{ '--cor': COR[j.cor] }}>{j.coroa ? <Traco nome="coroa" t={52} /> : <Busto n={j.avatar} />}</span>;
 
-/** Fileira com o capitão, o evento da rodada e a missão de quem joga. Tocar abre tudo por extenso. */
-export function Bordo({ s, eu }) {
+/** Fileira com o objetivo, o capitão, o evento da rodada e a missão de quem joga. Tocar abre tudo por extenso; o objetivo, regiões e frotas abrem com `aoObjetivo`. */
+export function Bordo({ s, eu, aoObjetivo }) {
   const [aberto, setAberto] = useState(false);
   const j = jogador(s, eu);
   const cap = CAPITAES[j?.capitao];
@@ -166,10 +170,15 @@ export function Bordo({ s, eu }) {
   const mis = MISSOES[j?.missao?.id];
   const tema = s.mapa && s.mapa !== 'classico' ? MAPAS[s.mapa] : null;
   const feitas = j?.missoes?.length || 0;
-  if (!cap && !ev && !tema && !s.opcoes?.missoes) return null;
-  const chip = (id, texto, classe = '') => <button key={id + texto} type="button" className={`chip ${classe}`} title={texto} onClick={() => setAberto(true)}><Emblema id={id} t={20} /><span>{texto}</span></button>;
+  const alvo = modoVitoria(s) !== 'pontos';
+  const frotas = s.regras?.frotas;
+  const mar = [(s.regioes || s.ilhas.some((i) => i.recurso)) && (s.regioes ? 'regiões' : 'recursos'), (frotas?.patrulha || frotas?.galeao) && 'Coroas', frotas?.procurado && 'Procurado'].filter(Boolean).join(', ');
+  if (!cap && !ev && !tema && !s.opcoes?.missoes && !alvo && !mar) return null;
+  const chip = (id, texto, classe = '', fazer = () => setAberto(true)) => <button key={id + texto} type="button" className={`chip ${classe}`} title={texto} onClick={fazer}><Emblema id={id} t={20} /><span>{texto}</span></button>;
   return (
     <div className="bordo" aria-label="Variedades desta partida">
+      {alvo && chip('objetivo', j && !j.fora ? faltaPara(s, eu) : 'Objetivo', 'alvo', aoObjetivo)}
+      {mar && chip('patrulha', mar[0].toUpperCase() + mar.slice(1), '', aoObjetivo)}
       {ev && chip(s.evento.id, ev.titulo, ev.dura ? 'quente' : '')}
       {mis && chip('missao', mis.conta ? `${mis.titulo} ${Math.min(j.missao.n, mis.alvo)}/${mis.alvo}` : mis.titulo)}
       {j && s.opcoes?.missoes && !mis && chip('missao', `Missões ${feitas}/${MAX_MISSOES}`)}

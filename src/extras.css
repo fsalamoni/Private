@@ -64,3 +64,11 @@
 .regras-admin .precos li > span label { flex-direction: column; } .regras-admin .precos svg, .regras-admin .precos img { flex: none; } .regras-admin .valendo { margin-bottom: 20px; }
 .regras-admin .escolhas { display: grid; gap: 8px; margin: 0 0 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); } .regras-admin .escolhas button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 10px 12px; text-align: left; white-space: normal; } .regras-admin .escolhas small { font-weight: 400; line-height: 1.35; }
 .regras-admin .chances { margin: 0 0 20px; } .regras-admin .chances summary { padding: 10px 0; cursor: pointer; font-weight: 700; } .trocas { margin: 0 0 18px; padding: 10px 14px; border: 2px dashed currentColor; border-radius: 6px; } .trocas ul { margin: 6px 0 0; }
+
+/* modos de vitória, regiões e frotas: painel */
+.regras-admin .misturas { display: grid; gap: 10px; margin: 0 0 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); } .misturas button { flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; white-space: normal; height: auto; padding: 10px 12px; } .misturas small { font-weight: 400; }
+/* na mesa */
+.chip.alvo { border-color: var(--ouro); font-weight: 700; }
+.placar .saiu { opacity: .55; } .placar .saiu .rosto { filter: grayscale(1); } .selo.fora { background: var(--contorno); }
+.premio { position: absolute; left: 3px; top: 2px; z-index: 1; display: inline-flex; align-items: center; gap: 2px; padding: 0 5px 0 3px; border-radius: 999px; background: #14202a; color: #ffe7a6; border: 1px solid #ffc53d; font-size: .75rem; font-weight: 700; line-height: 1.4; }
+.regioes { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; } .regioes li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-left: 8px solid var(--regiao); background: color-mix(in srgb, var(--regiao) 16%, transparent); } .regioes small { display: block; }

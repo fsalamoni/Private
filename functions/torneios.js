@@ -7,6 +7,7 @@ import { randomInt } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { CORES } from './engine/data.js';
+import { podioDe } from './engine/vitoria.js';
 import { abrirMesa, apagar, assentoDe, cobrarSistema, inteiro, novoCodigo, variedade } from './partidas.js';
 import { avisar } from './social.js';
 
@@ -108,8 +109,7 @@ export function vencedorDaMesa(p) {
   const s = p?.visao && JSON.parse(p.visao);
   if (!s) return null;
   if (!s.fim) return p.status === 'fim' ? null : s.jogadores.find((j) => !j.ia)?.id || null;
-  const nota = (x) => x.pontos + (s.fim.vencedores.includes(x.id) ? 1000 : 0);
-  return s.fim.placar.filter((x) => !s.jogadores.find((j) => j.id === x.id).ia).sort((a, b) => nota(b) - nota(a))[0]?.id || null;
+  return podioDe(s).find((x) => !s.jogadores.find((j) => j.id === x.id).ia)?.id || null;
 }
 
 /** Confere as mesas da fase e, se todas acabaram, monta a próxima ou coroa o campeão. Repetir não faz mal. */

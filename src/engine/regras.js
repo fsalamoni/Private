@@ -4,6 +4,7 @@
  * A partida guarda a cópia com que começou: mudar no painel só afeta as próximas.
  */
 import { CUSTOS, LIMITES, RECURSOS } from './data.js';
+import { FROTAS_PADRAO, lerFrotas, lerRegioes, lerVitoria, mudancasDosModos, REGIOES_PADRAO, VITORIA_PADRAO } from './modos.js';
 
 /** Cada opção, com o nome e a explicação que aparecem no painel e na Ajuda. A primeira é sempre a do manual. */
 export const OPCOES = {
@@ -33,6 +34,7 @@ export const MANUAL = {
   grade: 'quadrada', dados: 'bonus', empate: 'ataque',
   custos: Object.fromEntries(PECAS.map((p) => [p, Object.fromEntries(RECURSOS.map((r) => [r, CUSTOS[p][r] || 0]))])),
   limites: { ...LIMITES },
+  vitoria: VITORIA_PADRAO, regioes: REGIOES_PADRAO, frotas: FROTAS_PADRAO,
 };
 
 /** Confere o que veio do painel ou da rede e devolve as regras completas, em objeto novo. O que falta vale como no manual. */
@@ -60,6 +62,10 @@ export function lerRegras(r) {
     if (!Number.isInteger(n) || n < de || n > ate) erro(`O limite de ${k === 'canhoes' ? 'canhões' : k} vai de ${de} a ${ate}.`);
     out.limites[k] = n;
   }
+  out.vitoria = lerVitoria(x.vitoria);
+  out.regioes = lerRegioes(x.regioes);
+  out.frotas = lerFrotas(x.frotas);
+  if (out.vitoria.modo === 'regioes') out.regioes.modo = 'regioes'; // esse objetivo só existe com o mapa dividido
   return out;
 }
 
@@ -79,6 +85,7 @@ export function mudancas(regras) {
     ...PECAS.map((p) => textoCusto(r.custos[p]) !== textoCusto(MANUAL.custos[p]) && `${NOME_PECA[p]} custa ${textoCusto(r.custos[p])}`),
     ...[['navios', 'navio', 'navios', 'frota'], ['canhoes', 'canhão', 'canhões', 'navio'], ['mastros', 'mastro', 'mastros', 'navio'], ['vidas', 'vida', 'vidas', 'navio']]
       .map(([k, um, varios, por]) => r.limites[k] !== MANUAL.limites[k] && `Até ${r.limites[k]} ${r.limites[k] === 1 ? um : varios} por ${por}`),
+    ...mudancasDosModos(r),
   ].filter(Boolean);
 }
 

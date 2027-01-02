@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
-import { alcance, caminho, casasVistas, vizinhas } from '../engine/engine.js';
+import { alcance, caminho, casasVistas, jogador, vizinhas } from '../engine/engine.js';
 import { limitesDe } from '../engine/regras.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
@@ -671,7 +671,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (o?.afunda != null) { cena.remove(o.modelo.raiz); o.modelo.descartar(); navios.delete(n.id); o = null; } // o replay voltou: o navio reaparece
       if (!o) {
         const cor = cores[n.dono];
-        const dono = s.jogadores.find((j) => j.id === n.dono);
+        const dono = jogador(s, n.dono);
         const casco = `navios/${NAVIOS[cascoDe(s, dono)].arquivo}`;
         const modelo = criarNavio(visualDe(dono, cor), simples || qualidade < 1 ? `${casco}.leve` : casco, 'navio-mapa');
         // navio novo desliza do porto para a água

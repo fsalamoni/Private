@@ -285,11 +285,13 @@ test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', a
   const regrasDa = async (r) => (await raiz.doc(`partidas/${r.id}`).get()).data().regras;
   await falha(painel(como('bia'), { op: 'regras', regras: { dados: 'soma' } }), /restrita/);
   await falha(painel(como('ana'), { op: 'regras', regras: { dados: 'trapaça' } }), /desconhecida/);
+  await falha(painel(como('ana'), { op: 'regras', regras: { vitoria: { modo: 'sorte' } } }), /./);
   await nega(setDoc(doc(ana, 'config/global'), { regras: { dados: 'soma' } }));
-  await painel(como('ana'), { op: 'regras', regras: { dados: 'soma', custos: { navio: { ouro: 3 } } } });
+  await painel(como('ana'), { op: 'regras', regras: { dados: 'soma', custos: { navio: { ouro: 3 } }, vitoria: { modo: 'coroa', rodadas: 3 }, regioes: { modo: 'regioes' }, frotas: { patrulha: 1 } } });
   const comRegra = await regrasDa(await partidas.criar(raiz, await ativo('bia'), { regras: { dados: 'porCanhao' } }));
   assert.equal(comRegra.dados, 'soma');
   assert.deepEqual(comRegra.custos.navio, { madeira: 0, ferro: 0, rum: 0, ouro: 3 });
+  assert.deepEqual([comRegra.vitoria.modo, comRegra.vitoria.rodadas, comRegra.regioes.modo, comRegra.frotas.patrulha], ['coroa', 3, 'regioes', 1]);
   await painel(como('ana'), { op: 'regras' });
   assert.equal((await raiz.doc('config/global').get()).data().regras, null);
   await painel(como('ana'), { op: 'config', manutencao: true, aviso: 'Voltamos já', tempoTurno: 90 });

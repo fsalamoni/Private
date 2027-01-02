@@ -16,7 +16,11 @@ export const partidaSalva = () => { try { return naMemoria || JSON.parse(localSt
  * `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca.
  * Valem as regras que o admin deixou, a não ser que a partida traga as suas (a de teste do painel).
  */
-export function comecar(config, capitulo = null) { const s = novaPartida({ ...config, regras: config.regras ?? lembrado('regras') }); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); medir('partida'); estreou(); return s; }
+export function comecar(config, capitulo = null) {
+  const r = lembrado('regras');
+  const daCampanha = r && { ...r, vitoria: undefined, regioes: undefined, frotas: undefined }; // cada capítulo já tem o objetivo dele
+  const s = novaPartida({ ...config, regras: config.regras ?? (capitulo == null ? r : daCampanha) }); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); medir('partida'); estreou(); return s;
+}
 export const capituloEmJogo = () => lembrado('capitulo') ?? null;
 /** Passa a jogar um estado pronto, como o que sobra do tutorial. */
 export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); medir('partida'); estreou(); }

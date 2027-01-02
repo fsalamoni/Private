@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { compartilhar, useAcao } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { Carregando, Janela, Rosto, Traco } from '../game/pecas.jsx';
+import { comoVence } from '../engine/modos.js';
 import { OpcoesVariedade, resumoVariedade } from '../game/Variedade.jsx';
 import { tamanhoPara } from '../engine/extras.js';
 import { Bandeira, Busto, Cartaz, Vazio } from '../game/visuais.jsx';
@@ -123,7 +124,7 @@ function Torneio({ id }) {
   return (
     <main className="pagina">
       <h1>{t.nome}</h1>
-      <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {t.meta} pontos para vencer, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada{resumoVariedade(t) && `, com ${resumoVariedade(t)}`}.</p>
+      <p>{ESTADO[t.status]}. Mesas de até {t.porMesa}, {comoVence(t.regras?.vitoria, t.meta)}, {TEMPO[t.tempoTurno] || `${t.tempoTurno} segundos`} por jogada{resumoVariedade(t) && `, com ${resumoVariedade(t)}`}.</p>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {campeao && <div className="campeao"><Cartaz n={campeao.avatar} nome={campeao.nome} premio="Vela Dourada"><p>Venceu o torneio</p></Cartaz></div>}
       {t.status === 'fim' && !campeao && <p>Terminou sem campeão: todos abandonaram as mesas.</p>}

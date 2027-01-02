@@ -175,7 +175,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .vista { position: absolute; top: 6px; right: 6px; min-height: 36px; padding: 4px 12px; font-size: .8125rem; background: rgb(10 24 34 / .82); border-color: var(--ouro); color: var(--ouro); }
 .vista.centro { top: 48px; }
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
-.palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
+.palco:has(.tabuleiro-caixa.livre) { overflow: clip; } .palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; }
 .mesa:has(.tabuleiro-caixa.livre) .ferramentas button[aria-label="Mudar o zoom do mapa"] { display: none; }
 .cinema { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(4 10 16 / .88); animation: surgir-abertura .25s ease-out both; }
 .cinema video, .cinema img { width: min(100vw, 177.8dvh, 1120px); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
@@ -188,6 +188,12 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 @keyframes sumir { to { opacity: 0; visibility: hidden; } }
 .acontecimento.batalha { animation-delay: .65s; animation-fill-mode: both; }
 .acontecimento.batalha strong, .acontecimento.batalha em { animation: surgir .3s 1.55s both; }
+/* dados rolando no mapa: o cartão espera eles pararem, e até lá não recebe o toque */
+.acontecimento.no-mapa { animation: surgir .25s 1.4s ease-out both, intocavel 0s 1.4s backwards; }
+.acontecimento.no-mapa.batalha strong, .acontecimento.no-mapa.batalha em { animation-delay: 1.55s; } .no-mapa .dado { width: 40px; }
+.no-mapa.batalha .dado { display: none; } .no-mapa.batalha .lados { gap: 8px; } .no-mapa.batalha .lados > span { flex: 1; width: auto; min-width: 0; font-size: .875rem; } .no-mapa .lados b { white-space: nowrap; } .no-mapa .lados b small { font-size: .75rem; } /* as faces estão no mapa; aqui fica a conta */
+.acontecimento.no-mapa { align-self: start; margin-top: 8px; padding: 8px 12px; gap: 4px; } /* em cima: o meio é da batalha e embaixo param os dados */
+@keyframes intocavel { from { pointer-events: none; } }
 .acontecimento.dado { align-self: start; margin-top: 24px; padding: 12px; width: auto; pointer-events: none; }
 .dado3d { display: inline-block; width: 56px; height: 56px; perspective: 320px; }
 .cubo { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); animation: rolar .85s cubic-bezier(.2, .8, .3, 1) backwards; }

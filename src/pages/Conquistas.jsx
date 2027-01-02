@@ -1,8 +1,9 @@
-/** Conquistas. O que se ganha contra a IA vale neste aparelho; o que se ganha online vale na conta. Daqui também se abre a escolha do visual. */
+/** Conquistas. O que se ganha contra a IA e o que se ganha online contam separado; com conta, os dois ficam nela. Daqui também se abre a escolha do visual. */
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { feitosLocais, guardarVisual, rostoLocal, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
+import { useGuardado } from '../core/guardado.js';
 import { BANDEIRAS, CONQUISTAS, VELAS, conquistasDe, conquistou, liberado, visualValido } from '../engine/premios.js';
 import { JanelaAparencia, Retrato } from '../game/aparencia.jsx';
 import { Regua } from '../game/pecas.jsx';
@@ -10,6 +11,7 @@ import { Amostra, Bandeira, Cera, premioDe } from '../game/visuais.jsx';
 
 export default function Conquistas() {
   const { fb, perfil, uid, salvarPerfil } = useConta();
+  useGuardado();
   const [q, setQ] = useSearchParams();
   const [onde, setOnde] = useState(null);
   const online = Boolean(perfil) && onde !== 'aparelho';
@@ -25,11 +27,11 @@ export default function Conquistas() {
       {perfil && (
         <div className="abas" role="group" aria-label="Onde você jogou">
           <button type="button" aria-pressed={online} onClick={() => setOnde('online')}>Online</button>
-          <button type="button" aria-pressed={!online} onClick={() => setOnde('aparelho')}>Neste aparelho</button>
+          <button type="button" aria-pressed={!online} onClick={() => setOnde('aparelho')}>Contra a IA</button>
         </div>
       )}
       <p>{online ? 'Contam partidas online com pelo menos duas pessoas até o fim. O visual daqui aparece nas salas.'
-        : `Contam partidas suas contra a IA, neste aparelho.${fb && !uid ? ' Online, as conquistas ficam na sua conta.' : ''}`}</p>
+        : `Contam partidas suas contra a IA${perfil ? ', em todos os seus aparelhos.' : `, neste aparelho.${fb && !uid ? ' Com uma conta, elas vão junto para o celular novo.' : ''}`}`}</p>
 
       <section className="atalho-visual">
         <Retrato avatar={avatar} visual={visual} lugar={0} />

@@ -1,5 +1,6 @@
 /** Tudo o que as variedades mostram na tela: escolha de mapa e capitão, e o painel "A bordo" da mesa. */
 import { useState } from 'react';
+import { meusMapas } from '../core/aparelho.js';
 import { CORES } from '../engine/data.js';
 import { MODOS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
@@ -12,12 +13,6 @@ import { Busto } from './visuais.jsx';
 import '../extras.css';
 
 const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
-
-// ------------------------------------------------------------ mapas guardados no aparelho
-
-const CHAVE = 'mare:mapas:v1';
-export const meusMapas = () => { try { return JSON.parse(localStorage.getItem(CHAVE)) || []; } catch { return []; } };
-export const guardarMapas = (lista) => { try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { /* sem armazenamento: o mapa vale só nesta visita */ } };
 
 // ------------------------------------------------------------ desenhos
 

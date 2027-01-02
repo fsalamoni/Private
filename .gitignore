@@ -10,3 +10,4 @@ functions/engine
 *-debug.log
 kit-tabuleiro.pdf
 .impeccable
+__pycache__

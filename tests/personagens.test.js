@@ -22,7 +22,7 @@ test('cada personagem tem a versão detalhada e a leve, com o mesmo esqueleto e 
     assert.deepEqual(j.skins[0].joints.map((i) => j.nodes[i].name).sort(), OSSOS, a);
     assert.deepEqual(j.animations.map((x) => x.name).sort(), ANIMACOES, a);
     const partes = j.meshes.flatMap((m) => m.primitives);
-    assert.ok(partes.reduce((s, p) => s + j.accessors[p.indices].count / 3, 0) <= maxTri + 80, `${a} tem triângulos demais`);
+    assert.ok(partes.reduce((s, p) => s + j.accessors[p.indices].count / 3, 0) <= maxTri + 10, `${a} tem triângulos demais`);
     assert.equal(j.materials.length, 1, a);
     assert.equal(j.images.length, 1, a);
     assert.notEqual(j.materials[0].alphaMode, 'BLEND', a);

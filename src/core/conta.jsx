@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Carregando } from '../game/pecas.jsx';
 import { Vazio } from '../game/visuais.jsx';
-import { guardarVisual } from './aparelho.js';
+import { lerRegras } from '../engine/regras.js';
+import { guardarVisual, lembrar } from './aparelho.js';
 import { conectar } from './firebase.js';
 import { ligarGuardado } from './guardado.js';
 import { tituloDe } from './titulos.js';
@@ -36,7 +37,13 @@ export function ProvedorConta({ children }) {
       setFb(c);
       if (!c) { setPessoa(null); return; }
       const a = c.A.onAuthStateChanged(c.auth, setPessoa);
-      const b = c.F.onSnapshot(c.F.doc(c.db, 'config', 'global'), (d) => setConfig(d.data() || {}), () => {});
+      const b = c.F.onSnapshot(c.F.doc(c.db, 'config', 'global'), (d) => {
+        const x = d.data() || {};
+        // Regra que esta versão do jogo não conhece: joga com as do manual até a página atualizar.
+        try { x.regras = x.regras ? lerRegras(x.regras) : null; } catch { x.regras = null; }
+        lembrar('regras', x.regras); // a partida no aparelho usa as mesmas, também sem internet
+        setConfig(x);
+      }, () => {});
       soltar = () => { a(); b(); };
     });
     return () => soltar();

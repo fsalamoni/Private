@@ -224,6 +224,17 @@ test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', a
   await nega(getDocs(collection(bia, 'denuncias')));
   const [d] = (await painel(como('ana'), { op: 'denuncias' })).lista;
   await painel(como('ana'), { op: 'resolverDenuncia', id: d.id, motivo: 'Conta bloqueada' });
+  // regras: só o admin muda, o servidor confere, a sala copia, e o pedido do cliente não passa
+  const regrasDa = async (r) => (await raiz.doc(`partidas/${r.id}`).get()).data().regras;
+  await falha(painel(como('bia'), { op: 'regras', regras: { dados: 'soma' } }), /restrita/);
+  await falha(painel(como('ana'), { op: 'regras', regras: { dados: 'trapaça' } }), /desconhecida/);
+  await nega(setDoc(doc(ana, 'config/global'), { regras: { dados: 'soma' } }));
+  await painel(como('ana'), { op: 'regras', regras: { dados: 'soma', custos: { navio: { ouro: 3 } } } });
+  const comRegra = await regrasDa(await partidas.criar(raiz, await ativo('bia'), { regras: { dados: 'porCanhao' } }));
+  assert.equal(comRegra.dados, 'soma');
+  assert.deepEqual(comRegra.custos.navio, { madeira: 0, ferro: 0, rum: 0, ouro: 3 });
+  await painel(como('ana'), { op: 'regras' });
+  assert.equal((await raiz.doc('config/global').get()).data().regras, null);
   await painel(como('ana'), { op: 'config', manutencao: true, aviso: 'Voltamos já', tempoTurno: 90 });
   await falha(partidas.criar(raiz, await ativo('bia'), {}), /manutenção/);
   await painel(como('dona'), { op: 'remover', uid: 'ana', motivo: 'Saiu da equipe' });
@@ -231,7 +242,7 @@ test('painel: só admin entra, só o master nomeia, e tudo fica na auditoria', a
   await painel(como('dona'), { op: 'apagarPartida', id: sala, motivo: 'Teste' });
   assert.equal((await raiz.collection(`partidas/${sala}/recados`).get()).size, 0);
   const acoes = (await painel(como('dona'), { op: 'auditoria' })).lista.map((x) => x.acao);
-  assert.deepEqual(acoes.toSorted(), ['admin_nomeado', 'admin_removido', 'config_alterada', 'conta_bloqueada', 'denuncia_resolvida', 'partida_apagada']);
+  assert.deepEqual(acoes.toSorted(), ['admin_nomeado', 'admin_removido', 'config_alterada', 'conta_bloqueada', 'denuncia_resolvida', 'partida_apagada', 'regras_alteradas', 'regras_alteradas']);
   await nega(getDocs(collection(ana, 'auditoria')));
   assert.equal((await painel(como('dona'), { op: 'resumo' })).pessoas, 3);
 });

@@ -1,18 +1,21 @@
-import { CARTAS_RECURSO, CUSTOS, MODOS, TESOUROS } from '../engine/data.js';
+import { CARTAS_RECURSO, MODOS, TESOUROS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
-import { chance } from '../engine/engine.js';
+import { chance, custosDe, limitesDe, textoCusto } from '../engine/regras.js';
 import { useEffect, useRef, useState } from 'react';
 import { CartaEvento, CartaMissao, CartaPonto, CartaRecurso, CartaTesouro } from '../game/cartas.jsx';
 import { Custo, Dado, Icone, NOME_RECURSO, Regua, Traco } from '../game/pecas.jsx';
 import { CartaCapitao, Simbolo } from '../game/visuais.jsx';
+import { useConta } from '../core/conta.jsx';
 import '../livro.css';
 
-const LINHAS = [
-  ['navio', 'Navio', CUSTOS.navio, '3 por frota', 'Entra com 3 vidas em um porto livre seu ou ao lado de outro navio seu. Vale 1 ponto.'],
-  ['mastro', 'Mastro', CUSTOS.mastro, '2 por navio', '1 casa a mais por turno, só para aquele navio.'],
-  ['canhao', 'Canhão', CUSTOS.canhao, '2 por navio', 'Soma 1 no dado, no ataque e na defesa.'],
-  ['vida', 'Vida', CUSTOS.vida, '3 por navio', 'Recupera 1 vida perdida.'],
-  ['saque', 'Enterrar tesouro', CUSTOS.enterrar, 'sem limite', 'Vira 1 Carta de Ponto de Saque, que ninguém tira de você.'],
+const vidas = (n) => `${n} ${n === 1 ? 'vida' : 'vidas'}`;
+/** Tabela de construção com os preços e limites de `s` (a partida, ou as regras que valem agora). */
+const linhasDe = (s, c = custosDe(s), l = limitesDe(s)) => [
+  ['navio', 'Navio', c.navio, `${l.navios} por frota`, `Entra com ${vidas(l.vidas)} em um porto livre seu ou ao lado de outro navio seu. Vale 1 ponto.`],
+  ['mastro', 'Mastro', c.mastro, `${l.mastros} por navio`, '1 casa a mais por turno, só para aquele navio.'],
+  ['canhao', 'Canhão', c.canhao, `${l.canhoes} por navio`, 'Soma 1 no dado, no ataque e na defesa.'],
+  ['vida', 'Vida', c.vida, `${l.vidas} por navio`, 'Recupera 1 vida perdida.'],
+  ['saque', 'Enterrar tesouro', c.enterrar, 'sem limite', 'Vira 1 Carta de Ponto de Saque, que ninguém tira de você.'],
 ];
 /** Marca de onde vem a regra: do manual do jogo (com a página) ou criada para esta versão. */
 const Manual = ({ p }) => <small className="origem">do manual{p ? `, pág. ${p}` : ''}</small>;
@@ -63,7 +66,10 @@ const DIFERENCAS = [
 ];
 const CHANCES = [['2 a mais', 2, 0], ['1 a mais', 1, 0], ['Iguais', 0, 0], ['1 a menos', 0, 1], ['2 a menos', 0, 2], ['3 a menos', 0, 3]];
 
-export default function Regras({ embutida }) {
+/** `regras`: as da partida aberta. Fora dela, as que o admin deixou valendo. */
+export default function Regras({ embutida, regras }) {
+  const conta = useConta();
+  const s = { regras: embutida ? regras : conta?.config.regras };
   const Fora = embutida ? 'div' : 'main';
   return (
     <Fora className={embutida ? 'regras' : 'pagina regras'}>
@@ -91,7 +97,7 @@ export default function Regras({ embutida }) {
 
       <Capitulo id="construcao">
       <div className="rolagem"><table className="dobra obras"><thead><tr><th>Item</th><th>Custo</th><th>Limite</th><th>Efeito</th></tr></thead>
-        <tbody>{LINHAS.map(([i, n, c, l, t]) => <tr key={n}><th scope="row"><Icone nome={i} t={40} />{n}</th><td data-r="Custo"><Custo c={c} /></td><td data-r="Limite">{l}</td><td>{t}</td></tr>)}</tbody></table></div>
+        <tbody>{linhasDe(s).map(([i, n, c, l, t]) => <tr key={n}><th scope="row"><Icone nome={i} t={40} />{n}</th><td data-r="Custo"><Custo c={c} /></td><td data-r="Limite">{l}</td><td>{t}</td></tr>)}</tbody></table></div>
       </Capitulo>
 
       <Capitulo id="combate">
@@ -118,7 +124,7 @@ export default function Regras({ embutida }) {
       <Capitulo id="cartas">
       <h3>Cartas de recurso</h3>
       <p>São {Object.values(CARTAS_RECURSO).reduce((a, b) => a + b, 0)} cartas de quatro tipos. <Manual p="2" /> Ficam escondidas na sua mão e servem para construir, pagar a Tempestade, negociar e subornar. A divisão por tipo é {Object.entries(CARTAS_RECURSO).map(([r, n]) => `${n} de ${NOME_RECURSO[r]}`).join(', ')}. <Nosso /> O manual dá só o total.</p>
-      <p><b>Quando você recebe:</b> 3 no começo; 1 por ilha sua no início de cada turno seu; em trocas, ameaças e subornos; e em cartas de Tesouro. <b>Como usa:</b> toque em Construir, ou ofereça em uma negociação. Exemplo: um canhão custa 2 Ferro, 1 Rum e 1 Ouro.</p>
+      <p><b>Quando você recebe:</b> 3 no começo; 1 por ilha sua no início de cada turno seu; em trocas, ameaças e subornos; e em cartas de Tesouro. <b>Como usa:</b> toque em Construir, ou ofereça em uma negociação. Exemplo: um canhão custa {textoCusto(custosDe(s).canhao).replace(/, ([^,]*)$/, ' e $1')}.</p>
       <ul className="grade recursos">{Object.entries(CARTAS_RECURSO).map(([r, n]) => <li key={r}><CartaRecurso tipo={r} qtd={n} /></li>)}</ul>
       <h3>Cartas de Ponto de Saque</h3>
       <div className="com-carta"><CartaPonto /><div>

@@ -10,10 +10,11 @@ import {
 } from 'three';
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
-import { casasVistas } from '../engine/engine.js';
+import { alcance, caminho, casasVistas, vizinhas } from '../engine/engine.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
+import { criarGestos } from './gestos.js';
 import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { cascoDe, NAVIOS } from './navios.js';
@@ -27,6 +28,7 @@ import { velaDe } from './visuais.jsx';
 const ELEV = (52 * Math.PI) / 180; // inclinação da câmera: de cima, mas vendo o costado
 const SEN = Math.sin(ELEV);
 const COS = Math.cos(ELEV);
+const ABRE = 2300; // ms entre a pá e a tampa do baú aberta: o efeito da carta começa aqui
 const ESCALA = 1.3; // miniatura um pouco maior que a casa, para ler bem no celular
 
 /** Cores do navio de um jogador: a vela que ele escolheu e, sem listra própria, a listra na cor do dono. */
@@ -296,16 +298,18 @@ function criarCena(canvas, aoMata, aoCasa) {
     return p;
   };
   /** Pirata que aparece numa casa, comemora por `seg` segundos e some. */
-  function figurante(x, z, n, seg = 2.6, cava = null) {
+  function figurante(x, z, n, seg = 2.6, cava = null, onde = null) { // `onde` prende o pirata a um ponto que se mexe, como o convés
     if (parada()) return;
     const p = pirata(n);
-    p.position.set(x, 3, z);
+    if (onde) p.position.copy(onde()); else p.position.set(x, Math.max(3, vista.altura(x, z)), z);
     p.rotation.y = cava ? Math.atan2(cava[0] - x, cava[1] - z) : (Math.random() - 0.5) * 0.8; // quem cava olha para o buraco
     p.posar(cava ? 'cavar' : 'comemorar');
     cena.add(p);
-    let t = 0; const fase = Math.random() * 3; let cavando = !!cava;
+    let t = 0; const fase = Math.random() * 3; let cavando = !!cava; const pedido = seg;
     vivos.push((dt) => {
+      if (!cava) seg = Math.max(pedido, p.dura('comemorar', 0)); // cada pirata comemora no seu tempo: a volta sai inteira
       t += dt;
+      if (onde) p.position.copy(onde());
       if (cavando && t > p.dura('cavar', 1.8)) { cavando = false; p.posar('comemorar'); }
       p.viver(dt, Math.min(t * 5, (seg - t) * 4), Math.sin((t + fase) * 7) * 0.12);
       if (cavando && p.cruzou(0.62)) faisca((x + cava[0]) / 2, 4, (z + cava[1]) / 2, { cor: '#e2c98a', n: 7, forca: 7, sobe: 13, vida: 0.6, tam: 1.8, cresce: 0.2, peso: 60 }); // a areia sai da pá
@@ -553,14 +557,18 @@ function criarCena(canvas, aoMata, aoCasa) {
     return melhor?.n;
   };
 
+  const gestos = criarGestos({ cena, vivos, navios, depois, faisca, anel, espirro, fumaca, figurante, focar, avariar, chao, altura: (x, z) => (vista.ligada ? vista.altura(x, z) : 0), longe: () => (vista.ligada ? Math.max(1, Math.min(2.4, vista.dist / 260)) : 1.3), olho: () => { const p = (vista.ligada ? vista.camera : camera).position; return [p.x, p.z]; }, clarao: (v) => { if (!parada()) clarao = Math.max(clarao, v); } });
+
   function acontecer(d, antes, s) {
+    if (!parada()) gestos.acontecer(d, antes, s, olhos);
     if (['dado', 'sorte', 'batalha'].includes(d.tipo)) jogarDados(d, s, olhos);
     if (d.tipo === 'batalha') {
       if (semCena) return; // animações da cena desligadas em Ajustes: o resultado aparece no diário e nos navios
       const alvo = chao(d.casa);
       const atacante = maisPerto(d.quem, alvo);
       if (!atacante) return;
-      const de = [atacante.modelo.raiz.position.x, atacante.modelo.raiz.position.z];
+      const de = atacante.alvo; // onde ele está chegando: o tiro não espera o fim da manobra
+      atacante.pressa = true;
       // vira para o alvo o costado que estiver mais perto, para o canhão já estar apontado no primeiro tiro
       const costado = (o) => { const r = Math.atan2(-(alvo[1] - de[1]), alvo[0] - de[0]) + Math.PI / 2; return r + (Math.cos(r - o.modelo.raiz.rotation.y) < 0 ? Math.PI : 0); };
       atacante.mira = costado(atacante);
@@ -586,11 +594,13 @@ function criarCena(canvas, aoMata, aoCasa) {
         const [mx, mz] = chao(s.casas.length - 1).map((v) => v / 2);
         const bordo = (Math.sin(ry) * (mx - x) + Math.cos(ry) * (mz - z) < 0 ? -0.8 : 0.8) * U;
         x += Math.sin(ry) * bordo; z += Math.cos(ry) * bordo;
+        if (!parada()) gestos.bote(x, z + 1, 4.6);
         let tv = 0;
         vivos.push((dt) => { tv += dt; const op = tv < 4.4 && navios.get(nav.id) === nav ? 1 - 0.72 * Math.min(1, tv / 0.4, (4.4 - tv) / 0.4) : 1; nav.modelo.velar(op); return op < 1 || tv < 0.1; });
       }
       const [bx, bz] = [x, z];
       depois(parada() ? 0 : 1500, () => bau(bx, bz, TESOUROS.find((t) => t.id === d.carta)?.tom)); // o baú sobe quando a pá termina
+      if (!parada()) depois(ABRE, () => gestos.carta(d, antes, s, [bx, bz]));
       focar(x, z, 4.4, 180);
       const quem = Math.floor(Math.random() * PERSONAGENS.length); // dois piratas ao lado do baú
       figurante(x - 9, z + 3, quem, 4.4, [x, z]); figurante(x + 9, z + 3, quem + 5, 4.4, [x, z]);
@@ -603,10 +613,16 @@ function criarCena(canvas, aoMata, aoCasa) {
     } else if (d.tipo === 'tempestade') {
       if (!parada()) clarao = 1; // quem pediu calma fica sem o pisca-pisca do relâmpago
     } else if (d.tipo === 'construiu' && d.casa != null) {
+      if (d.item !== 'navio') return; // mastro, canhão e vida têm a própria obra, no navio
       const [x, z] = chao(d.casa);
-      espirro(x, z);
-      faisca(x, 10, z, { cor: '#ffe27a', n: 8, forca: 10, sobe: 14, vida: 0.7, tam: 2.5, soma: true });
+      depois(350, () => { espirro(x, z); anel(x, z, { raio: 34, vida: 1.1 }); faisca(x, 10, z, { cor: '#ffe27a', n: 8, forca: 10, sobe: 14, vida: 0.7, tam: 2.5, soma: true }); });
     }
+  }
+
+  /** Casas por onde o navio passou de `de` até `ate`: o caminho mais curto por mar, sem cruzar a Tempestade se ninguém pagou. */
+  function rumo(antes, de, ate, cruzou) {
+    for (const cartas of cruzou ? [Infinity] : [0, Infinity]) { const c = caminho(alcance(antes, de, { cartas }), ate); if (c.length) return c; }
+    return [ate];
   }
 
   /** Troca entre a vista de cima, alinhada ao mapa desenhado, e a vista livre com relevo. */
@@ -634,7 +650,14 @@ function criarCena(canvas, aoMata, aoCasa) {
     nevoeiro.mirar(s.casas.length, casasVistas(s, eu), chao);
     if (!parada() && !semDados) dados.preparar(Object.keys(PAPEIS).flatMap((papel) => s.jogadores.map((j) => peleDe(s, j.id, papel))).filter((n, i, t) => t.indexOf(n) === i));
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
-    const houveBatalha = novos.some((d) => d.tipo === 'batalha');
+    const houve = (tipo) => novos.some((d) => d.tipo === tipo);
+    const houveBatalha = houve('batalha');
+    const carta = novos.find((d) => d.tipo === 'tesouro');
+    // o dano e a peça nova aparecem quando o tiro, o tentáculo ou o baú chegam, não antes
+    const espera = houveBatalha ? 900 : parada() ? 0 : carta ? ABRE + 200 : houve('kraken') ? 1200 : houve('erupcao') ? 1070 : 0;
+
+    // vida perdida sem batalha, carta, Kraken nem vulcão: é a carta Bala perdida, que só aparece no diário se afundar o navio
+    const perdida = antes && s.seq >= antes.seq && !parada() && novos.every((d) => ['afundou', 'missao', 'fim'].includes(d.tipo));
 
     const presentes = new Set();
     s.navios.forEach((n) => {
@@ -647,23 +670,45 @@ function criarCena(canvas, aoMata, aoCasa) {
         const dono = s.jogadores.find((j) => j.id === n.dono);
         const casco = `navios/${NAVIOS[cascoDe(s, dono)].arquivo}`;
         const modelo = criarNavio(visualDe(dono, cor), simples || qualidade < 1 ? `${casco}.leve` : casco, 'navio-mapa');
-        modelo.raiz.position.set(x, 0, z);
+        // navio novo desliza do porto para a água
+        const berco = parada() || !novos.some((d) => d.tipo === 'construiu' && d.casa === n.casa) ? null : vizinhas(s, n.casa).find((c) => s.casas[c] >= 0);
+        const [bx, bz] = berco == null ? [x, z] : chao(berco).map((v, i) => v + ([x, z][i] - v) * 0.35);
+        modelo.raiz.position.set(bx, 0, bz);
         modelo.raiz.scale.setScalar(antes ? 0.01 : ESCALA);
         modelo.raiz.rotation.y = -0.45;
         cena.add(modelo.raiz);
         o = { id: n.id, modelo, yaw: -0.45, fase: Math.random() * 6, dono: n.dono, cor, treme: 0, tremer() { o.treme = 0.5; } };
         navios.set(n.id, o);
       }
-      if (virou) o.modelo.raiz.position.set(x, 0, z);
-      o.alvo = [x, z];
-      // o dano aparece depois dos tiros, não antes
-      const aplicar = () => { o.vidas = n.vidas; o.modelo.montar(n); };
-      if (houveBatalha && o.vidas != null && n.vidas < o.vidas) depois(900, aplicar); else aplicar();
+      if (virou || !o.alvo) { if (virou) o.modelo.raiz.position.set(x, 0, z); o.rota = [[x, z]]; } else if (n.casa !== o.casa) {
+        if (carta?.carta === 'redemoinho' && carta.quem === n.dono && !parada()) {
+          o.rota = [[x, z]]; o.preso = true; depois(espera, () => gestos.redemoinho(o, [x, z]));
+        } else o.rota.push(...rumo(antes, o.casa, n.casa, houve('pedagio')).map(chao)); // contorna as ilhas mesmo quando o movimento chega de uma vez só
+      }
+      o.alvo = [x, z]; o.casa = n.casa;
+      o.quer = n;
+      if (agora < o.ate) return; // já há uma mudança a caminho: ela aplica o estado mais novo
+      const perdeu = o.tem && n.vidas < o.tem.vidas;
+      const aplicar = () => {
+        const t = o.quer; const tinha = o.tem;
+        o.vidas = t.vidas; o.tem = { mastros: t.mastros, canhoes: t.canhoes, vidas: t.vidas }; o.ate = 0;
+        o.modelo.montar(t);
+        if (!tinha || !novos.length || parada()) return;
+        const nova = ['mastros', 'canhoes', 'vidas'].find((k) => t[k] > tinha[k]);
+        if (nova) gestos.obra(o, nova);
+        if (carta && t.vidas < tinha.vidas) { const c = o.modelo.raiz.position; espirro(c.x, c.z); avariar(o); } // casco podre
+      };
+      const ms = perdeu && perdida ? 600 : espera;
+      if (!ms || !o.tem || ['mastros', 'canhoes', 'vidas'].every((k) => n[k] === o.tem[k])) { aplicar(); return; }
+      if (perdeu && perdida) gestos.balaPerdida(o);
+      o.ate = agora + ms / 1000; depois(ms, aplicar);
     });
     navios.forEach((o, id) => {
       if (presentes.has(id) || o.afunda != null) return;
+      if (!houve('afundou')) { cena.remove(o.modelo.raiz); o.modelo.descartar(); navios.delete(id); return; } // sumiu na névoa ou o replay pulou: não é naufrágio
       o.afunda = -1; // marcado; começa a contar quando os tiros chegarem
-      depois(houveBatalha ? 1000 : 0, () => { if (navios.get(id) !== o) return; o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); depois(600, () => anel(p.x, p.z, { raio: 30, vida: 1.3 })); });
+      if (perdida) gestos.balaPerdida(o);
+      depois(perdida ? 650 : espera && espera + 100, () => { if (navios.get(id) !== o) return; o.afunda = 0; const p = o.modelo.raiz.position; espirro(p.x, p.z); fumaca(p.x, 8, p.z, 10); depois(600, () => anel(p.x, p.z, { raio: 30, vida: 1.3 })); });
     });
     novos.slice(-4).forEach((d) => acontecer(d, antes, s)); // pular no replay não solta tudo de uma vez
   }
@@ -678,11 +723,19 @@ function criarCena(canvas, aoMata, aoCasa) {
     for (let i = vivos.length - 1; i >= 0; i -= 1) if (!vivos[i](dt)) vivos.splice(i, 1);
     navios.forEach((o, id) => {
       const r = o.modelo.raiz;
-      const dx = o.alvo[0] - r.position.x;
-      const dz = o.alvo[1] - r.position.z;
-      const anda = Math.hypot(dx, dz) > 1.2;
-      const k = 1 - Math.exp(-dt * 9);
-      r.position.x += dx * k; r.position.z += dz * k;
+      // segue a rota casa a casa: ganha velocidade, corta as curvas e freia ao chegar
+      const perna = (p) => Math.hypot(p[0] - r.position.x, p[1] - r.position.z);
+      while (o.rota.length > 1 && perna(o.rota[0]) < 13) o.rota.shift();
+      const dx = o.rota[0][0] - r.position.x;
+      const dz = o.rota[0][1] - r.position.z;
+      const falta = Math.hypot(dx, dz) + (o.rota.length - 1) * U;
+      const anda = falta > 1.2 && !o.preso;
+      if (anda) {
+        const teto = Math.max(o.pressa ? 420 : 215, falta / 0.8); // viagem longa não passa de um segundo e pouco
+        o.vel = Math.min(teto, falta * 8 + 6, (o.vel || 30) + dt * 900);
+        const k = Math.min(1, (o.vel * dt) / Math.hypot(dx, dz));
+        r.position.x += dx * k; r.position.z += dz * k;
+      } else { o.vel = 0; o.pressa = false; }
       if (anda) {
         parado = false;
         // esteira em V: duas linhas de espuma abrindo da popa, e borrifo dos dois lados da proa
@@ -700,7 +753,8 @@ function criarCena(canvas, aoMata, aoCasa) {
         o.onda = (o.onda ?? o.fase) - dt;
         if (o.onda <= 0) { o.onda = 2.8; anel(r.position.x, r.position.z, { cor: '#dff6ff', raio: 9, vida: 2 }); }
       }
-      if (r.scale.x < ESCALA && o.afunda == null) r.scale.setScalar(Math.min(ESCALA, r.scale.x + dt * 3));
+      if (r.scale.x < ESCALA && o.afunda == null && !o.preso) r.scale.setScalar(Math.min(ESCALA, r.scale.x + dt * 3));
+      if (o.preso && r.position.y < 0) { o.modelo.balancar(agora, o.fase, o.vidas ?? 3); return; } // o redemoinho é quem gira
       const rumo = o.mira ?? (anda ? Math.atan2(-dz, dx) : o.yaw);
       if (anda && o.mira == null) o.yaw = rumo;
       let giro = rumo - r.rotation.y;
@@ -791,6 +845,7 @@ function criarCena(canvas, aoMata, aoCasa) {
   return {
     sincronizar,
     camera: () => vista.camera.position.toArray().map(Math.round),
+    focar: vista.focar,
     ajustar,
     modo,
     pintar: vista.pintar,

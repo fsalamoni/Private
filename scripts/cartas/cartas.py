@@ -448,7 +448,7 @@ def tesouro_carpinteiro():
     p, nev, z = conves('noite', astro=(-0.35, 1, 0.3), luz=0.9)
     b = gente(p, lambda x, y: z, 11, 1.4, 0.2, -0.75, dict(GOLPE, braco_e=(-1.0, 0.1, 0), antebraco_e=(-0.3, 0, 0)))
     fino.fantasma(b)
-    fino.na_mao(p, b, fino.martelo(), giro=(-1.6, 0, 0), k=0.95)
+    fino.na_mao(p, b, fino.martelo(), giro=(-1.9, 0, 0), k=0.8)
     m = videos.Malha('bancada')
     for i in range(3): m.caixa((3.4, -1.1 + i * 0.45, z + 1.42), (3.0, 0.42, 0.14), pecas.TABUA[i], giro=(0, 0, 0.1))
     for x in (2.3, 4.5):
@@ -478,13 +478,13 @@ def tesouro_dedos():
     mato(p, c)
     z = c.altura(0, 0)
     b = gente(p, c.altura, 14, 1.9, -1.0, -0.95, dict(tronco=(0.25, 0, 0), cabeca=(-0.1, 0, 0.35), braco_d=(-1.5, 0.3, 0), antebraco_d=(-1.1, 0, 0), braco_e=(-1.5, -0.5, 0), antebraco_e=(-1.4, 0, 0)), (0.75, -0.4))
-    p.peca(fino.saco(1.05), 2.55, -2.05, z + 1.1, 0.4)
+    p.peca(fino.saco(0.72), 2.35, -1.95, z + 0.75, 0.4)
     d = Pirata(p, 8)
-    p.passos.append(lambda t: d.atuar('cair', (-2.6, 1.2, z + 0.15), -0.35, 0, 1.0))
+    p.passos.append(lambda t: d.pose((0.1, 0.5, z + 0.5), -0.1, (0.12, -0.12), inclina=-PI / 2, cabeca=(0, 0, 0.5), braco_d=(-0.55, 0.15, 0), antebraco_d=(-1.3, 0, 0), braco_e=(-0.1, -0.5, 0)))
     espalha(p, 34, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.uniform(-2.5, 2), -1.9 - abs(s.gauss(0, 0.5))))
-    p.peca(pecas.rum(), -5.0, -1.0, c.altura(-5, -1) - 0.05, 0.4, 0.28)
+    p.peca(pecas.rum(), -4.3, -0.9, c.altura(-4.3, -0.9) - 0.05, 0.4, 0.24)
     p.ponto((0.5, -5, z + 5), '#ffd0a0', 420, 1.4)
-    p.camera(lambda t: ((0.2, -10.5, z + 3.6), (0, 0, z + 1.55)), 36)
+    p.camera(lambda t: ((0.1, -10.5, z + 4.2), (-0.3, 0, z + 1.35)), 37)
     neblina(nev, 900)
     return p, 0
 
@@ -554,7 +554,7 @@ def tesouro_vazia():
 
 def tesouro_casco():
     """Casco podre: a chalupa presa nas pedras do recife, aberta e adernada."""
-    p, mar, nev, n = navio_em('tarde', '01_chalupa', 0.5, (7, -40, 8), (0, 0, 8.5), 34, astro=(-0.5, 1, 0.2), ondas=0.6, anda=0, luz=0.2, dano=2, rastro=False, estado={'balanco': 0, 'aderna': 0.3, 'arfa': 0.12, 'afunda': -0.4})
+    p, mar, nev, n = navio_em('tarde', '01_chalupa', 0.5, (8, -50, 9), (0.5, 0, 13.5), 29, astro=(-0.5, 1, 0.2), ondas=0.6, anda=0, luz=0.2, dano=2, rastro=False, estado={'balanco': 0, 'aderna': 0.3, 'arfa': 0.12, 'afunda': -0.4})
     s = random.Random(8)
     for i, (x, y, k) in enumerate(((7, -7.5, 4.2), (13, -3, 5), (1.5, -9.5, 3.0), (-6, -9, 2.6), (17, 4, 3.6), (-12, -5, 3.0), (10, -12, 2.2))):
         m = videos.Malha(f'rocha{i}')
@@ -598,12 +598,12 @@ def tesouro_ressaca():
     mato(p, c)
     z = c.altura(0, 0)
     d = Pirata(p, 8)
-    p.passos.append(lambda t: d.atuar('cair', (1.3, -0.3, z + 0.1), PI - 0.45, 0, 1.0))
+    p.passos.append(lambda t: d.pose((1.9, -0.7, z + 0.5), 0.2, (0.3, -0.1), inclina=-PI / 2, cabeca=(0, 0, 0.5), braco_d=(-0.55, 0.15, 0), antebraco_d=(-1.3, 0, 0), braco_e=(-0.1, -0.5, 0)))
     barril(p, 3.9, 1.6, z - 0.1, 1.25, 0.5)
-    for i, (x, y, deita, giro) in enumerate(((-3.0, -1.6, 0, 0), (2.6, -2.4, 1.5, 0.8), (-1.1, -2.7, 1.5, -1.0), (3.7, -1.2, 0, 1), (-4.1, 0.3, 0, 2))):
+    for i, (x, y, deita, giro) in enumerate(((-3.1, 0.4, 0, 0), (1.9, -2.3, 1.5, 1.2), (-1.3, -2.6, 1.5, -1.2), (3.2, -0.9, 0, 1), (-3.7, -0.9, 0, 2))):
         o = p.peca(pecas.rum())[0]
-        o.matrix_world = Matrix.Translation((x, y, c.altura(x, y) + (0.58 if deita else -0.05))) @ Matrix.Rotation(giro, 4, 'Z') @ Matrix.Rotation(deita, 4, 'X') @ Matrix.Scale(0.31, 4)
-    p.camera(lambda t: ((0.4, -9.6, z + 5.2), (0.1, -0.2, z + 0.85)), 37)
+        o.matrix_world = Matrix.Translation((x, y, c.altura(x, y) + (0.4 if deita else -0.05))) @ Matrix.Rotation(giro, 4, 'Z') @ Matrix.Rotation(deita, 4, 'X') @ Matrix.Scale(0.21, 4)
+    p.camera(lambda t: ((0.2, -8.6, z + 5.2), (0.1, -0.2, z + 0.75)), 38)
     neblina(nev, 900)
     return p, 0
 
@@ -635,7 +635,6 @@ def tesouro_maldicao():
     for x in (-1.6, 0.2, 1.7): m.torno([(0, 0.55), (0.25, 0.45), (0.9, 0.08), (1.2, -0.1)], '#e2c388', m=Matrix.Translation((x, -2.1, z)))
     p.peca([m])
     espalha(p, 26, lambda s: (s.gauss(0, 1.9), -2.5 - abs(s.gauss(0, 0.4)), z + 0.08))
-    fino.vento(p, [[(s * 0.5, 0.2, z + 3.6), (s * 1.6, 0, z + 4.4), (s * 1.2, 0.2, z + 5.3), (s * 2.3, 0.3, z + 6.2)] for s in (-1, 1)], '#6dffae', 0.09, 0.5)
     p.camera(lambda t: ((0.9, -12, z + 4.1), (0, 0, z + 2.35)), 39)
     neblina(nev, 900)
     return p, 1
@@ -684,35 +683,34 @@ def tesouro_redemoinho():
 def tesouro_netuno():
     """Sopro de Netuno: o rei do mar ergue-se das ondas e empurra a tempestade com o tridente."""
     p, mar, nev = cena('noite', astro=(0.25, 1, 0.42), ondas=1.0, centro=(0, 0), rumo=0.5, luz=1.0, crista=1.5)
-    b = Pirata(p, 5)
-    K = 7.5
-    def passo(t):
-        b.pose((0, 0, -11.5), -PI / 2 + 0.25, tronco=(-0.05, 0, 0.1), braco_d=(-1.5, 0.75, 0), antebraco_d=(-0.9, 0, 0), braco_e=(-1.55, -0.35, 0), antebraco_e=(-0.15, 0, 0))
-        b.raiz.matrix_local = b.raiz.matrix_local @ Matrix.Scale(K, 4)
-    p.passos.append(passo)
+    K = 8.5
+    corpo = p.vazio()
+    corpo.matrix_local = Matrix.Translation((0, 0, -12)) @ Matrix.Scale(K, 4)
+    b = Pirata(p, 5, pai=corpo)
+    p.passos.append(lambda t: b.pose((0, 0, 0), -PI / 2 - 0.3, tronco=(-0.05, 0, 0.1), braco_d=(-0.9, 0.9, 0), antebraco_d=(-1.2, 0, 0), braco_e=(-1.5, -0.7, 0), antebraco_e=(-0.15, 0, 0)))
     for o in b.arm.children_recursive:
         if o.type == 'MESH':
             for s in o.material_slots:
                 q = fino.principal(s.material)
                 if q.inputs['Base Color'].links:
                     de = q.inputs['Base Color'].links[0].from_socket
-                    s.material.node_tree.links.new(fino.palco.mistura(s.material.node_tree, 0.42, de, '#2fa0b0'), q.inputs['Base Color'])
-                q.inputs['Roughness'].default_value, q.inputs['Coat Weight'].default_value = 0.3, 0.6
+                    s.material.node_tree.links.new(fino.palco.mistura(s.material.node_tree, 0.3, de, '#3fb4c0'), q.inputs['Base Color'])
+                q.inputs['Roughness'].default_value, q.inputs['Coat Weight'].default_value = 0.45, 0.25
     tri, cor = p.peca(fino.tridente())[0], p.peca(fino.coroa())[0]
     def segue(t):
         fino.bpy.context.view_layer.update()
         q = b.arm.pose.bones
         mao = b.arm.matrix_world @ q['antebraco_d'].tail
-        tri.matrix_world = Matrix.Translation(mao) @ Matrix.Rotation(0.12, 4, 'Y') @ Matrix.Scale(5.2, 4)
+        tri.matrix_world = Matrix.Translation(mao) @ Matrix.Rotation(-0.1, 4, 'Y') @ Matrix.Scale(3.6, 4)
         topo = b.arm.matrix_world @ q['cabeca'].tail
-        cor.matrix_world = Matrix.Translation(topo + Vector((0, 0.3, -1.5))) @ Matrix.Rotation(0.1, 4, 'X') @ Matrix.Scale(4.4, 4)
+        cor.matrix_world = Matrix.Translation(topo + Vector((0, 0.2, 0.1))) @ Matrix.Rotation(0.1, 4, 'X') @ Matrix.Scale(6.2, 4)
     p.passos.append(segue)
-    mar.anel(0, 0, 7.5, 2.4, 1.0)
-    fino.vento(p, [[(-5 - i, -6, 9 + i * 1.6), (-13, -8 - i, 12 + i * 1.6), (-20, -6, 9 + i * 2), (-27, -3, 13 + i * 2.2), (-36, 0, 10 + i * 2.5)] for i in range(5)], '#dff6ff', 0.2, 0.6)
+    mar.anel(0, 0, 9, 2.6, 1.0)
+    fino.vento(p, [[(8 + i, -7, 9 + i * 1.8), (15, -8 - i, 11 + i * 1.8), (21, -6, 9 + i * 2), (28, -3, 12 + i * 2.2), (38, 0, 10 + i * 2.5)] for i in range(4)], '#dff6ff', 0.14, 0.45)
     p.nuvens([(-60, 130, 40, 15), (46, 140, 44, 17), (-10, 170, 58, 20)], '#8fa6c8', 0.1)
-    NavioFigura(p, mar, lambda t: dict(x=-25, y=8, rumo=PI - 0.3, balanco=1.4, aderna=0.2), '01_chalupa', rastro=False)
+    NavioFigura(p, mar, lambda t: dict(x=26, y=14, rumo=0.3, balanco=1.4, aderna=0.2), '01_chalupa', rastro=False)
     p.ponto((6, -22, 20), '#c8f2ff', 14000, 4)
-    p.camera(lambda t: ((3, -52, 6), (-4.5, 0, 11.5)), 34)
+    p.camera(lambda t: ((3, -54, 7), (5.5, 0, 12)), 33)
     neblina(nev, 700)
     return p, 1
 
@@ -730,3 +728,338 @@ def evento_kraken():
     p.camera(lambda t: ((6, -50, 7), (0, 0, 14)), 27)
     neblina('#3f6f78', 500)
     return p, 1.3
+
+
+def nave(p, mar, nome, x, y, rumo, anda=5.0, **k):
+    """Mais um navio na cena, andando para abrir espuma."""
+    d, e = (math.cos(rumo), math.sin(rumo)), k.pop('estado', {})
+    return NavioFigura(p, mar, lambda t: dict(x=x + d[0] * anda * (t - 1), y=y + d[1] * anda * (t - 1), rumo=rumo, **{'balanco': 1.1, **e}), nome, **k)
+
+
+def gaivotas(p, lugares, k=1.0):
+    for i, (x, y, z) in enumerate(lugares):
+        g = p.peca(cenario.gaivota(), x, y, z, 2.5 + i * 0.5, k)
+        for o in g[1:]: o.rotation_euler = ((0.3 if o.name.startswith('asa_e') else -0.3) * (-1) ** i, 0, 0)
+
+
+def chuva(p, caixa=(60, 50, 40), canto=(-30, -40, -2), n=1100, comp=1.6, fio=0.02):
+    m, s = fino.Malha('chuva'), random.Random(2)
+    for _ in range(n): m.caixa([canto[i] + caixa[i] * s.random() for i in range(3)], (fio, fio, comp), '#ffffff', giro=(0, 0.28, 0))
+    o = p.peca([m])[0]
+    fino.pinta(o, videos.material('chuva', '#b9d4dc', 0.5))
+    o.visible_shadow = False
+
+
+def pluma(p, x, y, z, alto=8, r=0.5, vento=0.35, cores=('#6b625c', '#8b8078', '#4a4441'), semente=1):
+    """Coluna de fumaça que abre e se inclina com o vento."""
+    s = random.Random(semente)
+    videos.Particulas(p, videos.gota(3), videos.nevoa('fumaca', 0.15, 0.55), [dict(t0=0, vida=3, v=(0, 0, 0.1), r=r * (0.7 + 1.9 * q) * s.uniform(0.7, 1.2), cor=s.choice(cores), p=(x + alto * vento * q ** 1.5 + s.gauss(0, r * (0.3 + q)), y + s.gauss(0, r * (0.3 + q)), z + alto * q)) for q in (i / 90 for i in range(90))])
+
+
+def evento_ventos():
+    """Ventos alísios: o galeão de velas cheias corre com as gaivotas."""
+    p, mar, nev = cena('dia', astro=(0.7, 1, 0.5), ondas=0.7, centro=(0, 0), rumo=0.3, luz=0.1, crista=1.3)
+    nave(p, mar, '05_galeao', -2, 0, -0.3, 11, estado={'arfa': 0.05, 'aderna': -0.1}, vento=1.3)
+    fino.vento(p, [[(-52, 2, 9 + i * 7), (-34, -6, 12 + i * 7), (-14, -13, 9 + i * 6.6), (8, -15, 12 + i * 6), (30, -12, 9 + i * 7), (44, -8, 13 + i * 7)] for i in range(4)], raio=0.16, forca=0.45)
+    gaivotas(p, ((-15, -22, 19), (17, -20, 23), (22, -24, 13)), 0.75)
+    p.camera(lambda t: ((12, -54, 7), (0, 0, 14)), 31)
+    neblina(nev, 900)
+    return p, 1
+
+
+def evento_calmaria():
+    """Calmaria: o mar vira espelho, as velas murcham e o navio não sai do lugar."""
+    p, mar, nev = cena('tarde', astro=(0.35, 1, 0.3), ondas=0.03, centro=(0, 0), rumo=0.5, luz=0.15, crista=0.1, aspero=0.02)
+    nave(p, mar, '02_escuna', 0, 0, 0.35, 0, rastro=False, vento=0.0, estado={'balanco': 0})
+    p.camera(lambda t: ((3, -56, 8), (0, 0, 9)), 31)
+    neblina(nev, 900)
+    return p, 1
+
+
+def evento_polvora():
+    """Pólvora molhada: chove no convés, o barril de pólvora virou sopa e a artilheira se desespera."""
+    p, nev, z = conves('noite', luz=1.0)
+    gente(p, lambda x, y: z, 7, 0.4, 0.5, -1.1, dict(tronco=(0.12, 0, 0), cabeca=(0.05, 0, 0), braco_d=(-2.3, 0.8, 0), antebraco_d=(-1.5, 0, 0), braco_e=(-2.3, -0.8, 0), antebraco_e=(-1.5, 0, 0)))
+    m = videos.Malha('barril_aberto')
+    g = Matrix.Translation((2.5, -0.5, z)) @ Matrix.Scale(0.95, 4)
+    fino.barril(m, g)
+    m.torno([(0.86, 2.36), (0.6, 2.5), (0.25, 2.66), (0, 2.7)], '#23201f', m=g)
+    p.peca([m])
+    s = random.Random(4)
+    po = videos.Malha('poca')
+    po.pedra((2.4, -1.6, z + 0.02), (1.5, 0.75, 0.07), '#23201f', rugas=0.25)
+    for _ in range(40): po.pedra((2.4 + s.gauss(0, 1), -1.7 + s.gauss(0, 0.45), z + 0.05), (s.uniform(0.03, 0.09),) * 3, '#1b1918', rugas=0.2, detalhe=1)
+    p.peca([po])
+    agua = videos.Malha('agua')
+    for x, y, r in ((0.6, -1.9, 0.8), (4.2, -1.3, 0.9), (1.5, -2.6, 0.7)): agua.pedra((x, y, z + 0.01), (r, r * 0.5, 0.03), '#5f86a8', rugas=0.12)
+    o = p.peca([agua])[0]
+    fino.pinta(o, videos.material('agua_poca', '#4f7390', 0.05, 0.03))
+    for i, (x, y) in enumerate(((-1.6, -0.9), (-1.0, -1.3), (-1.3, -0.5))):
+        k = videos.Malha(f'bola{i}')
+        k.pedra((x, y, z + 0.32), (0.32,) * 3, pecas.FERRO, rugas=0)
+        p.peca([k])
+    chuva(p, (12, 7, 7), (-4, -3, z - 0.2), 520, 0.5, 0.009)
+    p.ponto((0.4, -4, z + 3.6), '#ffd6a8', 260, 1.0)
+    p.ponto((4, -3.5, z + 3.2), '#9fc4ff', 160, 1.2)
+    p.camera(lambda t: ((1.3, -4.6, z + 2.5), (1.35, 0.6, z + 1.6)), 20)
+    neblina(nev, 900)
+    return p, 0
+
+
+def evento_patrulha():
+    """Patrulha da Coroa: o brigue de bandeira azul e branca guarda o forte."""
+    p, mar, nev = cena('dia', astro=(-0.7, 1, 0.5), ondas=0.4, centro=(0, 0), rumo=0.5, luz=0.1)
+    videos.ilha(p, 40, 62, 34, 24, 3, 5)
+    p.peca([pecas.forte()[0]], 36, 58, 5.6, 0.2, 1.25)
+    n = nave(p, mar, '03_brigue', -5, 0, -0.35, 6)
+    me = n.bandeira.me
+    me.materials.clear()
+    for nome, cor in (('coroa', '#1f4fa0'), ('cruz', '#f6efe0'), ('ouro_pano', '#f0b93a')): me.materials.append(videos.material(nome, cor))
+    me.polygons.foreach_set('material_index', [1 if i // 22 in (4, 5) or i % 22 in (9, 10, 11, 12) else 0 for i in range(len(me.polygons))])
+    p.camera(lambda t: ((6, -52, 8), (1, 0, 14)), 31)
+    neblina(nev, 900)
+    return p, 1
+
+
+def evento_feira():
+    """Feira de contrabando: a tenda listrada na praia e a troca fechada no balcão."""
+    p, mar, nev = cena('tarde', astro=(-0.35, 1, 0.2), luz=0.35)
+    c = praia(p, mar)
+    mato(p, c)
+    z = c.altura(0, 0)
+    p.peca(pecas.mercado(), 0, 2.6, z - 0.1, 0, 0.55)
+    gente(p, c.altura, 2, 0.5, 2.2, -PI / 2 - 0.1, dict(braco_d=(-1.1, 0.5, 0), antebraco_d=(-0.6, 0, 0), braco_e=(-1.1, -0.5, 0), antebraco_e=(-0.6, 0, 0)), dz=0.05)
+    gente(p, c.altura, 6, -3.0, -1.5, -0.35, dict(braco_d=(-1.3, 0, 0), antebraco_d=(-0.5, 0, 0), braco_e=(-0.3, -0.4, 0), antebraco_e=(-0.9, 0, 0)))
+    gente(p, c.altura, 0, 3.0, -1.5, PI + 0.35, dict(braco_e=(-1.3, 0, 0), antebraco_e=(-0.5, 0, 0), braco_d=(-0.3, 0.4, 0), antebraco_d=(-0.9, 0, 0)))
+    p.peca(fino.saco(0.55), -1.55, -2.1, z + 1.25, 0.3)
+    p.peca(pecas.rum(), 1.55, -2.1, z + 1.2, 0.3, 0.2)
+    p.ponto((0, -1.2, z + 4.2), '#ffcf8a', 260, 0.8)
+    espalha(p, 30, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.gauss(0, 1.2), -3 - abs(s.gauss(0, 0.4))), 0.22)
+    p.camera(lambda t: ((0.3, -12.5, z + 3.4), (0.1, 0, z + 2.55)), 33)
+    neblina(nev, 900)
+    return p, 0
+
+
+def evento_generosa():
+    """Maré generosa: a onda recua e deixa baú, barril, garrafa e toras na areia."""
+    p, mar, nev = cena('dia', astro=(0.7, 1, 0.5), luz=0.05)
+    c = praia(p, mar, fundo=-13)
+    z = c.altura(0, 0)
+    mar.marcas.append(lambda x, y, t: 0.9 * (np.abs(y - 6 - 1.4 * np.sin(x * 0.4)) < 1.1))
+    videos.palmeiras(p, c, ((-20, 0, 1.0), (21, 1, 1.05)))
+    _, tampa = p.peca(pecas.bau(), 0, -4.5, c.altura(0, -4.5) - 0.5, 0.2, 0.5)
+    tampa.rotation_euler = (-1.3, 0, 0)
+    p.peca(pecas.ouro(), 0, -4.5, c.altura(0, -4.5) - 0.2, 0.2, 0.5)
+    barril(p, 5.0, -3.6, c.altura(5, -3.6) - 0.2, 1.5, 0.4)
+    barril(p, -6.2, -5.4, c.altura(-6.2, -5.4) + 1.2, 1.4, 1.1, PI / 2)
+    p.peca(pecas.rum(), 4.4, -7.2, c.altura(4.4, -7.2) - 0.1, 0.3, 0.36)
+    p.peca(pecas.ferro(), 7.8, -5.6, c.altura(7.8, -5.6) - 0.1, 0.5, 0.33)
+    espalha(p, 60, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.gauss(0, 2.8), -7.3 - abs(s.gauss(0, 0.7))), 0.3)
+    p.camera(lambda t: ((1.5, -21, z + 5), (0.6, -4, z + 3.5)), 38)
+    neblina(nev, 900)
+    return p, 0.5
+
+
+def evento_mares():
+    """Mapas trocados: o mapa do capitão cheio de X vermelhos, com a bússola doida ao lado."""
+    p = Palco('AgX', 1.3)
+    p.ceu([(0, '#3a2a20'), (1, '#8a6a4a')])
+    m = fino.Malha('mesa')
+    m.caixa((0, 0, -2), (240, 200, 1), '#1d120c')
+    fino.tabuas(m, -90, 90, -70, 80, larg=9)
+    p.peca([m])
+    p.peca(cenario.mapa_pergaminho(), 0, 0, 0.2, 0.08, 1)
+    for i, (x, y, r) in enumerate(((-13, 7, 0.3), (-12, -11, 0.1), (12, 11, -0.2), (1, -2, 0.5))):
+        o = videos.Malha(f'x{i}')
+        for g in (PI / 4, -PI / 4): o.caixa((0, 0, 1.6), (7.5, 1.5, 0.7), '#d4261c', giro=(0, 0, g + r))
+        p.peca([o], x, y, 0)
+    p.peca(cenario.rosa_ventos(), 25, -17, 1.2, 0.7, 0.17)
+    p.peca(cenario.luneta(), -19, -22, 1.2, 0.35, 1.0)
+    espalha(p, 26, lambda s: (28 + s.gauss(0, 4), 13 + s.gauss(0, 4), 0.4), 1.6, monte=1.5)
+    p.sol(Vector((-0.5, 0.3, 0.8)), '#ffd9a0', 3.0, 0.08)
+    p.ponto((20, -20, 30), '#ffb765', 30000, 4)
+    p.camera(lambda t: ((3, -50, 47), (0.5, -2.5, 0)), 36)
+    return p, 0
+
+
+def evento_tormenta():
+    """Tormenta: a tromba d'água do vídeo, num relâmpago, com o navio na frente."""
+    antigo, videos.Navio = videos.Navio, lambda p, mar, andar, mastros=0, **k: NavioFigura(p, mar, andar, '02_escuna', rastro=False, **k)
+    p = videos.tempestade()
+    videos.Navio = antigo
+    p.camera(lambda t: ((-9, -38, 10), (-7, 40, 23)), 21)
+    return p, 0.62
+
+
+def missao_frota():
+    """Almirante: três navios em formação vindo para quem olha."""
+    p, mar, nev = cena('dia', astro=(0.2, 1, 0.5), ondas=0.5, centro=(0, 0), rumo=0.5, luz=0.1, crista=1.2)
+    nave(p, mar, '05_galeao', 0, 2, -1.05, 7)
+    nave(p, mar, '03_brigue', -25, 24, -1.0, 7)
+    nave(p, mar, '04_fragata', 27, 24, -1.15, 7)
+    gaivotas(p, ((-15, -14, 21), (15, -12, 25)), 0.7)
+    p.camera(lambda t: ((4, -58, 11), (0, 0, 13)), 31)
+    neblina(nev, 900)
+    return p, 1
+
+
+def missao_armada():
+    """Nau capitânia: o couraçado de perto, canhões à mostra, no fim da tarde."""
+    p, mar, nev = cena('tarde', astro=(0.35, 1, 0.22), ondas=0.55, centro=(0, 0), rumo=0.5, luz=0.25, crista=1.2)
+    nave(p, mar, '08_couracado', 0, 0, -0.35, 7)
+    p.ponto((10, -34, 16), '#ffe0b0', 22000, 5)
+    p.camera(lambda t: ((12, -48, 5), (0, 0, 13.5)), 33)
+    neblina(nev, 900)
+    return p, 1
+
+
+def missao_imperio():
+    """Império de areia: três ilhas, cada uma com a bandeira do capitão."""
+    p, mar, nev = cena('dia', astro=(0.7, 1, 0.5), ondas=0.25, centro=(0, 0), rumo=0.5, luz=0.1)
+    for i, (x, y, rx, ry) in enumerate(((1, -14, 15, 10), (-25, 17, 14, 10), (27, 19, 14, 10))):
+        videos.ilha(p, x, y, rx, ry, i + 2, 3.2)
+        mar.anel(x, y, (rx + ry) / 2 * 1.06, 1.8, 0.9)
+        h = 4.1
+        m = fino.Malha(f'mastro{i}')
+        m.tubo([(x, y, h - 1), (x, y, h + 13)], [0.42, 0.28], pecas.ESCURA, lados=12)
+        m.pedra((x, y, h + 13.3), (0.7,) * 3, pecas.OURO, rugas=0)
+        p.peca([m])
+        videos.Bandeira(p, None, x, y, h + 12.6, 10.5, 6.6)
+        for dx, dy, k in ((6.5, 2, 0.62), (-7.5, 2.5, 0.55), (4.2, 4.5, 0.5)): p.peca([pecas.palmeira_a, pecas.palmeira_b][i % 2](), x + dx, y + dy, h - 1.4, i + dx, k)
+        p.peca([pecas.cabana, pecas.cabana, pecas.farol][i](), x + 4.4 if i < 2 else x + 5, y - 2.4, h - 0.9, 0.25, 0.42 if i < 2 else 0.5)
+        for dx, dy in ((-4, -3), (-2, 4)): p.peca(pecas.arbusto(), x + dx, y + dy, h - 0.9, dx, 0.5)
+    p.camera(lambda t: ((3, -68, 36), (1, 0, 4)), 33)
+    neblina(nev, 900)
+    return p, 1
+
+
+def missao_fortaleza():
+    """Toma-fortaleza: o forte da caveira em chamas e a capitã à frente, de sabre erguido."""
+    p, mar, nev = cena('tarde', astro=(-0.5, 1, 0.16), luz=0.25)
+    c = praia(p, mar, fundo=20)
+    z = c.altura(0, 0)
+    p.peca([pecas.forte()[0]], 3, 15, z - 0.4, 0.0, 0.62)
+    videos.Bandeira(p, None, 2.1, 15.9, z + 15, 6, 3.8)
+    videos.palmeiras(p, c, ((-16, 12, 0.85), (20, 12, 0.9)))
+    s = random.Random(2)
+    for x, y, h in ((-2.5, 9.6, 5.6), (8.5, 9.6, 5.6)):
+        pluma(p, x, y, z + h + 0.6, 8, 0.5, semente=int(x))
+        videos.Particulas(p, videos.gota(2), videos.nevoa('chama', 5, 1.1), videos.fogo(0.9, (x, y, z + h), (0, 0, 1), s, 40, 9, (0.25, 0.7)))
+        p.ponto((x, y - 1.5, z + h + 0.5), '#ff8a3a', 700, 0.8)
+    gente(p, c.altura, 0, -2.5, -3.6, -1.05, dict(ALEGRE, braco_e=(-0.5, -0.5, 0), antebraco_e=(-0.8, 0, 0)))
+    gente(p, c.altura, 3, 4.0, -2.6, -1.8, ALEGRE)
+    p.ponto((-2, -8, z + 4.5), '#ffe0b8', 420, 1.4)
+    p.camera(lambda t: ((-0.6, -13.5, z + 2.3), (0.4, 0, z + 3.5)), 30)
+    neblina(nev, 900)
+    return p, 1.1
+
+
+def missao_fartura():
+    """Porão cheio: madeira, ferro, rum e ouro empilhados à luz da lanterna."""
+    p = Palco('AgX', 2.7)
+    fundo_escuro(p)
+    m = fino.Malha('piso')
+    fino.tabuas(m, -30, 30, -20, 14)
+    p.peca([m])
+    p.peca(pecas.madeira(), -6.6, 6.5, 0, 0.15, 0.95)
+    barril(p, 4.2, 7.5, 0, 2.5, 0.3)
+    barril(p, 10.2, 7.0, 0, 2.5, 1.2)
+    barril(p, 7.2, 7.4, 6.0, 2.1, 0.8)
+    p.peca(pecas.ferro(), -7.2, -1.6, 0, 0.4, 0.72)
+    p.peca(pecas.rum(), 6.4, -0.8, 0, 0.2, 0.85)
+    p.peca(pecas.rum(), 9.0, 0.6, 0, 1.2, 0.85)
+    _, tampa = p.peca(pecas.bau(), 0, 0.2, 0, -0.08, 0.72)
+    tampa.rotation_euler = (-1.5, 0, 0)
+    p.peca(pecas.ouro(), 0, 0.2, 0.3, -0.08, 0.72)
+    espalha(p, 90, lambda s: (s.gauss(0.3, 3.4), -4.2 - abs(s.gauss(0, 0.9)), 0.1), 0.45, monte=0.4)
+    p.peca(cenario.lanterna(), -12, 2.5, 0, 0.2, 0.34)
+    p.ponto((-9, -5, 9), '#ffb050', 2400, 1.0)
+    p.ponto((7, -8, 11), '#ffc98a', 2200, 1.5)
+    p.camera(lambda t: ((1, -27, 10.5), (0, 0, 4.9)), 39)
+    return p, 0
+
+
+def missao_cacador():
+    """Pá incansável: o capitão ao lado da cova, com um baú desenterrado e outro ainda preso na areia."""
+    p, mar, nev = cena('dia', astro=(0.7, 1, 0.5))
+    c = praia(p, mar)
+    mato(p, c)
+    z = c.altura(0, 0)
+    m = fino.Malha('montes')
+    for x, y, r, h in ((-0.2, 2.9, 2.6, 1.3), (4.6, 1.4, 1.5, 0.8), (-4.9, 1.2, 1.5, 0.7)): m.pedra((x, y, z - 0.2), (r, r * 0.7, h), '#e6c47e', rugas=0.18, liso=True)
+    m.pedra((1.5, -1.0, z - 0.12), (2.9, 1.7, 0.28), '#b98f52', rugas=0.1, liso=True)
+    p.peca([m])
+    _, tampa = p.peca(pecas.bau(), 1.9, 0.2, z - 0.5, -0.25, 0.36)
+    tampa.rotation_euler = (-1.25, 0, 0)
+    p.peca(pecas.ouro(), 1.9, 0.2, z - 0.3, -0.25, 0.36)
+    o = p.peca(pecas.bau())
+    o[0].matrix_world = Matrix.Translation((4.6, -1.6, z - 0.75)) @ Matrix.Rotation(-0.6, 4, 'Z') @ Matrix.Rotation(0.3, 4, 'Y') @ Matrix.Scale(0.24, 4)
+    espalha(p, 46, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.12))(1.2 + s.gauss(0, 1.2), -1.8 - abs(s.gauss(0, 0.5))), 0.22)
+    b = gente(p, c.altura, CAPITAO, -2.2, -0.9, -0.95, dict(braco_d=(-1.15, 0.35, 0), antebraco_d=(-0.5, 0, 0), braco_e=(-0.5, -0.7, 0), antebraco_e=(-1.5, 0, 0)))
+    pa = p.peca(fino.pa())[0]
+    def segue(t):
+        fino.bpy.context.view_layer.update()
+        mao = b.arm.matrix_world @ b.arm.pose.bones['antebraco_d'].tail
+        pa.matrix_world = Matrix.Translation((mao.x - 0.05, mao.y - 0.05, z + 0.1)) @ Matrix.Rotation(-0.06, 4, 'Y') @ Matrix.Scale(0.95, 4)
+    p.passos.append(segue)
+    p.camera(lambda t: ((0.9, -10.8, z + 3.7), (1.0, 0, z + 1.6)), 34)
+    neblina(nev, 900)
+    return p, 0
+
+
+def missao_terror():
+    """Terror dos mares: a proa do navio negro avança e, atrás, o rival afunda em chamas."""
+    p, mar, nev = cena('noite', astro=(-0.45, 1, 0.34), ondas=0.7, centro=(0, 0), rumo=0.5, luz=0.9, crista=1.3)
+    nave(p, mar, '06_fantasma', -9, 0, -0.75, 8)
+    nave(p, mar, '03_brigue', 27, 34, 2.6, 0, rastro=False, dano=2, estado={'aderna': 0.5, 'arfa': -0.35, 'afunda': -5})
+    s = random.Random(3)
+    for x, y, h in ((22, 30, 5), (28, 31, 9), (33, 33, 4)):
+        videos.Particulas(p, videos.gota(2), videos.nevoa('chama', 5, 1.1), videos.fogo(0.75, (x, y, h), (0, 0, 1), s, 70, 16, (0.5, 1.6)))
+        videos.Particulas(p, videos.gota(3), videos.nevoa('fumaca', 0.1, 0.5), videos.fumaca(-1, (x, y, h + 4), (0.2, 0, 1), 40, 11, (1.2, 3), (3, 5), cores=('#4a4441', '#5d534c', '#35302e'), sorte=s))
+    p.ponto((27, 24, 12), '#ff8a3a', 30000, 3)
+    p.ponto((4, -26, 14), '#a8f0d8', 9000, 4)
+    p.camera(lambda t: ((6, -50, 7), (3, 0, 13)), 30)
+    neblina(nev, 700)
+    return p, 1
+
+
+def missao_feirante():
+    """Bom de lábia: dois piratas fecham negócio sobre um barril, ouro de um lado e rum do outro."""
+    p, mar, nev = cena('dia', astro=(0.7, 1, 0.5))
+    c = praia(p, mar)
+    mato(p, c)
+    z = c.altura(0, 0)
+    barril(p, 0, -0.6, z - 0.1, 0.72, 0.3)
+    p.peca(pecas.rum(), 0.32, -0.7, z + 1.6, 0.4, 0.16)
+    p.peca(fino.saco(0.34), -0.38, -0.75, z + 1.6, 0.4)
+    gente(p, c.altura, 2, -1.75, -0.3, -0.35, dict(braco_d=(-1.25, -0.1, 0), antebraco_d=(-0.35, 0, 0), braco_e=(-0.4, -0.7, 0), antebraco_e=(-1.3, 0, 0), cabeca=(0, 0, -0.2)))
+    gente(p, c.altura, 8, 1.75, -0.3, PI + 0.35, dict(braco_e=(-1.2, 0.1, 0), antebraco_e=(-0.4, 0, 0), braco_d=(-0.8, 0.9, 0), antebraco_d=(-0.9, 0, 0), cabeca=(0, 0, 0.2)))
+    espalha(p, 24, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.gauss(-0.6, 0.8), -1.9 - abs(s.gauss(0, 0.3))), 0.16)
+    m = videos.Malha('caixotes')
+    fino.caixote(m, (4.2, 1.4, z - 0.1), (2, 1.8, 1.6), 0.3)
+    fino.caixote(m, (-4.2, 1.5, z - 0.1), (1.9, 1.8, 1.5), -0.3)
+    p.peca([m])
+    p.camera(lambda t: ((0.2, -7.6, z + 2.9), (0, 0, z + 1.65)), 36)
+    neblina(nev, 900)
+    return p, 0
+
+
+def missao_trovao():
+    """Sem medo de trovão: o junco atravessa a borda da tempestade entre dois raios."""
+    p = Palco('AgX', 0.9)
+    p.ceu([(0, '#8fb0b4'), (0.08, '#5d7f8e'), (0.3, '#2c4356'), (1, '#131f2e')])
+    p.sol(Vector((-0.5, -0.7, 0.6)), '#d8ecff', 2.6, 0.3)
+    p.sol(Vector((0.4, 0.8, 0.5)), '#ffe0a8', 2.2, 0.2)
+    mar = Mar(p, 1.5, '#04242f', '#2a8a8a', centro=(0, 0), rumo=-0.4, crista=1.5)
+    nave(p, mar, '07_junco', 0, 0, -0.4, 9, estado={'balanco': 1.5, 'aderna': -0.14, 'arfa': 0.12})
+    p.nuvens([(-70, 130, 62, 26), (10, 150, 70, 30), (80, 140, 60, 26), (-130, 190, 80, 34), (140, 190, 76, 34)], '#3a4a5a', 0.05)
+    luz = videos.material('raio', '#dcecff', 14)
+    for i, (x, y, k) in enumerate(((-25, 60, 3), (29, 55, 5))):
+        o = videos.raio((x + 6, y, 52), (x, y, 0), k).objeto()
+        fino.pinta(o, luz)
+        o.visible_shadow = False
+        p.ponto((x, y - 8, 24), '#cfe4ff', 60000, 4)
+    chuva(p, (80, 50, 44), (-40, -36, -2), 900, 1.5, 0.018)
+    p.camera(lambda t: ((8, -50, 6), (0, 0, 14)), 30)
+    neblina('#5d7f8e', 600)
+    return p, 1

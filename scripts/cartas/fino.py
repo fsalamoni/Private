@@ -535,3 +535,13 @@ def fantasma(b, cor='#7df2e0'):
             if brilho: t.links.new(brilho, q.inputs['Emission Color'])
             t.links.new(conta(t, 'ADD', conta(t, 'MULTIPLY', lw.outputs['Facing'], 1.8), 0.35), q.inputs['Emission Strength'])
             t.links.new(conta(t, 'ADD', conta(t, 'MULTIPLY', lw.outputs['Facing'], 0.5), 0.5, prende=True), q.inputs['Alpha'])
+
+
+def pa():
+    """Pá: lâmina na origem, cabo em +Z."""
+    m = Malha('pa')
+    m.tubo([(0, 0, 0.5), (0, 0, 3.0)], 0.075, pecas.MADEIRA[3], lados=10)
+    m.tubo([(-0.28, 0, 3.0), (0.28, 0, 3.0)], 0.08, pecas.MADEIRA[3], lados=10)
+    frente = [[(x * (0.42 - 0.3 * max(0, (0.35 - z) / 0.35) ** 2), 0.1 * x * x + d, z - 0.35) for x in np.linspace(-1, 1, 9)] for z in np.linspace(0, 1, 9) for d in (0.0,)]
+    for d, f in ((-0.03, -9), (0.03, 9)): m.grade([[Vector(q) + Vector((0, d, 0)) for q in l] for l in frente], '#93a4b2', fora=lambda c, f=f: c - Vector((0, f, 0)))
+    return [m]

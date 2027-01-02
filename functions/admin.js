@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { temporadaDe } from './engine/premios.js';
+import { lerRegras, mudancas } from './engine/regras.js';
 import { apagar } from './partidas.js';
 import { apagarTorneio } from './torneios.js';
 
@@ -268,6 +269,14 @@ export async function admin({ db, auth, contas, donoEmail }, d) {
       };
       await db.doc('config/global').set(c, { merge: true });
       await auditar('config_alterada', c);
+      return { ok: true };
+    }
+    /** Regras das próximas partidas. Sem `regras`, volta ao manual. Quem já está jogando termina com as que tinha. */
+    case 'regras': {
+      let regras = null;
+      if (d.regras) { try { regras = lerRegras(d.regras); } catch (e) { nega(e.message, 'invalid-argument'); } }
+      await db.doc('config/global').set({ regras }, { mergeFields: ['regras'] });
+      await auditar('regras_alteradas', { regras, nota: mudancas(regras).join('. ') || 'Regras do manual' });
       return { ok: true };
     }
     case 'auditoria': {

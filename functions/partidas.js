@@ -58,7 +58,7 @@ export const variedade = (d) => ({
 
 const montar = (p) => novaPartida({
   modo: p.modo, jogadores: p.assentos, meta: p.meta, minutos: p.minutos,
-  mapa: p.mapa, desenho: p.desenho || undefined, tamanho: p.tamanho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes,
+  mapa: p.mapa, desenho: p.desenho || undefined, tamanho: p.tamanho || undefined, capitaes: p.capitaes, eventos: p.eventos, missoes: p.missoes, regras: p.regras,
 }, rand);
 
 /** As regras da sala, conferidas. Servem para criar e para mudar depois. */
@@ -69,7 +69,7 @@ export function opcoesDaSala(perfil, d) {
   let desenho = null;
   if (d.desenho) { try { validarDesenho(d.desenho); desenho = d.desenho; } catch (e) { nega(e instanceof TypeError ? 'Mapa inválido.' : e.message); } }
   return {
-    ...variedade(d), desenho,
+    ...variedade(d), desenho, regras: perfil.config.regras || null, // as que o admin deixou valendo; o cliente não escolhe
     nome: String(d.nome || `Sala de ${perfil.nome}`).trim().slice(0, 40),
     publica: d.publica !== false,
     modo, vagas,
@@ -104,7 +104,7 @@ export async function revanche(db, perfil, { id }) {
     } = p;
     const outros = membros.filter((m) => m !== perfil.uid);
     const eu = { ...assentos.find((a) => a.id === perfil.uid), ...assentoDe(perfil, assentos.find((a) => a.id === perfil.uid).cor) };
-    tx.set(nova, { ...config, ...salaVazia(perfil), convidados: outros, assentos: [eu, ...assentos.filter((a) => a.ia)] });
+    tx.set(nova, { ...config, regras: perfil.config.regras || null, ...salaVazia(perfil), convidados: outros, assentos: [eu, ...assentos.filter((a) => a.ia)] });
     tx.update(ref, { revanche: nova.id });
     for (const m of outros) avisar(tx, db, m, 'revanche', id, `${perfil.nome} quer revanche em "${p.nome}".`, { url: `/sala/${nova.id}` });
     return { id: nova.id };

@@ -4,12 +4,13 @@ import { useSearchParams } from 'react-router-dom';
 import { Exige, useConta } from '../core/conta.jsx';
 import { MODOS } from '../engine/data.js';
 import { Janela, Rosto } from '../game/pecas.jsx';
+import RegrasAdmin from './RegrasAdmin.jsx';
 
-const ABAS = { hoje: 'Hoje', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
+const ABAS = { hoje: 'Hoje', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', regras: 'Regras', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
 const ACAO = {
   conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', conta_advertida: 'Aviso enviado', nome_trocado: 'Nome trocado',
   partida_apagada: 'Partida apagada', torneio_apagado: 'Torneio apagado', recado_apagado: 'Recado apagado',
-  denuncia_resolvida: 'Denúncia resolvida', config_alterada: 'Configurações alteradas', admin_nomeado: 'Administrador nomeado', admin_removido: 'Administrador removido',
+  denuncia_resolvida: 'Denúncia resolvida', config_alterada: 'Configurações alteradas', regras_alteradas: 'Regras do jogo alteradas', admin_nomeado: 'Administrador nomeado', admin_removido: 'Administrador removido',
 };
 const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const fechada = (p) => p.situacao && p.situacao !== 'ativa' && !(p.situacaoAte && p.situacaoAte < Date.now());
@@ -241,7 +242,7 @@ function Equipe() {
     <>
       <p>O admin master é o dono do jogo. Só ele nomeia e remove administradores.</p>
       <div className="rolagem"><table><thead><tr><th>O que pode fazer</th><th>Administrador</th><th>Admin master</th></tr></thead><tbody>
-        {[['Ver o painel e a auditoria', 1], ['Resolver denúncias e avisar jogadores', 1], ['Suspender e bloquear jogadores', 1], ['Apagar partidas, torneios e recados', 1], ['Mudar as configurações', 1], ['Punir um administrador', 0], ['Nomear e remover administradores', 0]].map(([t, a]) => <tr key={t}><td>{t}</td><td>{a ? 'Sim' : 'Não'}</td><td>Sim</td></tr>)}
+        {[['Ver o painel e a auditoria', 1], ['Resolver denúncias e avisar jogadores', 1], ['Suspender e bloquear jogadores', 1], ['Apagar partidas, torneios e recados', 1], ['Mudar as configurações e as regras do jogo', 1], ['Punir um administrador', 0], ['Nomear e remover administradores', 0]].map(([t, a]) => <tr key={t}><td>{t}</td><td>{a ? 'Sim' : 'Não'}</td><td>Sim</td></tr>)}
       </tbody></table></div>
       <h3>Administradores</h3>
       {!ativos.length && <p>Ninguém nomeado ainda.</p>}
@@ -288,7 +289,7 @@ function Auditoria() {
   );
 }
 
-const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, config: Config, equipe: Equipe, auditoria: Auditoria };
+const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, regras: RegrasAdmin, config: Config, equipe: Equipe, auditoria: Auditoria };
 
 /** No celular, a seção aberta pode estar fora da vista: a faixa corre até ela quando o botão aparece ou passa a ser o atual. */
 const aVista = (botao) => botao?.scrollIntoView({ block: 'nearest', inline: 'center' });

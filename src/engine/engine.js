@@ -10,10 +10,11 @@
  * cliente nunca consegue prever dado, carta ou roleta.
  */
 import {
-  RECURSOS, CARTAS_RECURSO, PILHA_ABERTA, CUSTOS, LIMITES, MODOS, PLACAS, NOMES_ILHAS, TESOUROS,
+  RECURSOS, CARTAS_RECURSO, PILHA_ABERTA, MODOS, PLACAS, NOMES_ILHAS, TESOUROS,
 } from './data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, NOMES_ILHAS_EXTRA, TAMANHOS } from './extras.js';
 import { contarFeito } from './premios.js';
+import { chance, custosDe, lerRegras, limitesDe, porDados, textoNaRegra } from './regras.js';
 
 const LADO = 6;
 export const LINHAS = 12;
@@ -21,12 +22,15 @@ export const LINHAS = 12;
 export const linhasDe = (s) => s.linhas ?? LINHAS;
 const LETRAS = 'ABCDEFGHIJKLMNOPQR';
 
+export { chance };
+
 const erro = (msg) => { throw new Error(msg); };
 const soma = (m) => RECURSOS.reduce((t, r) => t + (m?.[r] || 0), 0);
 export const totalCartas = soma;
 const vazio = () => ({ madeira: 0, ferro: 0, rum: 0, ouro: 0 });
 const tem = (mao, custo) => RECURSOS.every((r) => (mao[r] || 0) >= (custo[r] || 0));
-export const podePagar = (mao, item) => Boolean(mao) && tem(mao, CUSTOS[item]);
+/** Dá para pagar a peça com esta mão, pelos preços da partida `s`? */
+export const podePagar = (s, mao, item) => Boolean(mao) && tem(mao, custosDe(s)[item]);
 const sorteio = (rand, n) => Math.floor(rand() * n);
 const dado = (rand) => 1 + sorteio(rand, 6);
 const embaralhar = (lista, rand) => {
@@ -98,7 +102,9 @@ function lerGrade(g, pos, casas, ilhas) {
   }
 }
 
-export function montarMapa(disposicao, colunas, placas = PLACAS, linhas = LINHAS) {
+/** `grade` hexagonal: as mesmas placas, com as linhas ímpares deslocadas meia casa. Ilhas e portos continuam os da placa. */
+export function montarMapa(disposicao, colunas, placas = PLACAS, linhas = LINHAS, grade = 'quadrada') {
+  const hex = grade === 'hexagonal';
   const casas = Array(linhas * colunas).fill(-1);
   const ilhas = [];
   const muros = [];
@@ -109,9 +115,14 @@ export function montarMapa(disposicao, colunas, placas = PLACAS, linhas = LINHAS
     const { casas: g, muros: m } = girar(placas[placa][face], giro);
     const pos = (r, c) => (r + dr) * colunas + c + dc;
     lerGrade(g, pos, casas, ilhas);
-    for (const [a, b] of m) muros.push(muroId(pos(...a), pos(...b)));
+    for (const [a, b] of m) {
+      const [x, y] = [pos(...a), pos(...b)].sort((p, q) => p - q);
+      muros.push(muroId(x, y));
+      // No hexágono a casa tem dois lados embaixo: a barreira fecha os dois, senão o navio contorna.
+      if (hex && y - x === colunas) muros.push(...vizinhas({ colunas, linhas, grade }, x).filter((v) => v > x + 1 && v !== y).map((v) => muroId(x, v)));
+    }
   });
-  return { colunas, ...(linhas !== LINHAS && { linhas }), casas, ilhas, muros };
+  return { colunas, ...(linhas !== LINHAS && { linhas }), ...(hex && { grade }), casas, ilhas, muros };
 }
 
 function mapaNavegavel(m) {
@@ -119,15 +130,19 @@ function mapaNavegavel(m) {
   return mar.length > 0 && alcance({ ...m, navios: [] }, mar[0], {}).size === mar.length;
 }
 
-function sortearMapa([largura, altura], rand, placas) {
+/** No hexágono um porto pode encostar também na ilha errada, e ninguém saberia qual ele serve. */
+const portoDividido = (m) => emHex(m) && m.ilhas.some((i) => i.portos.some((p) => vizinhas(m, p)
+  .some((c) => m.casas[c] >= 0 && m.casas[c] !== i.id && m.ilhas[m.casas[c]].tipo !== 'normal')));
+
+function sortearMapa([largura, altura], rand, placas, grade) {
   const n = largura * altura;
   for (let t = 0; t < 500; t += 1) {
     // No pequeno ficam de fora as placas das Ilhas Mercantes; nos maiores as seis placas se repetem, com outra face e outro giro.
     const usadas = n === 4 ? [0, 1, 2, 3] : Array.from({ length: n }, (_, i) => i % 6);
     const disposicao = embaralhar(usadas, rand)
       .map((placa) => ({ placa, face: rand() < 0.5 ? 'a' : 'b', giro: sorteio(rand, 4) }));
-    const m = montarMapa(disposicao, largura * LADO, placas, altura * LADO);
-    if (mapaNavegavel(m)) return { ...m, disposicao };
+    const m = montarMapa(disposicao, largura * LADO, placas, altura * LADO, grade);
+    if (mapaNavegavel(m) && !portoDividido(m)) return { ...m, disposicao };
   }
   return erro('Não foi possível montar o mapa.');
 }
@@ -176,6 +191,9 @@ export function desenhoDe(m) {
 
 export const coord = (s, casa) => `${LETRAS[Math.floor(casa / s.colunas)]}-${(casa % s.colunas) + 1}`;
 
+/** O mapa é de hexágonos? As linhas ímpares ficam meia casa para a direita. */
+export const emHex = (s) => s.grade === 'hexagonal';
+
 export function vizinhas(s, casa) {
   const r = Math.floor(casa / s.colunas);
   const c = casa % s.colunas;
@@ -184,14 +202,38 @@ export function vizinhas(s, casa) {
   if (r < linhasDe(s) - 1) out.push(casa + s.colunas);
   if (c > 0) out.push(casa - 1);
   if (c < s.colunas - 1) out.push(casa + 1);
+  if (emHex(s)) { // mais uma casa em cima e uma embaixo, do lado para onde a linha está deslocada
+    const d = r % 2 ? 1 : -1;
+    if (c + d >= 0 && c + d < s.colunas) {
+      if (r > 0) out.push(casa - s.colunas + d);
+      if (r < linhasDe(s) - 1) out.push(casa + s.colunas + d);
+    }
+  }
   return out;
 }
 
-export const naTempestade = (s, casa) => s.tempestade != null
-  && Math.abs(Math.floor(casa / s.colunas) - Math.floor(s.tempestade / s.colunas)) <= 1
-  && Math.abs((casa % s.colunas) - (s.tempestade % s.colunas)) <= 1;
+/** Centro da casa no plano, com a distância entre casas vizinhas = 1 (x para a direita, y para baixo). */
+export function centro(s, casa) {
+  const r = Math.floor(casa / s.colunas);
+  const c = casa % s.colunas;
+  return emHex(s) ? [c + (r % 2) / 2, r * (Math.sqrt(3) / 2)] : [c, r];
+}
 
-/** Casas vizinhas na ortogonal, sem barreira terrestre entre elas. */
+/** Quantos passos separam `a` de `b`, sem contar obstáculos. Vale nos dois mapas. */
+export function distancia(s, a, b) {
+  const [ax, ay] = centro(s, a);
+  const [bx, by] = centro(s, b);
+  if (!emHex(s)) return Math.abs(ax - bx) + Math.abs(ay - by);
+  const dy = Math.abs(ay - by) / (Math.sqrt(3) / 2);
+  return Math.round(dy + Math.max(0, Math.abs(ax - bx) - dy / 2));
+}
+
+/** A Tempestade cobre a casa do centro e as que a cercam: 9 casas, ou 7 no hexágono. */
+export const naTempestade = (s, casa) => s.tempestade != null && (emHex(s) ? distancia(s, casa, s.tempestade) <= 1
+  : Math.abs(Math.floor(casa / s.colunas) - Math.floor(s.tempestade / s.colunas)) <= 1
+    && Math.abs((casa % s.colunas) - (s.tempestade % s.colunas)) <= 1);
+
+/** Casas vizinhas, sem barreira terrestre entre elas. */
 export const ligadas = (s, a, b) => vizinhas(s, a).includes(b) && !s.muros.includes(muroId(a, b));
 /** Como `ligadas`, mas também sem a borda da Tempestade no meio. */
 export const interagem = (s, a, b) => ligadas(s, a, b) && naTempestade(s, a) === naTempestade(s, b);
@@ -222,6 +264,7 @@ export function casasVistas(s, id) {
   ];
   const vistas = new Set();
   for (const f of fontes) {
+    if (emHex(s)) { s.casas.forEach((_, c) => { if (distancia(s, f, c) <= VISTA) vistas.add(c); }); continue; }
     const r0 = Math.floor(f / s.colunas);
     const c0 = f % s.colunas;
     for (let r = Math.max(0, r0 - VISTA); r <= Math.min(linhasDe(s) - 1, r0 + VISTA); r += 1) {
@@ -319,23 +362,41 @@ export function tesourosDe(s, n) {
   });
 }
 
-/** Chance (0 a 1) de o atacante vencer, com empate a favor dele. */
-export function chance(bonusAtaque, bonusDefesa) {
-  let v = 0;
-  for (let a = 1; a <= 6; a += 1) for (let d = 1; d <= 6; d += 1) if (a + bonusAtaque >= d + bonusDefesa) v += 1;
-  return v / 36;
-}
-
-/** Bônus dos dois lados de um ataque, [ataque, defesa], já com capitães e evento. Vale para o motor, a IA e a tela. */
+/**
+ * Força dos dois lados de um ataque, [ataque, defesa], já com capitães e evento. Vale para o motor, a IA e a tela.
+ * É o bônus somado ao dado ou, na batalha por dados (`porDados`), quantos dados cada lado rola.
+ */
 export function forcas(s, n, alvo) {
-  const canhoes = (x) => (eventoAtual(s) === 'polvora' ? 0 : x.canhoes);
+  const canhoes = (x) => {
+    const c = eventoAtual(s) === 'polvora' ? 0 : x.canhoes;
+    return !porDados(s) ? c : s.regras.dados === 'soma' ? c + 1 : Math.max(1, c);
+  };
   if (alvo.navio != null) {
     return [canhoes(n) + (jogador(s, n.dono).capitao === 'artilheira' ? 1 : 0), canhoes(s.navios.find((x) => x.id === alvo.navio))];
   }
   const i = s.ilhas[alvo.ilha];
   return [canhoes(n), i.caveiras + (i.dono && jogador(s, i.dono).capitao === 'guardia' ? 1 : 0)];
 }
-export const chanceDe = (s, n, alvo) => chance(...forcas(s, n, alvo));
+
+/** Lados para onde o vento sopra conforme o dado de navegação, de 1 a 6. No hexágono são exatamente as 6 direções. */
+export const VENTOS = ['leste', 'sudeste', 'sudoeste', 'oeste', 'noroeste', 'nordeste'];
+/** Rumo do vento em graus (0 = leste, 90 = sul), ou null quando a regra não usa vento ou o dado ainda não rolou. */
+export const ventoDe = (s) => (s.regras?.empate === 'vento' && s.turno.dado ? (s.turno.dado - 1) * 60 : null);
+
+/** O empate é do ataque? `casa` é de onde o navio atira: a atual ou uma que a IA está avaliando. */
+export function empateDoAtaque(s, n, alvo, casa = n.casa) {
+  const regra = s.regras?.empate || 'ataque';
+  if (regra !== 'vento') return regra === 'ataque';
+  const v = ventoDe(s);
+  if (v == null) return false;
+  const de = centro(s, casa);
+  // ilha: o rumo é a soma das casas dela que encostam no navio
+  const alvos = alvo.navio != null ? [s.navios.find((x) => x.id === alvo.navio).casa] : vizinhas(s, casa).filter((c) => s.casas[c] === alvo.ilha);
+  const rumo = alvos.map((c) => centro(s, c)).reduce((t, [x, y]) => [t[0] + x - de[0], t[1] + y - de[1]], [0, 0]);
+  const g = (v * Math.PI) / 180;
+  return rumo[0] * Math.cos(g) + rumo[1] * Math.sin(g) > 1e-6;
+}
+export const chanceDe = (s, n, alvo, casa) => chance(...forcas(s, n, alvo), { dados: porDados(s), empate: empateDoAtaque(s, n, alvo, casa) });
 
 /** De quem é a vez de decidir agora (pode não ser o dono do turno). */
 export function quemDecide(s) {
@@ -349,10 +410,10 @@ export function quemDecide(s) {
 
 /**
  * Sem as opções extras, é a partida do manual. `mapa` escolhe o tema (MAPAS), `desenho` troca as placas
- * por um mapa do editor, e `capitaes`, `eventos` e `missoes` ligam cada variedade.
+ * por um mapa do editor, e `capitaes`, `eventos` e `missoes` ligam cada variedade. `regras` (regras.js) troca grade, dados, empate, preços e limites.
  */
 export function novaPartida({
-  modo = 'livre', jogadores, meta, minutos = 0, mapa, desenho, tamanho, capitaes, eventos, missoes,
+  modo = 'livre', jogadores, meta, minutos = 0, mapa, desenho, tamanho, capitaes, eventos, missoes, regras,
 }, rand = Math.random, agora = Date.now()) {
   const m = MODOS[modo] || erro('Modo de jogo inválido.');
   if (!m.jogadores.includes(jogadores?.length)) erro('Número de jogadores inválido para este modo.');
@@ -361,7 +422,9 @@ export function novaPartida({
   const duelo = jogadores.length === 2;
   if (tamanho && !Object.hasOwn(TAMANHOS, tamanho)) erro('Tamanho de mapa desconhecido.');
   const porte = TAMANHOS[tamanho || (duelo ? 'pequeno' : 'medio')];
-  const { vagas, ...terreno } = desenho ? validarDesenho(desenho) : sortearMapa(porte.placas, rand, MAPAS[tema].placas);
+  const r = lerRegras(regras);
+  const { vagas, ...terreno } = desenho ? validarDesenho(desenho) : sortearMapa(porte.placas, rand, MAPAS[tema].placas, r.grade);
+  if (r.grade === 'hexagonal') terreno.grade = r.grade;
   if (terreno.ilhas.filter((i) => i.caveiras === 1).length < jogadores.length) erro('Este mapa não tem ilha de 1 caveira para todos os capitães. Escolha um tamanho maior.');
   const nomes = embaralhar(NOMES_ILHAS, rand);
   if (terreno.ilhas.length > nomes.length) nomes.push(...NOMES_ILHAS_EXTRA);
@@ -371,6 +434,7 @@ export function novaPartida({
   const s = {
     v: 1, modo, equipes: m.equipes, meta: meta || m.meta, terminaEm: minutos ? agora + minutos * 60000 : null,
     ...terreno,
+    regras: r,
     mapa: tema, gelo: [], vulcao: null, evento: null,
     opcoes: { capitaes: Boolean(capitaes), eventos: Boolean(eventos), missoes: Boolean(missoes) },
     xs: [], tempestade: null,
@@ -457,7 +521,9 @@ const cumpriu = (s, j, m) => (MISSOES[m.id].conta ? m.n >= MISSOES[m.id].alvo : 
 
 /** Sorteia uma missão que o jogador ainda não fez e que não esteja cumprida de saída. */
 function novaMissao(s, j, rand) {
-  const livres = Object.keys(MISSOES).filter((id) => !j.missoes.includes(id) && !cumpriu(s, j, { id, n: 0 }));
+  const l = limitesDe(s);
+  const impossivel = { frota: l.navios < 3, armada: l.canhoes < 2 || l.mastros < 2 };
+  const livres = Object.keys(MISSOES).filter((id) => !impossivel[id] && !j.missoes.includes(id) && !cumpriu(s, j, { id, n: 0 }));
   j.missao = j.missoes.length < MAX_MISSOES && livres.length ? { id: livres[sorteio(rand, livres.length)], n: 0 } : null;
 }
 
@@ -482,7 +548,7 @@ function sortearEvento(s, rand) {
   const ids = Object.keys(EVENTOS).filter((id) => id !== s.evento?.id);
   const id = ids[sorteio(rand, ids.length)];
   s.evento = { id, rodada: s.rodada };
-  anotar(s, 'evento', `${EVENTOS[id].titulo}. ${EVENTOS[id].efeito}`, { evento: id });
+  anotar(s, 'evento', `${EVENTOS[id].titulo}. ${textoNaRegra(s, id, EVENTOS[id].efeito)}`, { evento: id });
   if (id === 'generosa') for (const j of s.jogadores) comprar(s, j, rand);
   if (id === 'mares') s.xs = s.xs.map(() => roletaX(s, rand));
   if (id === 'tormenta') moverTempestade(s, rand);
@@ -565,8 +631,9 @@ export function maisAbundantes(mao, n) {
 
 function porNavio(s, j, casa) {
   const parado = s.fase === 'livre';
-  const mastros = j.capitao === 'carpinteiro' ? 1 : 0;
-  s.navios.push({ id: s.proximoNavio, dono: j.id, casa, vidas: 3, mastros, canhoes: 0, vento: 0, parado, atacou: [] });
+  const l = limitesDe(s);
+  const mastros = Math.min(l.mastros, j.capitao === 'carpinteiro' ? 1 : 0);
+  s.navios.push({ id: s.proximoNavio, dono: j.id, casa, vidas: l.vidas, mastros, canhoes: 0, vento: 0, parado, atacou: [] });
   s.proximoNavio += 1;
 }
 
@@ -665,12 +732,15 @@ function batalhar(s, navioId, alvo, rand) {
   const d = dadosDoAlvo(s, alvo);
   const rival = d.dono ? jogador(s, d.dono) : null;
   n.atacou.push(chave(alvo));
-  const a = dado(rand);
-  const b = dado(rand);
-  const [fa, fd] = forcas(s, n, alvo);
-  const venceu = a + fa >= b + fd;
+  const f = forcas(s, n, alvo);
+  // por dados, vale o maior de cada lado e não há bônus
+  const rolagem = porDados(s) && f.map((quantos) => Array.from({ length: quantos }, () => dado(rand)).sort((x, y) => y - x));
+  const [a, b] = rolagem ? rolagem.map((l) => l[0]) : [dado(rand), dado(rand)];
+  const [fa, fd] = rolagem ? [0, 0] : f;
+  const empate = empateDoAtaque(s, n, alvo) ? 'ataque' : 'defesa';
+  const venceu = a + fa > b + fd || (a + fa === b + fd && empate === 'ataque');
   anotar(s, 'batalha', `${eu.nome} atacou ${d.nome}: ${a + fa} contra ${b + fd}. ${venceu ? 'Ataque venceu' : 'Defesa venceu'}.`, {
-    quem: eu.id, rival: d.dono, ilha: alvo.ilha ?? null, ataque: [a, fa], defesa: [b, fd], venceu, casa: d.casa,
+    quem: eu.id, rival: d.dono, ilha: alvo.ilha ?? null, ataque: [a, fa], defesa: [b, fd], ...(rolagem && { rolagem }), empate, venceu, casa: d.casa,
   });
   if (!venceu) ferir(s, n, rival);
   else if (alvo.navio != null) {
@@ -701,7 +771,7 @@ function resolverTesouro(s, n, rand) {
   }
   if (fx.ganha) receber(s, j, fx.ganha);
   if (fx.saque) j.saque += fx.saque;
-  if (fx.peca && n[fx.peca] < LIMITES[fx.peca]) n[fx.peca] += 1;
+  if (fx.peca && n[fx.peca] < limitesDe(s)[fx.peca]) n[fx.peca] += 1;
   if (fx.movimentos) s.turno.pontos += fx.movimentos;
   if (fx.perde) for (let i = 0; i < fx.perde; i += 1) { const r = tirar(j, rand); if (r) s.banco[r] += 1; }
   if (fx.perdeOuro) { s.banco.ouro += j.mao.ouro; j.mao.ouro = 0; }
@@ -761,25 +831,26 @@ const ACOES = {
 
   construir(s, j, { item, navio, casa }) {
     if (!['antes', 'livre'].includes(s.fase)) erro('Agora não dá para construir.');
+    const limites = limitesDe(s);
     if (item === 'navio') {
-      if (naviosDe(s, j.id).length >= LIMITES.navios) erro('Sua frota já tem 3 navios.');
+      if (naviosDe(s, j.id).length >= limites.navios) erro(`Sua frota já tem ${limites.navios} ${limites.navios === 1 ? 'navio' : 'navios'}.`);
       if (!casasParaNavio(s, j.id).includes(casa)) erro('O navio precisa entrar em um porto livre seu ou ao lado de outro navio seu.');
-      pagar(s, j, CUSTOS.navio);
+      pagar(s, j, custosDe(s).navio);
       porNavio(s, j, casa);
       anotar(s, 'construiu', `${j.nome} lançou um navio novo.`, { quem: j.id, casa, item });
       return;
     }
     const campo = { mastro: 'mastros', canhao: 'canhoes', vida: 'vidas' }[item] || erro('Item desconhecido.');
     const n = s.navios.find((x) => x.id === navio && x.dono === j.id) || erro('Escolha um navio seu.');
-    if (n[campo] >= LIMITES[campo]) erro('Este navio já está no limite.');
-    pagar(s, j, CUSTOS[item]);
+    if (n[campo] >= limites[campo]) erro('Este navio já está no limite.');
+    pagar(s, j, custosDe(s)[item]);
     n[campo] += 1;
     anotar(s, 'construiu', `${j.nome} pôs ${{ mastro: 'um mastro', canhao: 'um canhão', vida: 'uma vida' }[item]} em um navio.`, { quem: j.id, casa: n.casa, item });
   },
 
   enterrar(s, j) {
     if (!['antes', 'livre', 'naufrago'].includes(s.fase)) erro('Agora não dá para enterrar ouro.');
-    pagar(s, j, CUSTOS.enterrar);
+    pagar(s, j, custosDe(s).enterrar);
     j.saque += 1;
     anotar(s, 'enterrou', `${j.nome} enterrou 5 Ouro e ganhou 1 Ponto de Saque.`, { quem: j.id });
   },
@@ -966,7 +1037,7 @@ const ACOES = {
 
   resgatar(s, j, { como, ilha, casa }, rand) {
     if (s.fase !== 'naufrago' || !s.turno.tentou) erro('Tente a sorte nos dados primeiro.');
-    if (como === 'custo') pagar(s, j, CUSTOS.navio);
+    if (como === 'custo') pagar(s, j, custosDe(s).navio);
     else if (como === 'ouro') pagar(s, j, { ouro: 5 });
     else if (como === 'ponto') { if (!j.saque) erro('Você não tem Carta de Ponto de Saque.'); j.saque -= 1; }
     else if (como === 'ilha') {

@@ -56,6 +56,7 @@ function Instalar() {
 
 export default function Ajustes() {
   const { perfil, convidado } = useConta();
+  const { contar } = useAjustes();
   const [limpar, setLimpar] = useState(false);
   const [semConta, setSemConta] = useState(false); // a conta não respondeu: apagar agora pode perder o que é novo
   const apagar = async () => {
@@ -74,6 +75,8 @@ export default function Ajustes() {
       <Grupo nome="Instalar" icone="leme"><Instalar /></Grupo>
       <Grupo nome="Dados neste aparelho" icone="chave">
       <p>{perfil ? 'Campanha, mapas e conquistas contra a IA também estão na sua conta. A partida contra a IA em andamento fica só aqui.' : 'A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas ficam guardados só aqui.'}</p>
+      <label className="marcar"><input type="checkbox" checked={contar} onChange={(e) => ajustar({ contar: e.target.checked })} /> Ajudar com a contagem de uso</label>
+      <p className="nota">Só somas, como "mais uma partida começou". Nunca vai seu nome, sua conta nem o que você escreve.</p>
       <button type="button" className="perigo" onClick={() => { setSemConta(false); setLimpar(true); }}>Apagar dados deste aparelho</button></Grupo>
       </Controles>
       {limpar && <Janela titulo="Apagar dados deste aparelho" fechar={() => setLimpar(false)}>

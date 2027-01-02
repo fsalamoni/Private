@@ -7,6 +7,7 @@ import { lerRegras } from '../engine/regras.js';
 import { guardarVisual, lembrar, rostoLocal } from './aparelho.js';
 import { conectar } from './firebase.js';
 import { ligarGuardado } from './guardado.js';
+import { abrirContagem } from './medir.js';
 import { tituloDe } from './titulos.js';
 
 const Ctx = createContext(null);
@@ -38,6 +39,7 @@ export function ProvedorConta({ children }) {
     conectar().then((c) => {
       setFb(c);
       if (!c) { setPessoa(null); return; }
+      abrirContagem(c.medir);
       const a = c.A.onAuthStateChanged(c.auth, (u) => { setPessoa(u); setConvidado(Boolean(u?.isAnonymous)); });
       const b = c.F.onSnapshot(c.F.doc(c.db, 'config', 'global'), (d) => {
         const x = d.data() || {};

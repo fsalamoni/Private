@@ -5,7 +5,7 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import {
   addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, orderBy, query, serverTimestamp, setDoc, setLogLevel, updateDoc, where,
 } from 'firebase/firestore';
-import { db as raiz, partidas, painel, social } from '../../functions/apoio-teste.js';
+import { db as raiz, medidas, partidas, painel, social } from '../../functions/apoio-teste.js';
 
 setLogLevel('silent');
 const apps = [];
@@ -113,6 +113,20 @@ test('convidado sumido há 30 dias sai na faxina; conta de verdade nunca', () =>
   const conta = (uid, dia, x = {}) => ({ uid, providerData: [], metadata: { creationTime: '2026-01-01', lastRefreshTime: dia }, ...x });
   const lista = [conta('velho', '2027-01-01'), conta('novo', '2027-02-20'), conta('dona', '2026-02-01', { email: 'a@b.c', providerData: [{}] })];
   assert.deepEqual(social.convidadosSumidos(lista, agora).map((u) => u.uid), ['velho']);
+});
+
+test('contagem de uso: só soma nomes conhecidos, ninguém lê, e o painel compara com quem chegou na época certa', async () => {
+  await medidas.medir(raiz, { novo: 1, partida: 9999, uid: 'ana', fim: -3, fimOnline: 5, volta1: 'x' });
+  const hoje = raiz.doc(`medidas/${medidas.diaDe()}`);
+  const d = (await hoje.get()).data();
+  assert.deepEqual([d.novo, d.partida, d.uid, d.fim, d.volta1], [1, 20, undefined, undefined, undefined]);
+  await nega(getDoc(doc(ana, `medidas/${medidas.diaDe()}`)));
+  const agora = Date.parse('2027-03-01T15:00:00Z');
+  const dia = (n) => medidas.diaDe(agora - n * 86400000);
+  const r = medidas.resumir({ [dia(0)]: { volta7: 2, novo: 50, estreou: 20, fim: 1, fimOnline: 1, jogadasOnline: 90, partida: 4 }, [dia(7)]: { novo: 10 }, [dia(36)]: { novo: 5 }, [dia(40)]: { novo: 99 } }, agora);
+  assert.deepEqual(r.volta7, { n: 2, de: 15 });
+  assert.deepEqual(r.estreia, { n: 20, de: 60 });
+  assert.deepEqual([r.fim, r.jogadas], [{ n: 2, de: 4 }, { n: 90, de: 1 }]);
 });
 
 test('listas da tela de salas passam pelas regras', async () => {

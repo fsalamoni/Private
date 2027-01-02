@@ -4,6 +4,7 @@ import { aplicar, jogador, novaPartida, quemDecide, visao } from '../engine/engi
 import { decidir } from '../engine/ai.js';
 import { CORES } from '../engine/data.js';
 import { lembrado, lembrar, registrarPartida, rostoLocal, visualLocal } from '../core/aparelho.js';
+import { estreou, medir } from '../core/medir.js';
 import { NAVIOS } from './navios.js';
 import { gravarQuadro, iniciarFita, retomarFita } from './fita.js';
 
@@ -15,10 +16,10 @@ export const partidaSalva = () => { try { return naMemoria || JSON.parse(localSt
  * `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca.
  * Valem as regras que o admin deixou, a não ser que a partida traga as suas (a de teste do painel).
  */
-export function comecar(config, capitulo = null) { const s = novaPartida({ ...config, regras: config.regras ?? lembrado('regras') }); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); return s; }
+export function comecar(config, capitulo = null) { const s = novaPartida({ ...config, regras: config.regras ?? lembrado('regras') }); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); medir('partida'); estreou(); return s; }
 export const capituloEmJogo = () => lembrado('capitulo') ?? null;
 /** Passa a jogar um estado pronto, como o que sobra do tutorial. */
-export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); }
+export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); medir('partida'); estreou(); }
 /** Dá a quem não escolheu navio um que ninguém na mesa tenha. */
 export function cadaUmSeuNavio(jogadores) {
   const usados = jogadores.map((j) => j.visual?.casco);
@@ -64,7 +65,7 @@ export function useLocal(inicial, ritmo = 1, pausa = false) {
 
   const por = useCallback((n) => {
     atual.current = n; guardar(n); gravarQuadro(n); setS(n);
-    if (n.fim) setNovas(registrarPartida(n));
+    if (n.fim) { medir('fim'); setNovas(registrarPartida(n)); }
   }, []);
 
   /** Aplica a ação. Movimentos saem casa a casa, para o navio contornar as ilhas na tela. */

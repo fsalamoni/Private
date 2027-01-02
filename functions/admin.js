@@ -8,6 +8,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { temporadaDe } from './engine/premios.js';
 import { lerRegras, mudancas } from './engine/regras.js';
+import { medidas } from './medidas.js';
 import { apagar } from './partidas.js';
 import { apagarTorneio } from './torneios.js';
 
@@ -103,6 +104,7 @@ export async function admin({ db, auth, contas, donoEmail }, d) {
       ]);
       return { pessoas, salas, jogando, terminadas, denuncias, suspensas, chegaram: porDia(chegaram, agora), abertas: porDia(abertas, agora), nivel };
     }
+    case 'medidas': return medidas(db);
     case 'pessoas': {
       const busca = String(d.busca || '').trim().toLowerCase();
       const filtro = ['suspensa', 'bloqueada'].includes(d.situacao) ? d.situacao : null;

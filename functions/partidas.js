@@ -14,6 +14,7 @@ import { nomesPiratas } from './engine/nomes.js';
 import { decidir } from './engine/ai.js';
 import { feitosDaPartida, pontosDeTemporada, temporadaDe, visualValido } from './engine/premios.js';
 import { quadro } from './engine/replay.js';
+import { somar } from './medidas.js';
 import { avisar } from './social.js';
 
 export const rand = () => randomInt(0, 2 ** 32) / 2 ** 32;
@@ -226,6 +227,7 @@ function gravar(tx, db, ref, p, estado, fita) {
     }, { merge: true });
   }
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
+  if (!p.versao || estado.fim) somar(tx, db, { ...(!p.versao && { partidaOnline: 1 }), ...(estado.fim && { fimOnline: 1, jogadasOnline: p.versao + 1 }) });
   const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
   // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios e o diário que ela enxerga.
   // O diário vai como texto, igual à visão pública: as linhas têm campos opcionais que o Firestore não aceita vazios.

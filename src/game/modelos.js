@@ -10,9 +10,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const PROPRIOS = ['pintura', 'vela', 'bandeira', 'velame'];
 const baixados = new Map(); // arquivo → Promise
 const nos = new Map(); // nome → nós que formam a miniatura
+const figuras = {}; // `mata` e `traco`: os materiais pintados que ilhas, peças e cenário dividem
 
 /** A pintura das figuras já traz luz e sombra: parte dela brilha por conta própria, para não escurecer na cena. */
 function acender(m, quanto) { m.metalness = 0; m.roughness = 1; m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = quanto; }
+
+/** O mesmo brilho próprio dos navios e personagens, já com a cor de cada peça por cima da figura. */
+function avivar(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.3;');
+}
 
 /** Segundos que passam para as folhas: a vista adianta este relógio, e parado não há vento. */
 export const vento = { value: 0 };
@@ -20,6 +26,7 @@ export const vento = { value: 0 };
 function folhear(m) {
   m.alphaToCoverage = true;
   m.onBeforeCompile = (sh) => {
+    avivar(sh);
     sh.uniforms.vento = vento;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float vento;').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -47,10 +54,15 @@ export async function lerGlb(bytes) {
 export async function abrir(arquivo, bytes) {
   const { scene } = await lerGlb(bytes);
   if (arquivo.startsWith('navios/')) scene.traverse((o) => { if (o.material?.map) acender(o.material, 0.4); });
-  if (arquivo === 'ilhas') { const vistos = new Set(); scene.traverse((o) => { if (o.material?.name === 'mata') vistos.add(o.material); }); vistos.forEach(folhear); }
+  if (arquivo === 'figuras') {
+    scene.children.forEach((o) => { if (o.name === 'chao') nos.set('chao', [o]); else { figuras[o.name] = o.material; if (o.material.map) o.material.map.anisotropy = 8; } }); // o traço não some de lado
+    folhear(figuras.mata); figuras.traco.onBeforeCompile = avivar;
+    return;
+  }
   if (arquivo.startsWith('navio')) { nos.set(arquivo, scene.children); return; }
   // "forte_bandeira" e "bau_tampa" acompanham "forte" e "bau"
   const nomes = scene.children.map((o) => o.name);
+  scene.traverse((o) => { o.material = figuras[o.material?.name] || o.material; }); // vêm só com o nome
   scene.children.forEach((o) => {
     const dono = nomes.find((n) => o.name.startsWith(`${n}_`)) || o.name;
     nos.set(dono, [...(nos.get(dono) || []), o]);
@@ -75,7 +87,7 @@ export function pessoa(nome, leve) {
   return gente.get(arq);
 }
 
-/** Baixa os arquivos que faltam: 'navio' (abertura), 'navio-mapa', 'navios/03_brigue', 'ilhas' e 'pecas'. Rejeita se algum falhar. */
+/** Baixa os arquivos que faltam: 'navio' (abertura), 'navio-mapa', 'navios/03_brigue', 'ilhas', 'pecas' e 'cenario'. Rejeita se algum falhar. */
 export function carregar(...arquivos) {
   return Promise.all(arquivos.map((a) => {
     if (!baixados.has(a)) {
@@ -86,7 +98,7 @@ export function carregar(...arquivos) {
           .then((r) => {
           if (!r.ok) throw new Error(`Modelo ${a}: ${r.status}`);
           return r.arrayBuffer();
-        })).then((b) => abrir(a, b));
+        })).then(async (b) => { if (['ilhas', 'pecas', 'cenario'].includes(a)) await carregar('figuras'); return abrir(a, b); });
       p.catch(() => baixados.delete(a)); // deixa tentar de novo
       baixados.set(a, p);
     }

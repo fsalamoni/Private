@@ -169,6 +169,8 @@ function Sala({ id }) {
       <Mesa s={s} eu={uid} ocupado={ocupado} prazo={p.prazo} cobrar={cobrar} erroExterno={erro}
         agir={(acao) => (acao.tipo === 'tempoEsgotado' ? fb.partida({ op: 'agir', id, acao }).catch(() => null) : fazer(() => fb.partida({ op: 'agir', id, acao, versao: p.versao })))}
         fimExtra={s.fim && <Depois p={p} id={id} novas={conquistasDe(perfil.feitos).filter((c) => !antes.includes(c))} />}
+        rodape={!s.fim && s.jogadores.find((j) => j.id === uid)?.ia && <div className="aviso" role="status"><p>O prazo da sua jogada acabou 3 vezes seguidas, e a IA assumiu o seu navio.</p>
+          <button type="button" className="forte" disabled={ocupado} onClick={() => fazer(() => fb.partida({ op: 'voltar', id }))}>Voltar ao comando</button></div>}
         novidades={recados.novos} conversa={<Conversa id={id} assentos={p.assentos} recados={recados} />} aoSair={() => (s.fim ? ir('/salas') : setSaindo(true))} />
       {saindo && (
         <Janela titulo="Sair da mesa" fechar={() => setSaindo(false)}>

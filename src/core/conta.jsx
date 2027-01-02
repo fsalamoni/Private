@@ -6,6 +6,7 @@ import { Vazio } from '../game/visuais.jsx';
 import { lerRegras } from '../engine/regras.js';
 import { guardarVisual, lembrar } from './aparelho.js';
 import { conectar } from './firebase.js';
+import { ligarGuardado } from './guardado.js';
 import { tituloDe } from './titulos.js';
 
 const Ctx = createContext(null);
@@ -55,6 +56,9 @@ export function ProvedorConta({ children }) {
     fb.admin({ op: 'quemSou' }).then((r) => setNivel(r.nivel ?? null)).catch(() => setNivel(null));
     return fb.F.onSnapshot(fb.F.doc(fb.db, 'perfis', pessoa.uid), (d) => setPerfil(d.data() || null), () => setPerfil(null));
   }, [fb, pessoa]);
+
+  const temPerfil = Boolean(perfil);
+  useEffect(() => (fb && pessoa && temPerfil ? ligarGuardado(fb, pessoa.uid) : undefined), [fb, pessoa, temPerfil]);
 
   const com = useCallback((f) => async (...a) => { try { return await f(...a); } catch (e) { throw e.code?.startsWith('auth/') ? traduzir(e) : e; } }, []);
   const valor = useMemo(() => ({

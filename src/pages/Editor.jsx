@@ -1,12 +1,14 @@
-/** Editor de mapas: pinta as casas, confere com o motor e guarda o mapa no aparelho. */
-import { useMemo, useRef, useState } from 'react';
+/** Editor de mapas: pinta as casas, confere com o motor e guarda o mapa no aparelho e na conta. */
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { guardarMapas, meusMapas } from '../core/aparelho.js';
+import { useConta } from '../core/conta.jsx';
+import { useGuardado } from '../core/guardado.js';
 import { MAPAS, PLACAS_ARQUIPELAGO } from '../engine/extras.js';
 import { desenhoDe, lerDesenho, montarMapa, validarDesenho } from '../engine/engine.js';
 import Tabuleiro, { Ancora } from '../game/Tabuleiro.jsx';
 import { CartaMar } from '../game/capa.jsx';
 import { Fechar, Traco } from '../game/pecas.jsx';
-import { guardarMapas, meusMapas } from '../game/Variedade.jsx';
 
 const PINCEIS = [['.', 'Mar'], ['1', '1 caveira'], ['2', '2 caveiras'], ['3', '3 caveiras'], ['P', 'Porto'], ['m', 'Barril'], ['n', 'Mata']];
 const DICA = { '.': 'Apaga a terra.', 1: 'Ilha de recurso com 1 caveira: é onde cada capitão começa.', 2: 'Ilha de recurso com 2 caveiras de defesa.', 3: 'Ilha de recurso com 3 caveiras de defesa.', P: 'Casa de mar encostada na ilha: é por ela que se ataca e se atraca.', m: 'Ilha Mercante: no porto dela se trocam 2 cartas por 1.', n: 'Terra sem recurso: só obstáculo.' };
@@ -26,6 +28,8 @@ const exemplo = () => desenhoDe(montarMapa([0, 1, 2, 3, 4, 5].map((placa) => ({ 
 
 export default function Editor() {
   const ir = useNavigate();
+  const { perfil } = useConta();
+  const chegou = useGuardado();
   const [mapas, setMapas] = useState(meusMapas);
   const [qual, setQual] = useState(null); // índice do mapa guardado que está aberto
   const [linhas, setLinhas] = useState(() => (meusMapas().length ? vazio(18) : exemplo())); // quem chega pela primeira vez vê um mapa pronto para mexer
@@ -35,6 +39,12 @@ export default function Editor() {
   const [codigo, setCodigo] = useState('');
   const [aviso, setAviso] = useState('');
   const pintando = useRef(false);
+  // Chegaram mapas da conta: a lista muda, mas o que está aberto na prancheta continua aberto.
+  useEffect(() => {
+    const lista = meusMapas();
+    setQual((k) => { const novo = lista.findIndex((m) => m.id === mapas[k]?.id); return k == null || novo < 0 ? null : novo; });
+    setMapas(lista);
+  }, [chegou]);
   const colunas = linhas[0].length;
   const emPe = useMemo(() => matchMedia('(max-width: 760px) and (orientation: portrait)').matches, []);
 
@@ -56,13 +66,13 @@ export default function Editor() {
   const abrir = (k) => { const m = mapas[k]; setQual(k); setLinhas(m.linhas); setNome(m.nome); setClima(m.clima); setAviso(''); };
   const novo = (l) => { setQual(null); setLinhas(l); setNome(''); setAviso(''); };
   const salvar = () => {
-    const m = { nome: nome.trim().slice(0, 30) || `Mapa ${mapas.length + 1}`, linhas, clima };
+    const m = { ...(qual != null && { id: mapas[qual].id }), nome: nome.trim().slice(0, 30) || `Mapa ${mapas.length + 1}`, linhas, clima };
     const lista = qual == null ? [...mapas, m] : mapas.map((x, i) => (i === qual ? m : x));
     const k = qual ?? lista.length - 1;
-    guardarMapas(lista); setMapas(lista); setQual(k); setNome(m.nome); setAviso(`"${m.nome}" foi guardado neste aparelho.`);
+    guardarMapas(lista); setMapas(meusMapas()); setQual(k); setNome(m.nome); setAviso(`"${m.nome}" foi guardado ${perfil ? 'na sua conta' : 'neste aparelho'}.`);
     return k;
   };
-  const apagar = (k) => { const lista = mapas.filter((_, i) => i !== k); guardarMapas(lista); setMapas(lista); if (qual === k) novo(vazio(18)); else if (qual > k) setQual(qual - 1); };
+  const apagar = (k) => { const lista = mapas.filter((_, i) => i !== k); guardarMapas(lista); setMapas(meusMapas()); if (qual === k) novo(vazio(18)); else if (qual > k) setQual(qual - 1); };
   const carregar = () => {
     const l = codigo.trim().split('/');
     try { lerDesenho(l); novo(l); setCodigo(''); } catch (e) { setAviso(e.message); }

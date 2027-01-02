@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { soltarAparelho } from '../core/avisos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
 import { CORES, MODOS } from '../engine/data.js';
-import { rostoLocal, visualLocal } from '../core/aparelho.js';
+import { lembrar, rostoLocal, visualLocal } from '../core/aparelho.js';
 import { visualValido } from '../engine/premios.js';
 import Aparencia from '../game/aparencia.jsx';
 import { Carregando, Rosa, Rosto } from '../game/pecas.jsx';
@@ -110,10 +110,10 @@ function Punicao({ perfil }) {
 
 /** Cópia dos dados da própria pessoa, em um arquivo. */
 async function baixarDados(fb, pessoa, perfil) {
-  const { collection, getDocs, query, where } = fb.F;
+  const { collection, doc, getDoc, getDocs, query, where } = fb.F;
   const ler = async (nome, campo) => (await getDocs(query(collection(fb.db, nome), where(campo, 'array-contains', pessoa.uid)))).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const [amizades, partidas] = await Promise.all([ler('amizades', 'pessoas'), ler('partidas', 'membros')]);
-  const dados = { email: pessoa.email, perfil, amizades, partidas: partidas.map(({ visao: _v, ...p }) => p) };
+  const [amizades, partidas, guardado] = await Promise.all([ler('amizades', 'pessoas'), ler('partidas', 'membros'), getDoc(doc(fb.db, 'perfis', pessoa.uid, 'guardado', 'jogo'))]);
+  const dados = { email: pessoa.email, perfil, campanhaMapasEPreferencias: guardado.data() || null, amizades, partidas: partidas.map(({ visao: _v, ...p }) => p) };
   const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
   Object.assign(document.createElement('a'), { href: url, download: 'mare-de-saque-meus-dados.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -161,9 +161,9 @@ function Perfil() {
           <button type="button" onClick={async () => { await soltarAparelho(c.fb); await c.sair(); ir('/'); }}>Sair da conta</button>
           </div>
           <details><summary>Excluir minha conta</summary>
-            <p>Apaga perfil, conquistas, amizades, recados e partidas. Não tem volta. Digite EXCLUIR para confirmar.</p>
+            <p>Apaga perfil, conquistas, campanha, mapas, amizades, recados e partidas da conta. O que está neste aparelho continua nele. Não tem volta. Digite EXCLUIR para confirmar.</p>
             <input aria-label="Digite EXCLUIR" value={excluir} onChange={(e) => setExcluir(e.target.value)} />
-            <button type="button" className="perigo" disabled={excluir !== 'EXCLUIR'} onClick={async () => { try { await c.fb.excluirConta(); await c.sair(); ir('/'); } catch (e) { setErro(e.message); } }}>Excluir conta</button></details>
+            <button type="button" className="perigo" disabled={excluir !== 'EXCLUIR'} onClick={async () => { try { await c.fb.excluirConta(); lembrar('dono', null); await c.sair(); ir('/'); } catch (e) { setErro(e.message); } }}>Excluir conta</button></details>
         </>
       )}
     </main>
@@ -175,9 +175,9 @@ const Privacidade = () => (
     <h1>Privacidade</h1>
     <p>Este texto descreve o que o jogo guarda hoje. Precisa de revisão jurídica antes da abertura ao público.</p>
     <h2>O que guardamos</h2>
-    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio e do dado, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias, pedidos de revisão e registros de ações da administração. Ao analisar uma denúncia, a equipe pode ler a conversa daquela mesa.</li></ul>
+    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio e do dado, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Progresso da campanha, mapas desenhados, conquistas contra a IA e preferências de leitura e animação. Só você vê.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias, pedidos de revisão e registros de ações da administração. Ao analisar uma denúncia, a equipe pode ler a conversa daquela mesa.</li></ul>
     <h2>O que não fazemos</h2><p>Não mostramos seu e-mail a outros jogadores, não vendemos dados e não usamos anúncios.</p>
-    <h2>Partida contra a IA</h2><p>Fica só no seu aparelho, com o replay e as conquistas dela.</p>
+    <h2>Partida contra a IA</h2><p>A partida e o replay ficam só no seu aparelho. Com conta, a campanha e as conquistas contra a IA também são guardadas nela.</p>
     <h2>Seus direitos</h2><p>Na página do perfil você corrige, baixa e apaga seus dados. Nos ajustes você apaga o que ficou no aparelho.</p>
   </div></main>
 );

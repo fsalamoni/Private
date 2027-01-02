@@ -1,8 +1,9 @@
 /** Campanha contra a IA: a rota dos oito capítulos, desenhada numa carta náutica. */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { rostoLocal, visualLocal } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
+import { useGuardado } from '../core/guardado.js';
 import { CORES, MODOS } from '../engine/data.js';
 import { CAPITAES, MAPAS } from '../engine/extras.js';
 import { CAPITULOS, capitulosVencidos, configDe } from '../game/campanha.js';
@@ -22,8 +23,11 @@ export default function Campanha() {
   const ir = useNavigate();
   const { perfil } = useConta();
   const avatar = perfil?.avatar ?? rostoLocal();
+  const chegou = useGuardado();
   const vencidos = capitulosVencidos();
-  const [k, setK] = useState(Math.min(vencidos, CAPITULOS.length - 1));
+  const proximo = Math.min(vencidos, CAPITULOS.length - 1);
+  const [k, setK] = useState(proximo);
+  useEffect(() => { if (chegou) setK(proximo); }, [chegou]); // o progresso da conta chegou depois de a tela abrir
   const [capitao, setCapitao] = useState('');
   const [erro, setErro] = useState('');
   const ficha = useRef(null);
@@ -81,7 +85,7 @@ export default function Campanha() {
           </footer>
         </section>
       </div>
-      <p className="nota">O progresso fica guardado neste aparelho. Começar um capítulo substitui a partida local em andamento. <Link to="/nova">Montar uma partida livre</Link></p>
+      <p className="nota">{perfil ? 'O progresso fica guardado na sua conta.' : 'O progresso fica guardado neste aparelho. Com uma conta, ele vai junto para o celular novo.'} Começar um capítulo substitui a partida local em andamento. <Link to="/nova">Montar uma partida livre</Link></p>
     </main>
   );
 }

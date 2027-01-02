@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NoAparelho } from '../core/avisos.jsx';
 import { useConta } from '../core/conta.jsx';
+import { sincronizar } from '../core/guardado.js';
 import { daParaInstalar, instalar } from '../core/instalar.js';
 import { esquecerFita } from '../game/fita.js';
 import { Icone, Janela, Traco } from '../game/pecas.jsx';
@@ -56,7 +57,9 @@ function Instalar() {
 export default function Ajustes() {
   const { perfil } = useConta();
   const [limpar, setLimpar] = useState(false);
-  const apagar = () => {
+  const [semConta, setSemConta] = useState(false); // a conta não respondeu: apagar agora pode perder o que é novo
+  const apagar = async () => {
+    if (perfil && !semConta) try { await sincronizar(); } catch { setSemConta(true); return; }
     esquecerFita();
     try { Object.keys(localStorage).filter((k) => k.startsWith('mare:')).forEach((k) => localStorage.removeItem(k)); } catch { /* armazenamento bloqueado: o reload limpa a memória */ }
     window.location.reload();
@@ -64,18 +67,19 @@ export default function Ajustes() {
   return (
     <main className="pagina ajustes">
       <h1>Ajustes</h1>
-      <p>Valem neste aparelho, com ou sem conta.</p>
+      <p>{perfil ? 'Leitura, movimento, cartas e vídeos acompanham a sua conta. Som, 3D e efeitos valem só neste aparelho.' : 'Valem neste aparelho. Com uma conta, leitura, movimento, cartas e vídeos acompanham você.'}</p>
       <Controles>
       <Grupo nome="Avisos" icone="bandeira">
       {perfil ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>Entre na sua conta</Link> para receber aviso quando for a sua vez.</p>}</Grupo>
       <Grupo nome="Instalar" icone="leme"><Instalar /></Grupo>
       <Grupo nome="Dados neste aparelho" icone="chave">
-      <p>A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas sem conta ficam guardados só aqui.</p>
-      <button type="button" className="perigo" onClick={() => setLimpar(true)}>Apagar dados deste aparelho</button></Grupo>
+      <p>{perfil ? 'Campanha, mapas e conquistas contra a IA também estão na sua conta. A partida contra a IA em andamento fica só aqui.' : 'A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas ficam guardados só aqui.'}</p>
+      <button type="button" className="perigo" onClick={() => { setSemConta(false); setLimpar(true); }}>Apagar dados deste aparelho</button></Grupo>
       </Controles>
       {limpar && <Janela titulo="Apagar dados deste aparelho" fechar={() => setLimpar(false)}>
-        <p>Somem a partida salva, a campanha, seus mapas, as conquistas sem conta e estes ajustes. Sua conta online não muda. Não tem volta.</p>
-        <div className="botoes"><button type="button" onClick={() => setLimpar(false)}>Cancelar</button><button type="button" className="perigo" onClick={apagar}>Apagar tudo daqui</button></div></Janela>}
+        <p>{perfil ? 'Somem a partida salva e os ajustes daqui. Campanha, mapas e conquistas continuam na sua conta e voltam em seguida.' : 'Somem a partida salva, a campanha, seus mapas, as conquistas e estes ajustes. Não tem volta.'}</p>
+        {semConta && <p className="aviso" role="alert">A conta não respondeu. Se apagar agora, o que você fez sem internet pode se perder.</p>}
+        <div className="botoes"><button type="button" onClick={() => setLimpar(false)}>Cancelar</button><button type="button" className="perigo" onClick={apagar}>{semConta ? 'Apagar mesmo assim' : 'Apagar tudo daqui'}</button></div></Janela>}
     </main>
   );
 }

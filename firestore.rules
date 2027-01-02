@@ -33,6 +33,16 @@ service cloud.firestore {
         && novo().diff(resource.data).affectedKeys().hasOnly(['nome', 'nomeBusca', 'avatar', 'lema']);
       // Motivo da punição: só a própria pessoa lê; o servidor grava.
       match /privado/{d} { allow read: if eu(uid); }
+      // Campanha, mapas, conquistas contra a IA e preferências: só a própria pessoa lê e grava. Não conta para ranking nem prêmio online.
+      match /guardado/jogo {
+        allow read: if eu(uid);
+        allow create, update: if eu(uid) && exists(/databases/$(database)/documents/perfis/$(uid))
+          && novo().keys().hasOnly(['campanha', 'feitos', 'mapas', 'ajustes'])
+          && novo().campanha is int && novo().campanha >= 0 && novo().campanha <= 100
+          && novo().feitos is map && novo().feitos.size() <= 200
+          && novo().mapas is list && novo().mapas.size() <= 200
+          && novo().ajustes is map && novo().ajustes.size() <= 20;
+      }
     }
 
     match /partidas/{id} {

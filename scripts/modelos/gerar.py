@@ -19,7 +19,7 @@ import malha  # noqa: E402
 RAIZ = Path(__file__).resolve().parents[2]
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ver = Path(args[args.index('--ver') + 1]) if '--ver' in args else None
-TODOS = ['navio', 'navio-mapa', 'ilhas', 'pecas', 'cenario']
+TODOS = ['navio', 'navio-mapa', 'figuras', 'ilhas', 'pecas', 'cenario']
 pedidos = [a for a in args if a in TODOS] or TODOS
 
 
@@ -92,18 +92,18 @@ COLECOES = {'ilhas': (8, 42), 'pecas': (4, 15), 'cenario': (7, 100)}
 def colecao(nome):
     """Várias miniaturas no mesmo arquivo, cada uma com a base na origem."""
     import cenario
-    import mata
     import pecas
     limpar()
+    malha.A_TINTA = True
     alcance, passo = COLECOES[nome]
     grupos = [[m.objeto() for m in g] for g in {'ilhas': pecas.ILHAS, 'pecas': pecas.PECAS, 'cenario': cenario.CENARIO}[nome]()]
     for g in grupos: malha.sombrear(g, alcance=alcance, chao=True)
     if nome == 'cenario':  # aqui a parte móvel é filha da peça e vem junto na cópia
         for g in grupos:
             for o in g[1:]: o.parent = g[0]
-    if nome == 'ilhas': grupos.append([mata.chao()])
     objs = [o for g in grupos for o in g]
-    malha.exportar(objs, str(RAIZ / f'public/modelos/{nome}.glb'))
+    malha.exportar(objs, str(RAIZ / f'public/modelos/{nome}.glb'), figuras=False)
+    malha.A_TINTA = False
     relatar(nome, objs)
     for g in grupos: print('  ', g[0].name, malha.triangulos(g))
     if not ver: return
@@ -113,6 +113,19 @@ def colecao(nome):
         folha(grupos[10:], 'cenario-pequenos', 5, 26)
     else:
         folha(grupos, nome, 5, passo)
+
+
+def figuras():
+    """Três azulejos que só carregam as figuras até o jogo: as plantas e pedras, o traço e o chão."""
+    import mata
+    limpar()
+    objs = [mata.chao()]
+    for nome in ('mata', 'traco'):
+        m = malha.Malha(nome)
+        m._por([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [(0, 1, 2, 3)], '#ffffff', mat=nome, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        objs.append(m.objeto())
+    malha.exportar(objs, str(RAIZ / 'public/modelos/figuras.glb'))
+    relatar('figuras', objs)
 
 
 def retrato(g):
@@ -134,4 +147,4 @@ def folha(grupos, nome, colunas, passo):
 
 
 for nome in pedidos:
-    navio(nome, 2 if nome == 'navio' else 1) if nome.startswith('navio') else colecao(nome)
+    figuras() if nome == 'figuras' else navio(nome, 2 if nome == 'navio' else 1) if nome.startswith('navio') else colecao(nome)

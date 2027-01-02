@@ -24,13 +24,13 @@ export function jogarJa(perfil) {
   const ultima = lembrado('config');
   if (capituloEmJogo() == null && ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(ultima);
   const eu = { id: 'j0', nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, visual: visualLocal(), cor: CORES[0].id, ia: false };
-  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: [eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: i + 1, cor: CORES[i + 1].id, ia: true, nivel: 1 }))] });
+  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: [eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: (eu.avatar + i + 1) % 16, cor: CORES[i + 1].id, ia: true, nivel: 1 }))] });
 }
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).
 export const PAUSA = { batalha: 3100, tesouro: 3700, tempestade: 1800, sorte: 1800, evento: 2700, missao: 1800, erupcao: 1800, kraken: 1800, dado: 1100, turno: 500 };
 
-export function useLocal(inicial, ritmo = 1) {
+export function useLocal(inicial, ritmo = 1, pausa = false) {
   const [s, setS] = useState(inicial);
   const atual = useRef(inicial);
   const lido = useRef(0);
@@ -63,7 +63,7 @@ export function useLocal(inicial, ritmo = 1) {
   const decide = quemDecide(s);
   const ehIA = Boolean(decide && jogador(s, decide).ia);
   useEffect(() => {
-    if (!ehIA) return undefined;
+    if (!ehIA || pausa) return undefined;
     let vivo = true;
     // Só espera pelo que é novo no diário; passo de navio sai rápido.
     const novos = s.diario.filter((d) => d.seq > lido.current);
@@ -79,7 +79,7 @@ export function useLocal(inicial, ritmo = 1) {
       por(aplicar(e, id, a.tipo === 'mover' ? { ...a, caminho: a.caminho.slice(0, 1) } : a));
     }, espera);
     return () => { vivo = false; clearTimeout(t); };
-  }, [s, ehIA, por, ritmo]);
+  }, [s, ehIA, por, ritmo, pausa]);
 
   useEffect(() => {
     if (decide && humanos.includes(decide) && decide !== eu) { setEu(decide); setCortina(true); }

@@ -61,9 +61,17 @@ input[type=radio] { width: 22px; height: 22px; min-height: 0; padding: 0; accent
 .diario.sem-teto { max-height: none; } .diario small, .diario li > span { display: block; }
 
 /* ajustes */
-.controles section { margin-bottom: 18px; } .controles h3 { margin-bottom: 4px; } .controles small { display: block; } .controles .marcar { margin-bottom: 4px; }
+.controles section { margin-bottom: 18px; } .controles h3 { margin-bottom: 4px; } .controles small { display: block; } .controles .marcar { margin-bottom: 4px; } .controles [aria-disabled=true] { opacity: .5; cursor: not-allowed; }
 .marcas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } .marcas text { font: 800 11px var(--texto); fill: #fff; text-anchor: middle; } .marcas g { transition: transform .3s ease-in-out; }
 html[data-texto=grande] { font-size: 112.5%; } html[data-texto=maior] { font-size: 125%; } body { font-size: 1rem; }
 html[data-texto=maior] .placar strong small { display: none; }
 html[data-contraste=true] { --noite: #03090e; --casco: #0a1a26; --casco2: #12293a; --linha: #8fb4c8; --papel: #fff; --papel2: #e6f0f4; --ouro: #ffd970; }
 html[data-calmo=true] *, html[data-calmo=true] *::before, html[data-calmo=true] *::after { animation: none !important; transition: none !important; }
+
+/* Retrato do capitão: a figura é de corpo inteiro em fundo transparente; o recorte amplia a cabeça. */
+.rosto { width: var(--t); height: var(--t); box-sizing: border-box; border-radius: 50%; overflow: hidden; border: max(2px, var(--t) / 14) solid var(--anel); background: #e9ddc0; }
+.rosto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.7); transform-origin: 50% 12%; }
+.rostos .rosto { margin-left: -8px; }
+.rostinhos { gap: 6px; } .rostinhos button { min-width: 0; }
+/* Janela: o título e o × ficam à vista enquanto o texto rola. */
+.janela header { position: sticky; top: 0; z-index: 2; margin: -20px -20px 0; padding: 14px 20px 0; background: var(--casco); }

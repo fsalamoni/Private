@@ -766,7 +766,7 @@ const ACOES = {
       if (!casasParaNavio(s, j.id).includes(casa)) erro('O navio precisa entrar em um porto livre seu ou ao lado de outro navio seu.');
       pagar(s, j, CUSTOS.navio);
       porNavio(s, j, casa);
-      anotar(s, 'construiu', `${j.nome} lançou um navio novo.`, { quem: j.id, casa });
+      anotar(s, 'construiu', `${j.nome} lançou um navio novo.`, { quem: j.id, casa, item });
       return;
     }
     const campo = { mastro: 'mastros', canhao: 'canhoes', vida: 'vidas' }[item] || erro('Item desconhecido.');
@@ -774,7 +774,7 @@ const ACOES = {
     if (n[campo] >= LIMITES[campo]) erro('Este navio já está no limite.');
     pagar(s, j, CUSTOS[item]);
     n[campo] += 1;
-    anotar(s, 'construiu', `${j.nome} pôs ${{ mastro: 'um mastro', canhao: 'um canhão', vida: 'uma vida' }[item]} em um navio.`, { quem: j.id, casa: n.casa });
+    anotar(s, 'construiu', `${j.nome} pôs ${{ mastro: 'um mastro', canhao: 'um canhão', vida: 'uma vida' }[item]} em um navio.`, { quem: j.id, casa: n.casa, item });
   },
 
   enterrar(s, j) {
@@ -990,7 +990,7 @@ function voltarAoMar(s, j, casa, rand) {
   const onde = portos.length ? (portos.includes(casa) ? casa : portos[0]) : casaLivrePerto(s, roleta(s, rand));
   porNavio(s, j, onde);
   s.fase = 'antes';
-  anotar(s, 'construiu', `${j.nome} voltou ao mar em ${coord(s, onde)}.`, { quem: j.id, casa: onde });
+  anotar(s, 'construiu', `${j.nome} voltou ao mar em ${coord(s, onde)}.`, { quem: j.id, casa: onde, item: 'navio' });
 }
 
 /**

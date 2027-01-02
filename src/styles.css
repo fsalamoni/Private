@@ -19,7 +19,7 @@ small { font-size: .8125rem; color: var(--papel2); }
 button, .botao, input, select, textarea { font: inherit; color: inherit; border-radius: 10px; }
 button, .botao { min-height: 44px; padding: 8px 16px; border: 1px solid var(--linha); background: var(--casco2); cursor: pointer; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 button:hover:not(:disabled), .botao:hover { border-color: var(--ouro); }
-button:disabled { opacity: .5; cursor: not-allowed; }
+button:disabled, button[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
 .forte { background: var(--ouro); color: #2a1a02; border-color: var(--ouro); }
 .perigo { background: var(--sangue); border-color: #ee6a5c; color: #fff; }
 .ouro { background: #6b4a0c; border-color: var(--ouro); }
@@ -93,9 +93,9 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .janela { border: 0; padding: 0; margin: auto; width: min(560px, 100vw - 24px); max-height: 88dvh; border-radius: 18px; background: var(--casco); color: var(--papel); box-shadow: 0 20px 60px rgb(0 0 0 / .6); }
 .janela.larga { width: min(800px, 100vw - 24px); }
 .janela::backdrop { background: rgb(4 12 18 / .66); }
-.janela-dentro { padding: 20px; } .janela header { display: flex; justify-content: space-between; align-items: start; gap: 12px; } .janela header h2 { margin: 6px 0 12px; }
+.janela-dentro { padding: 20px; } .janela header { display: flex; justify-content: space-between; align-items: start; gap: 12px; position: sticky; top: 0; z-index: 1; background: var(--casco); /* o × não rola com o texto */ } .janela header h2 { margin: 6px 0 12px; }
 .janela .botoes { justify-content: flex-end; margin-top: 14px; }
-.escolhas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .escolhas [aria-checked=true] { border-color: var(--ouro); background: #40350f; }
+.janela .botoes:last-child { position: sticky; bottom: 0; padding: 8px 0; margin-bottom: -8px; background: var(--casco); } /* em janela alta, a resposta não sai da vista */.escolhas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .escolhas [aria-checked=true] { border-color: var(--ouro); background: #40350f; }
 .rostinhos button { padding: 4px; }
 .duplo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 20px; } .proposta { grid-template-columns: 1fr 1fr; font-size: 1.2rem; } .proposta .custo { font-size: 1.3rem; }
 .contador { border: 0; padding: 0; margin: 0 0 12px; } .contador legend { font-weight: 700; padding: 0; }
@@ -115,23 +115,36 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .placar li > i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--cor); transition: width .4s; }
 .placar .quem b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; } .placar .quem small { display: flex; align-items: center; gap: 3px; } .placar .quem small svg:not(:first-child) { margin-left: 6px; }
 .placar strong { font: 800 1.5rem var(--titulo); white-space: nowrap; } .placar .equipe { grid-column: 2 / -1; font-size: .8125rem; font-style: normal; color: var(--papel2); }
+.conta-pontos { position: absolute; inset: 0; width: 100%; border-radius: 12px; outline-offset: -3px; } /* o placar inteiro abre a conta dos pontos */
+.proposta .custo { flex-direction: column; align-items: start; gap: 2px; } .proposta .custo .sr { position: static; width: auto; height: auto; clip-path: none; margin-left: 4px; font-size: 1rem; } .proposta small { display: block; }
+.regras summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--ouro); } .lados b small { font-weight: 400; }
 .selo { position: absolute; right: 54px; top: 2px; font-size: .75rem; background: #1d5c46; padding: 0 7px; border-radius: 8px; }
 .ferramentas { grid-area: ferramentas; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .ferramentas button { min-height: 40px; padding: 4px 11px; font-size: .875rem; font-weight: 500; } .tempo { font-variant-numeric: tabular-nums; font-weight: 700; padding: 0 6px; }
-.convés { grid-area: conves; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px; }
-.convés > .forte { font-size: 1.0625rem; min-height: 50px; flex: none; }
-.mao { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
-.mao span { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0 5px; padding: 7px 2px; border-radius: 10px; background: #e9ddc0; color: #2a1a02; } .mao b { font: 800 1.35rem var(--titulo); } .mao small { grid-column: 1 / -1; text-align: center; color: #5a4520; line-height: 1.1; }
-.dica { margin: 0; min-height: 3em; font-size: .9375rem; line-height: 1.45; }
+.convés { grid-area: conves; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 2px; }
+/* só o miolo rola; o botão do turno fica fora dele, embaixo: nunca sai da vista nem cobre o estaleiro */
+.rola { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px; margin: -2px; }
+.convés .forte { font-size: 1.0625rem; min-height: 50px; flex: none; } .convés .forte small { color: inherit; font-weight: 500; }
+.mao { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 6px; align-items: center; flex: none; } .mao > small { max-width: 4em; font-size: .6875rem; line-height: 1.15; }
+.mao button { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5px; padding: 5px 2px; border-color: transparent; background: #e9ddc0; color: #2a1a02; font-weight: 400; } .mao b { font: 800 1.35rem var(--titulo); justify-self: start; } .mao button svg { justify-self: end; } .mao button small { grid-column: 1 / -1; text-align: center; color: #5a4520; line-height: 1.1; }
+.dica { margin: 0; min-height: 3em; flex: none; font-size: .9375rem; line-height: 1.45; } .noticia { display: block; min-height: 0; color: var(--papel2); }
 .frota { display: flex; gap: 6px; } .frota button { flex: 1; flex-direction: column; gap: 0; padding: 5px; font-size: .875rem; line-height: 1.25; } .frota [aria-checked=true] { border-color: var(--ouro); background: #40350f; } .frota small { font-weight: 400; }
-.fileira.agora button { flex: 1 1 140px; padding: 8px 10px; font-size: .9375rem; }
-.estaleiro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .estaleiro button { flex-direction: column; gap: 1px; padding: 6px 2px; font-size: .8125rem; line-height: 1.2; } .estaleiro .custo { font-size: .8125rem; gap: 4px; } .estaleiro .custo svg { width: 14px; height: 14px; } .estaleiro [aria-pressed=true] { border-color: var(--ouro); background: #40350f; }
+.fileira.agora { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; } .fileira.agora button { flex-direction: column; gap: 0; padding: 4px 2px; font-size: .8125rem; line-height: 1.15; text-align: center; min-width: 0; }
+.fileira.agora small { max-width: 100%; overflow-wrap: anywhere; line-height: 1.1; font-size: .6875rem; font-weight: 400; color: inherit; } /* o nome do alvo quebra em 2 linhas em vez de cortar */
+.mesa .fileira.agora > button[aria-disabled=true]:not(:focus-visible) { outline: 0; animation: none; } /* o brilho do tutorial fica só na ação que vale */
+.fileira.saidas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: none; } .saidas button { flex-wrap: wrap; gap: 2px 6px; padding: 4px 6px; font-size: .8125rem; line-height: 1.15; }
+.ficha-navio { margin: 0; flex: none; font-size: .75rem; line-height: 1.2; }
+/* uma fileira só, no celular e na coluna de 360 px do computador: com duas, a de baixo ficava fora da vista */
+.estaleiro { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex: none; } .estaleiro button { flex-direction: column; gap: 1px; padding: 4px 2px; font-size: .8125rem; line-height: 1.2; } .estaleiro button > svg { display: none; } .estaleiro .custo { flex-wrap: wrap; justify-content: center; gap: 0 3px; font-size: .75rem; } .estaleiro .custo svg { width: 14px; height: 14px; } .estaleiro [aria-pressed=true] { border-color: var(--ouro); background: #40350f; }
 @media (max-width: 760px) {
   .mesa { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(200px, 1fr) auto auto; grid-template-areas: 'placar' 'palco' 'ferramentas' 'conves'; gap: 6px; padding: 6px; }
   .placar { display: flex; overflow-x: auto; scrollbar-width: none; } .placar li { flex: 1 0 84px; grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; padding: 5px 7px 8px; } .placar .rosto { width: 26px; height: 26px; }
-  .placar .quem { grid-row: 2; grid-column: 1 / -1; } .placar .quem b { font-size: .8125rem; } .placar .quem small { display: none; } .placar strong { font-size: 1.15rem; line-height: 1.2; } .placar .equipe { display: none; } .selo { right: 4px; top: auto; bottom: 7px; }
-  .convés { min-height: 254px; max-height: 46dvh; gap: 6px; } .mao span { grid-template-columns: auto auto; padding: 3px; } .mao svg { width: 20px; height: 20px; } .mao small { display: none; } .mao b { font-size: 1.15rem; }
-  .dica { min-height: 2.8em; font-size: .875rem; line-height: 1.4; } .estaleiro { grid-template-columns: repeat(5, 1fr); gap: 4px; } .estaleiro .custo { flex-wrap: wrap; justify-content: center; gap: 0 3px; font-size: .75rem; }
-  .estaleiro button > svg { display: none; } .ferramentas { flex-wrap: nowrap; overflow-x: auto; } .ferramentas > * { flex: none; }
+  .placar .quem { grid-row: 2; grid-column: 1 / -1; } .placar .quem b { font-size: .8125rem; } .placar .quem small { display: none; } .placar strong { font-size: 1.15rem; line-height: 1.2; } .placar .equipe { display: none; } .selo { left: 7px; right: auto; top: 17px; width: 26px; text-align: center; font-size: .625rem; line-height: 1.3; padding: 0; } .selo span { display: none; } /* só "paz", no pé do rosto: nem o nome nem os pontos ficam cobertos */
+  .convés { min-height: 254px; max-height: 46dvh; gap: 5px; } .convés:has(> .forte) { height: 48dvh; max-height: none; } /* altura fixa para quem joga: o mapa não pula com o tamanho da dica */ .rola { gap: 5px; }
+  .janela { max-height: calc(100dvh - 24px); } .contador .mini { min-height: 40px; } .contador div { margin-top: 4px; } .janela .botoes:last-child { flex-wrap: nowrap; gap: 6px; } .janela .botoes:last-child button { padding: 8px 10px; line-height: 1.15; }
+  .fileira.agora { gap: 4px; } .fileira.agora button { min-height: 40px; } .noticia ~ .tambem, .tambem.acoes { display: none; } /* os botões já dizem o que dá para fazer; o espaço é do estaleiro */ .frota button { flex-flow: row wrap; gap: 0 6px; min-height: 40px; } .mao { gap: 4px; } .mao button { min-height: 40px; padding: 2px; } .mao svg { width: 20px; height: 20px; } .mao button small { font-size: .6875rem; } .mao b { font-size: 1.15rem; line-height: 1.1; }
+  .dica { min-height: 2.8em; font-size: .875rem; line-height: 1.4; }
+  .carta-tesouro { width: 260px; padding: 10px 14px; gap: 4px; line-height: 1.35; } .carta-tesouro > svg { width: 20px; height: 20px; } .acontecimento.tesouro { align-self: end; max-height: none; } /* a carta cabe na altura do mapa; se um texto longo passar, sobra para cima, nunca sobre a mão */
+  .ferramentas { flex-wrap: nowrap; overflow-x: auto; } .ferramentas > * { flex: none; }
 }
 
 /* mapa */
@@ -143,8 +156,10 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .toque { fill: transparent; } .toque.util { cursor: pointer; } .toque.util:hover { fill: rgb(255 255 255 / .18); } .toque:focus-visible { outline: none; stroke: #fff; stroke-width: 4; }
 .gira { animation: girar 9s linear infinite; } .redemoinho { transform-origin: 60px 60px; animation: girar 14s linear infinite; } .raio { animation: raio 5s infinite; }
 @keyframes girar { to { transform: rotate(360deg); } } @keyframes pulso { to { opacity: .45; } } @keyframes raio { 0%, 88%, 94% { opacity: 0; } 90%, 97% { opacity: 1; } }
-.acontecimento { position: absolute; z-index: 3; top: 34%; left: 50%; translate: -50% -50%; flex-direction: column; padding: 18px 22px; width: min(330px, 86vw); background: rgb(9 24 35 / .95); border: 2px solid var(--ouro); border-radius: 18px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); animation: surgir .25s ease-out; }
+/* o cartão mora na área do mapa e não passa dela: não cobre a mão nem as ferramentas */
+.acontecimento { grid-area: palco; place-self: center; z-index: 3; max-height: 100%; flex-direction: column; padding: 18px 22px; width: min(330px, 86vw); background: rgb(9 24 35 / .95); border: 2px solid var(--ouro); border-radius: 18px; box-shadow: 0 16px 50px rgb(0 0 0 / .6); animation: surgir .25s ease-out; }
 .acontecimento.tesouro { background: none; border: 0; box-shadow: none; padding: 0; } .acontecimento.tempestade { border-color: var(--coral); }
+.acontecimento .toque { margin-top: 8px; padding: 2px 12px; border-radius: 10px; background: rgb(9 24 35 / .95); font-weight: 400; } .carta-tesouro .toque { margin: 0; color: var(--papel); }
 @keyframes surgir { from { scale: .8; opacity: 0; } }
 .lados { display: flex; align-items: center; justify-content: center; gap: 16px; } .lados > span { display: grid; justify-items: center; width: 92px; } .lados em { font: 800 1.5rem var(--titulo); white-space: nowrap; } .dado { width: 56px; } .lados small { font-weight: 400; line-height: 1.2; }
 .carta-tesouro { display: grid; justify-items: center; gap: 8px; width: 230px; padding: 22px 18px; border-radius: 16px; background: #f1e3bf; color: #2a1a02; border: 6px double #7a5206; font-weight: 500; box-shadow: 0 16px 50px rgb(0 0 0 / .6); } .carta-tesouro strong { font: 800 1.35rem/1.1 var(--titulo); } .carta-tesouro small { color: #6a5020; } .carta-tesouro.ruim { background: #e4c3ae; } .carta-tesouro.rival { background: #cfdcd9; }
@@ -171,12 +186,12 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 @keyframes sumir { to { opacity: 0; visibility: hidden; } }
 .acontecimento.batalha { animation-delay: .65s; animation-fill-mode: both; }
 .acontecimento.batalha strong, .acontecimento.batalha em { animation: surgir .3s 1.55s both; }
-.acontecimento.dado { top: 12%; padding: 12px; width: auto; pointer-events: none; }
+.acontecimento.dado { align-self: start; margin-top: 24px; padding: 12px; width: auto; pointer-events: none; }
 .dado3d { display: inline-block; width: 56px; height: 56px; perspective: 320px; }
 .cubo { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); animation: rolar .85s cubic-bezier(.2, .8, .3, 1) backwards; }
 .cubo > span { position: absolute; inset: 0; backface-visibility: hidden; } .cubo .dado { display: block; width: 100%; }
 @keyframes rolar { from { transform: translateY(-48px) rotateX(calc(var(--rx) + 540deg)) rotateY(calc(var(--ry) - 720deg)); } }
-.acontecimento.tesouro { perspective: 900px; }
+.acontecimento.tesouro { perspective: 900px; } .acontecimento:not(:has(.toque)) { pointer-events: none; } /* cartão que some sozinho não engole o toque no mapa */
 .vira { display: grid; transform-style: preserve-3d; animation: virar .75s .95s cubic-bezier(.2, .8, .2, 1) both; }
 .vira > * { grid-area: 1 / 1; backface-visibility: hidden; }
 .verso { transform: rotateY(180deg); display: grid; place-items: center; border-radius: 16px; border: 6px double var(--ouro); background: repeating-linear-gradient(45deg, #11283a 0 10px, #173346 10px 20px); }
@@ -187,6 +202,8 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 @keyframes brilho { to { translate: 60% 0; } }
 .voa { position: fixed; z-index: 40; top: 0; left: 0; width: 34px; height: 48px; border-radius: 6px; border: 2px solid #5a4520; background: #e9ddc0; box-shadow: 0 6px 14px rgb(0 0 0 / .5); pointer-events: none; }
 .voa.madeira { background: #ecd2ac; } .voa.ferro { background: #d5dfe6; } .voa.rum { background: #ecc9b8; } .voa.ouro { background: #fbe6a5; }
+.voa { display: grid; place-items: center; } .voa.verso { border-color: var(--ouro); background: repeating-linear-gradient(45deg, #11283a 0 6px, #173346 6px 12px); } .voa.verso svg { visibility: hidden; }
+.voa.baralho { box-shadow: 2px 2px 0 #0b1c29, 4px 4px 0 var(--ouro), 0 8px 16px rgb(0 0 0 / .5); }
 .bandeira { transform-box: fill-box; transform-origin: 0 100%; animation: hastear .6s cubic-bezier(.2, .8, .2, 1) backwards; }
 @keyframes hastear { from { transform: scaleY(0); } }
 /* abertura */

@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 // ------------------------------------------------------------ ajustes da pessoa
 const CHAVE = 'mare:ajustes:v1';
 const calmo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, videos: true };
+let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, videos: true, cartas: true, cena: true };
 try { ajustes = { ...ajustes, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { /* sem armazenamento: vale o padrão */ }
 const ouvintes = new Set();
 /** Leitura e movimento viram atributos do <html>, e o CSS faz o resto. */
@@ -18,6 +18,10 @@ function pintar() {
 pintar();
 /** A pessoa pediu menos movimento, aqui ou no sistema. */
 export const querCalma = () => ajustes.calmo || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Sem a animação das cartas chegando à mão. */
+export const semCartas = () => querCalma() || ajustes.cartas === false;
+/** Sem as animações da cena 3D: batalha, abordagem, avaria, piratas, esteira e câmera que se aproxima. */
+export const semCena = () => querCalma() || ajustes.cena === false;
 export function ajustar(x) {
   ajustes = { ...ajustes, ...x };
   pintar();

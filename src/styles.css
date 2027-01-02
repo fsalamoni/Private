@@ -224,8 +224,9 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 
 /* ---------- mesa de jogo ---------- */
 .mesa { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'palco placar' 'palco ferramentas' 'palco conves'; gap: 10px; padding: 10px; background: var(--mesa); position: relative; overflow-x: clip; }
-.palco { grid-area: palco; overflow: auto; overscroll-behavior: contain; border-radius: 4px; }
-.palco > div { display: grid; place-items: center; }
+/* o mapa cabe inteiro no palco (em pé, enche a largura) e `--zoom` multiplica; a pinça é nossa (lupa.js), rolar segue do navegador */
+.palco { grid-area: palco; overflow: auto; overscroll-behavior: contain; border-radius: 4px; display: grid; container-type: size; touch-action: pan-x pan-y; }
+.palco > div { margin: auto; width: calc(var(--zoom) * min(100cqw, 100cqh * var(--feitio))); aspect-ratio: var(--feitio); } .em-pe .palco > div { width: calc(var(--zoom) * 100cqw); }
 .tabuleiro { width: 100%; height: 100%; max-height: 100%; display: block; user-select: none; }
 
 /* capitão de peito para cima, com o chapéu passando do quadro; o tamanho vem de --b */
@@ -253,6 +254,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .ferramentas { grid-area: ferramentas; display: flex; gap: 4px; }
 .ferramentas button { position: relative; flex: 1 1 0; flex-direction: column; gap: 0; min-height: 44px; padding: 3px 0 2px; border-color: transparent; background: none; box-shadow: none; color: var(--letra2); font-size: .8125rem; line-height: 1.1; white-space: nowrap; }
 .ferramentas button:hover { color: var(--letra); border-color: var(--fio); } .ferramentas [aria-pressed=true] { color: var(--letra); border-color: var(--latao); background: var(--marcado); }
+.ferramentas:has(> :nth-child(8)) button { font-size: .71rem; }
 .ferramentas .conta { position: absolute; top: 0; right: 4px; }
 .relogios { grid-area: palco; place-self: start end; z-index: 2; display: flex; gap: 4px; margin: 6px; pointer-events: none; } .tempo { font-weight: 700; }
 .relogios .tempo { padding: 2px 10px; background: var(--trapo); color: var(--tinta); border: 2px solid var(--contorno); }
@@ -290,9 +292,12 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 
 @media (max-width: 760px) and (orientation: portrait) {
   .mesa { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(150px, 1fr) auto auto; grid-template-areas: 'placar' 'palco' 'ferramentas' 'conves'; gap: 5px; padding: 6px; }
-  /* altura fixa: o mapa não pula com o tamanho da dica nem na troca de vez */
+  /* altura fixa em cada situação: o mapa não pula com o tamanho da dica. Na vez dos outros há pouco a dizer e o mapa cresce; `recolhida` é a escolha da pessoa */
+  .mesa.vez-alheia .convés.convés { height: max(33dvh, 262px); } .mesa.vez-alheia .convés:has(.bordo) { height: max(33dvh, 304px); } .mesa.recolhida .convés.convés.convés { height: 182px; }
+  .recolhida :is(.mao, .ficha-navio, .estaleiro, .bordo, .fala .porta-retrato, .fileira.agora [aria-disabled=true]) { display: none; } .recolhida .fala.aguarda { padding: 8px 10px; } .recolhida .fileira.agora { display: flex; } .recolhida .fileira.agora button { flex: 1 1 0; } .mesa.recolhida .dica { -webkit-line-clamp: 2; } .mesa.recolhida .rola:has(.frota) .dica { -webkit-line-clamp: 1; }
+  .mesa .fala.aguarda { padding: 22px 10px 8px; } .mesa .fala.aguarda .porta-retrato { --b: 68px; } .fala .dica { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; } /* a notícia inteira está no Diário, a um toque */
   .convés { height: 53dvh; gap: 5px; } .convés:has(.bordo) { height: 56dvh; } .rola { gap: 6px; }
-  .mao { gap: 7px; } .mao .c-recurso { --c-alt: 62px; } .dica { min-height: 1.4em; font-size: .9375rem; line-height: 1.35; } .noticia ~ .tambem, .tambem.acoes { display: none; } /* os botões já dizem o que dá para fazer; o espaço é do estaleiro */
+  .mao { gap: 7px; } .mao .c-recurso { --c-alt: 62px; } .dica { min-height: 1.4em; font-size: .9375rem; line-height: 1.35; } .dica:has(.noticia) .tambem, .tambem.acoes { display: none; } /* os botões já dizem o que dá para fazer; o espaço é do estaleiro */
   .fileira.agora, .estaleiro { gap: 4px; } .fileira.agora button, .estaleiro button { font-size: .875rem; } .estaleiro button > svg { width: 24px; height: 24px; }
   .frota button { padding: 2px 2px 5px; font-size: .875rem; } .faixa-vez { margin-top: 26px; } .faixa-vez { max-width: 100%; } .faixa-vez > b { font-size: 1.25rem; text-wrap: balance; padding: 7px 24px 9px 14px; } .faixa-vez .porta-retrato { --b: 60px; }
   .janela-dentro > footer .botoes { flex: 1; gap: 8px; } .janela-dentro > footer :is(button, .botao) { flex: 1 1 auto; padding-inline: 12px; } .janela-dentro > footer .forte { padding-inline: 20px; }
@@ -308,11 +313,11 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 @media (max-width: 760px) and (orientation: portrait) and (max-height: 699px) {
   .mao .c-recurso { --c-alt: 48px; --c-lado: -20px; } .mao .c-recurso svg { width: 34px; } .mao .c-recurso b { min-width: 20px; height: 20px; }
   .placar li { grid-template-columns: 30px minmax(0, 1fr); } .placar .rosto { width: 30px; height: 30px; } .placar .nome { line-height: 1.15; } .selo { top: 22px; width: 32px; font-size: .6875rem; }
-  .mesa { grid-template-rows: auto minmax(130px, 1fr) auto auto; } .convés, .convés:has(.bordo) { height: 57dvh; } .mesa .rola { gap: 4px; } .convés > .forte { min-height: 46px; }
+  .mesa { grid-template-rows: auto minmax(130px, 1fr) auto auto; } .convés, .convés:has(.bordo) { height: 57dvh; } .mesa .rola { gap: 4px; } .fala .dica { -webkit-line-clamp: 3; } .convés > .forte { min-height: 46px; }
 }
 /* até 860 px de altura o ícone vai ao lado do nome: o estaleiro inteiro cabe sem rolar */
 @media (max-height: 859px) {
-  .noticia ~ .tambem, .tambem.acoes { display: none; } .noticia { display: inline; font-size: .875rem; } .dica { min-height: 1.4em; } .convés, .rola { gap: 7px; } .mao { padding-block: 4px 3px; }
+  .dica:has(.noticia) .tambem, .tambem.acoes { display: none; } .noticia { display: inline; font-size: .875rem; } .dica { min-height: 1.4em; } .convés, .rola { gap: 7px; } .mao { padding-block: 4px 3px; }
   .fileira.agora button { flex-flow: row wrap; align-content: center; gap: 0 4px; padding: 2px 1px 6px; font-size: .875rem; } .fileira.agora button > svg { width: 18px; height: 18px; } .fileira.agora button { gap: 0 2px; padding-inline: 0; } .fileira.agora button:not(.perigo) > span { flex: 0 1 min-content; } .fileira.agora .perigo > svg { display: none; }
 }
 @media (max-width: 760px), (max-height: 700px) {
@@ -360,7 +365,7 @@ button.acontecimento:hover:not(:disabled) { filter: none; } .acontecimento:not(.
 .cubo { display: block; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); animation: rolar .85s cubic-bezier(.2, .8, .3, 1) backwards; }
 .cubo > span { position: absolute; inset: 0; backface-visibility: hidden; } .cubo .dado { display: block; width: 100%; }
 @keyframes rolar { from { transform: translateY(-48px) rotateX(calc(var(--rx) + 540deg)) rotateY(calc(var(--ry) - 720deg)); } }
-@media (max-width: 760px) { .faixa-vez:has(~ .acontecimento:is(.tesouro, .ponto, .evento, .missao)) { visibility: hidden !important; animation-play-state: paused; } /* a carta ocupa o mapa todo: a faixa espera ela sair */ .acontecimento { padding: 10px 14px 12px; } .acontecimento.batalha.batalha { grid-area: 3 / 1 / -1 / -1; align-self: end; margin: 0; } .acontecimento.dado { align-self: end; margin: 0 0 8px; } /* o alto é da faixa da vez */ .acontecimento.evento:not(.aguarda) { --c-larg: 260px; } .acontecimento.evento:not(.aguarda) .c-arte.c-arte { flex-basis: 34cqw; } /* baixa: não cobre o placar */ .fala.aguarda .porta-retrato { --b: 104px; } .acontecimento.tesouro:not(.aguarda) { padding: 6px; gap: 4px; --c-larg: 116px; } }
+@media (max-width: 760px) { .faixa-vez:has(~ .acontecimento:is(.tesouro, .ponto, .evento, .missao, .tempestade, .kraken, .erupcao)) { visibility: hidden !important; animation-play-state: paused; } /* a carta ocupa o mapa todo: a faixa espera ela sair */ .acontecimento { padding: 10px 14px 12px; } .acontecimento.batalha.batalha { grid-area: 3 / 1 / -1 / -1; align-self: end; margin: 0; } .acontecimento.dado { align-self: end; margin: 0 0 8px; } /* o alto é da faixa da vez */ .acontecimento.evento:not(.aguarda) { --c-larg: 260px; } .acontecimento.evento:not(.aguarda) .c-arte.c-arte { flex-basis: 34cqw; } /* baixa: não cobre o placar */ .fala.aguarda .porta-retrato { --b: 104px; } .acontecimento.tesouro:not(.aguarda) { padding: 6px; gap: 4px; --c-larg: 116px; } }
 
 /* celular deitado: placar, mapa e ferramentas à esquerda; a coluna da direita fica inteira para a mão e as ações */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -389,7 +394,7 @@ button.acontecimento:hover:not(:disabled) { filter: none; } .acontecimento:not(.
 .proposta { grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 12px; border: 2px solid var(--tinta); } .proposta > div { padding: 10px 12px 12px; background: var(--trapo2); } .proposta > div + div { border-left: 2px dashed var(--tinta); } .proposta h3 { margin: 0 0 10px; font-size: min(1.1875rem, 5.2vw); white-space: nowrap; } .proposta small { display: block; }
 .na-mesa { display: flex; flex-wrap: wrap; gap: 12px; padding: 7px 0 10px; } .na-mesa em { font-style: normal; font-size: 1.125rem; }
 .na-mesa .c-recurso { --c-larg: 60px; --c-alt: 82px; --c-folga: 2px; --c-lado: -8px; }
-.chance { display: flex; align-items: center; gap: 12px; line-height: 1.3; margin-bottom: 8px; } .chance b { flex: none; font: 700 2.6rem/1 var(--titulo); color: var(--letra); } .medida .regua { height: 16px; margin-bottom: 12px; }
+.chance { display: flex; align-items: center; gap: 12px; line-height: 1.3; margin-bottom: 8px; } .chance > b { flex: none; font: 700 2.6rem/1 var(--titulo); color: var(--letra); } .medida .regua { height: 16px; margin-bottom: 12px; }
 .desfechos { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; } .desfechos li { padding: 8px 12px; background: var(--trapo2); border: 2px solid var(--tinta); border-left: 10px solid var(--verdete); line-height: 1.3; } .desfechos .ruim { border-left-color: var(--lacre); }
 .janela .diario { max-height: none; margin: 0; } .janela .diario li { display: grid; grid-template-columns: 34px 24px minmax(0, 1fr); align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--sup2); line-height: 1.3; } .janela .diario .dado { width: auto; } .janela .diario li::before { display: none; } .janela .diario .emblema { color: inherit; }
 .janela .diario .turno { margin-top: 8px; border-bottom: 2px solid var(--tinta); font-weight: 700; } .janela .diario :is(.batalha, .afundou, .conquista, .tesouro, .fim) > span:last-child { font-weight: 700; }
@@ -426,8 +431,7 @@ button.acontecimento:hover:not(:disabled) { filter: none; } .acontecimento:not(.
 .vista.centro { top: 48px; } .mesa .vista.centro { top: 6px; } .cena3d:not([data-mexida]) ~ .vista.centro { display: none; } /* só depois que a pessoa mexe na câmera */
 /* na vista livre quem aproxima é a câmera: o zoom da página sai de cena */
 .palco:has(.tabuleiro-caixa.livre) { overflow: clip; }
-.palco > div:has(> .tabuleiro-caixa.livre) { width: 100% !important; height: 100% !important; grid-template: minmax(0, 1fr) / minmax(0, 1fr); } /* a linha segue a altura do palco: sem isso o desenho em pé estica a cena e o palco corta o mapa */
-.mesa:has(.tabuleiro-caixa.livre) .ferramentas button[aria-label="Mudar o zoom do mapa"] { display: none; }
+.mesa .palco > div:has(> .tabuleiro-caixa.livre) { width: 100%; height: 100cqh; aspect-ratio: auto; }
 .vista-dica { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; margin: 0; padding: 4px 12px; border-radius: 4px; background: rgb(8 29 37 / .8); font-size: .875rem; width: max-content; max-width: calc(100% - 12px); text-align: center; pointer-events: none; animation: sumir 1s 5s both; }
 /* com calma a dica não esmaece: some de uma vez depois do mesmo tempo (vence o "animation: none" geral) */
 html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
@@ -436,7 +440,7 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 
 /* vídeos da partida: quadro de latão com o título em cima */
 .cinema { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgb(8 29 37 / .94); animation: surgir-abertura .25s ease-out both; }
-.cinema strong { font: 700 clamp(1.9rem, 7vw, 3rem)/1 var(--titulo); text-align: center; }
+.cinema strong { text-wrap: balance; font: 700 clamp(1.9rem, 7vw, 3rem)/1 var(--titulo); text-align: center; }
 .cinema :is(video, img) { width: min(100vw - 24px, 140dvh, 1120px); aspect-ratio: 16 / 9; object-fit: cover; border: 4px solid var(--contorno); outline: 4px solid var(--latao); }
 .cinema-pular { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); min-width: 110px; }
 @media (orientation: portrait) { .cinema :is(video, img) { width: calc(100vw - 20px); aspect-ratio: 4 / 5; object-position: 55% 50%; } }

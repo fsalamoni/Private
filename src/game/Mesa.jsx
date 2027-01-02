@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CORES, CUSTOS, LIMITES, TESOUROS } from '../engine/data.js';
 import {
   alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, interagem, jogador, maisAbundantes,
-  forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
+  chance, forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
   linhasDe,
 } from '../engine/engine.js';
 import { Bordo, Emblema, Quadro } from './Variedade.jsx';
@@ -17,6 +17,8 @@ import { Arte, CartaEvento, CartaMissao, CartaPonto, CartaRecurso, carregarArtes
 import { Custo, Dado as FaceDado, Dado3D, Icone, Janela, NOME_RECURSO, Regua, Rosto, Traco } from './pecas.jsx';
 import { Bandeira, Cartaz, Papel } from './visuais.jsx';
 import { peleDe, useDadosNoMapa } from './dados.js';
+import { proximo, useLupa } from './lupa.js';
+import { prognostico } from './prognostico.js';
 import { ajustar, musica, querCalma, semCartas, tocar, useAjustes, vibrar } from './som.js';
 import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
@@ -238,7 +240,8 @@ function Acontecimento({ d, s, eu, dispensar, noMapa }) {
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
             <Lado s={s} id={d.rival} caiu={d.venceu}><small><Papel nome="defender" /> {d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small><Dado n={d.defesa[0]} pele={peleDe(s, d.rival, 'defender')} atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} {d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'} = {d.defesa[0] + d.defesa[1]}</b></Lado>
           </span>
-          <strong className={`veredito ${meuLado == null ? '' : meuLado ? 'ganhou' : 'perdeu'}`}>{meuLado != null && <>{meuLado ? 'Você venceu!' : 'Você perdeu'} </>}<small>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}</small></strong>
+          <strong className={`veredito ${meuLado == null ? '' : meuLado ? 'ganhou' : 'perdeu'}`}>{meuLado != null && <>{meuLado ? 'Você venceu!' : 'Você perdeu'} </>}<small>{d.venceu ? `O ataque venceu${d.ataque[0] + d.ataque[1] === d.defesa[0] + d.defesa[1] ? ' no empate' : ''}` : 'A defesa venceu'}</small></strong>
+          {meuLado != null && (() => { const q = prognostico(chance(d.ataque[1], d.defesa[1]), { eu, ataca: d.quem, defende: d.rival }); return <small className="toque">Antes dos dados, {q.de} era de {pct(q.p)}.</small>; })()}
         </>
       )}
       {carta && <><CartaTesouro carta={carta} aberta /><small className="legenda">{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small></>}
@@ -534,7 +537,7 @@ function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
         <em><Traco nome="sabres" t={40} /></em>
         <Lado s={s} id={dono}><small>{nome[0].toUpperCase() + nome.slice(1)}</small><b>dado + {fd}</b></Lado>
       </div>
-      <Chance p={p}>de chance de vencer. Empate é seu.</Chance>
+      <Chance p={p}>é a <b>sua chance de vencer</b>. Empate é seu.</Chance>
       <p className="nota">{s.evento?.id === 'polvora' ? 'Pólvora molhada: canhões não somam nesta rodada.' : 'Cada canhão seu soma 1 e melhora a chance.'}</p>
       <ul className="desfechos">
         <li className="boa"><b>Se vencer:</b> {ilha ? `a ilha passa a ser sua, vale ${ilha.id === s.vulcao ? '2 pontos' : '1 ponto'} e rende 1 carta por turno.` : vidas === 1 ? 'o navio afunda e você ganha 1 Ponto de Saque.' : 'ele perde 1 vida.'}</li>
@@ -545,7 +548,7 @@ function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
     </Janela>
   );
 }
-/** Chance de vencer: número grande, frase e régua de 10 divisões. */
+/** Chance de quem olha: número grande, frase e régua de 10 divisões. */
 const Chance = ({ p, children }) => <div className="medida"><p className="chance"><b>{pct(p)}</b> <span>{children}</span></p><Regua n={p * 10} de={10} rotulo={pct(p)} /></div>;
 
 /** Tudo o que exige resposta minha. */
@@ -606,18 +609,20 @@ function Resposta({ s, eu, agir }) {
     );
   }
   const a = alvoInfo(s, p.navio, p.alvo);
+  const q = prognostico(a.p, { eu: eu.id, ataca: p.atacante, defende: p.defensor });
   if (p.etapa === 'resposta') {
     return (
       <Janela titulo={`${jogador(s, p.defensor).nome} oferece suborno`}>
         <Cara j={jogador(s, p.defensor)}><p>Se aceitar, o ataque é cancelado e há tratado até o fim do turno.</p></Cara>
         <h3>Você recebe</h3><NaMesa c={p.da} />
+        <Chance p={q.p}>é a <b>{q.de}</b> se recusar e atacar.</Chance>
         <div className="botoes"><button type="button" onClick={() => r({ aceita: false })}>Recusar</button><button type="button" className="forte" onClick={() => r({ aceita: true })}>Aceitar suborno</button></div></Janela>
     );
   }
   return (
     <Janela titulo={`${jogador(s, p.atacante).nome} vai atacar ${a.ilha ? a.ilha.nome : 'seu navio'}`}>
       {p.vezes > 0 && <p className="aviso">{jogador(s, p.atacante).nome} recusou a oferta. Ofereça mais ou defenda.</p>}
-      <Cara j={jogador(s, p.atacante)}><Chance p={a.p}>de chance de o ataque vencer. Se vencer, {a.ilha ? `você perde ${a.ilha.nome} e ${a.ilha.id === s.vulcao ? '2 pontos' : '1 ponto'}.` : `seu navio em ${coord(s, a.casa)} ${a.vidas === 1 ? 'afunda.' : `perde 1 vida e fica com ${a.vidas - 1}.`}`}</Chance></Cara>
+      <Cara j={jogador(s, p.atacante)}><Chance p={q.p}>é a <b>{q.de}</b>. Empate é do atacante. Se ele vencer, {a.ilha ? `você perde ${a.ilha.nome} e ${a.ilha.id === s.vulcao ? '2 pontos' : '1 ponto'}.` : `seu navio em ${coord(s, a.casa)} ${a.vidas === 1 ? 'afunda.' : `perde 1 vida e fica com ${a.vidas - 1}.`}`}</Chance></Cara>
       <p className="nota">Você pode oferecer cartas para ele desistir. Se ele aceitar, fica com as cartas e não ataca você até o fim do turno. Se recusar, você não perde nada.</p>
       <Pilhas rotulo="Oferecer suborno" valor={da} max={eu.mao} mudar={setDa} />
       <div className="botoes"><button type="button" className="perigo" onClick={() => r({ da: ZERO })}>Defender sem pagar</button><button type="button" className="forte" disabled={!totalCartas(da)} onClick={() => r({ da })}>Oferecer</button></div>
@@ -714,6 +719,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const naMao = useVoo(eu.mao, Boolean(filme || acont?.espera)) || eu.mao; // o número de cada monte só sobe quando a carta pousa
   const agora = useAgora(Boolean(prazo || s.terminaEm) && !s.fim);
   const palco = useRef(null);
+  const daPinca = useRef(false);
+  useLupa(palco, zoom, (z) => { daPinca.current = true; setZoom(z); });
   useEffect(() => { carregarArtes().catch(() => {}); }, []); // a primeira carta já vira com a arte
 
   const agir = async (a) => {
@@ -768,13 +775,19 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const foco = (escolhendo && s.ilhas[ilhaInicial]?.portos[0]) || (guia ?? null);
   const vezMinha = s.turno.jogador === euId;
   const eraMinha = useRef(vezMinha);
+  const eraZoom = useRef(zoom);
+  const meuNavio = navio || frota[0];
   useEffect(() => {
     const el = palco.current;
     const acabou = eraMinha.current && !vezMinha;
-    eraMinha.current = vezMinha;
-    if (!el || !navio || acabou || el.querySelector('.tabuleiro-caixa.livre')) return; // na Vista 3D quem anda é a câmera: rolar a página tiraria a batalha da tela
-    el.querySelector(`[data-casa="${navio.casa}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: querCalma() ? 'auto' : 'smooth' });
-  }, [zoom, navio?.id, vezMinha]); // eslint-disable-line react-hooks/exhaustive-deps
+    const [pinca, mudou] = [daPinca.current, eraZoom.current !== zoom];
+    eraMinha.current = vezMinha; eraZoom.current = zoom; daPinca.current = false;
+    if (!el || !meuNavio || acabou || pinca) return;
+    const livre = el.querySelector('.tabuleiro-caixa.livre .cena3d');
+    // na Vista 3D quem anda é a câmera: rolar a página tiraria a batalha da tela
+    if (livre) { if (mudou || zoom > 1) livre.dispatchEvent(new CustomEvent('aproximar', { detail: { casa: meuNavio.casa, zoom, mudou } })); return; }
+    el.querySelector(`[data-casa="${meuNavio.casa}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: querCalma() ? 'auto' : 'smooth' });
+  }, [zoom, meuNavio?.id, zoom > 1 && meuNavio?.casa, vezMinha, gosto.vista]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tempoAcabou = !assistindo && s.terminaEm && !s.fim && agora >= s.terminaEm;
   // Repete a cada 3 s enquanto o servidor não encerrar: ele pode recusar (relógio adiantado, mesa mudou).
@@ -866,11 +879,13 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const venci = Boolean(s.fim?.vencedores.includes(euId));
   const podio = s.fim ? [...s.fim.placar].sort((a, b) => b.pontos - a.pontos) : [];
   const sobra = Math.max(0, ...frota.map((n) => movimentosDe(s, n)));
+  const deitado = emPe && s.colunas > linhasDe(s);
+  const recolhida = emPe && gosto.mapao && !s.fim && !['escolha', 'naufrago'].includes(s.fase);
   const antesDoDado = s.fase === 'antes' && 'Role o dado primeiro.';
   const banco = meuTurno && s.fase === 'livre' && podeBanco(s, euId);
 
   return (
-    <div className={`mesa ${emPe ? 'em-pe' : ''}`}>
+    <div className={`mesa ${emPe ? 'em-pe' : ''} ${s.fase !== 'escolha' && !vezMinha ? 'vez-alheia' : ''} ${recolhida ? 'recolhida' : ''}`}>
       <ol className="placar" aria-label="Placar">
         {s.jogadores.map((j) => {
           const t = pontosDoLado(s, j.id);
@@ -890,9 +905,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       </ol>
 
       <section className="palco" ref={palco}>
-        <div style={{ width: `${zoom * 100}%`, height: zoom > 1 ? 'auto' : '100%' }}>
-          <Tabuleiro s={s} cores={cores} eu={euId} deitado={emPe && s.colunas > linhasDe(s)} selecionado={navio?.id} passos={modo || rolando ? null : passosVisiveis}
-            alvos={escolhendo ? [] : casasAlvo} xs={xs} livres={escolhendo ? casasAlvo : livres} aoTocar={tocar} foco={foco} />
+        <div style={{ '--zoom': zoom, '--feitio': (() => { const [a, b] = [s.colunas * 40 + 36, linhasDe(s) * 40 + 36]; return deitado ? b / a : a / b; })() }}>
+          <Tabuleiro s={s} cores={cores} eu={euId} deitado={deitado} selecionado={navio?.id} passos={modo || rolando ? null : passosVisiveis}
+            alvos={escolhendo ? [] : casasAlvo} xs={xs} livres={escolhendo ? casasAlvo : livres} aoTocar={tocar} foco={foco} aoCentrar={() => setZoom(1)} />
         </div>
       </section>
       {!s.fim && s.fase !== 'escolha' && <FaixaVez key={`${s.rodada}-${s.turno.jogador}`} j={jogador(s, s.turno.jogador)} minha={vezMinha} />}
@@ -901,7 +916,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         {prazo && agora < prazo && <span className="tempo">Jogada: {relogio(prazo - agora)}</span>}
       </p>}
       <div className="ferramentas" role="group" aria-label="Tela">
-        <Ferramenta traco="luneta" onClick={() => setZoom(zoom === 1 ? 1.7 : zoom === 1.7 ? 2.6 : 1)} aria-label="Mudar o zoom do mapa" title={zoom === 1 ? 'Ampliar' : zoom === 1.7 ? 'Ampliar mais' : 'Ver tudo'}>{zoom === 1 ? 'Ampliar' : zoom === 1.7 ? 'Mais' : 'Ver tudo'}</Ferramenta>
+        <Ferramenta traco="luneta" onClick={() => setZoom(proximo(zoom))} aria-label="Mudar o zoom do mapa" title={zoom < 2 ? 'Aproximar do meu navio' : zoom < 3.9 ? 'Aproximar mais' : 'Ver tudo'}>{zoom < 2 ? 'Ampliar' : zoom < 3.9 ? 'Mais' : 'Ver tudo'}</Ferramenta>
+        {emPe && <Ferramenta traco={gosto.mapao ? 'subir' : 'descer'} aria-pressed={Boolean(gosto.mapao)} onClick={() => ajustar({ mapao: !gosto.mapao })} aria-label={gosto.mapao ? 'Mostrar todas as ações' : 'Recolher as ações e aumentar o mapa'}>{gosto.mapao ? 'Ações' : 'Só mapa'}</Ferramenta>}
         {gosto.tresD && <Ferramenta traco="mapa" aria-pressed={Boolean(gosto.vista)} onClick={() => ajustar({ vista: !gosto.vista })} aria-label="Vista 3D" title={gosto.vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>3D</Ferramenta>}
         <Ferramenta traco="livro" aria-pressed={aba === 'diario'} onClick={() => setAba('diario')}>Diário</Ferramenta>
         {conversa && <Ferramenta traco="pena" onClick={() => setAba('conversa')}>Conversa{novidades > 0 && <b className="conta">{novidades}<span className="sr"> {novidades === 1 ? 'recado novo' : 'recados novos'}</span></b>}</Ferramenta>}
@@ -923,10 +939,10 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         </div>}
         <Bordo s={s} eu={euId} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
-        {rolando ? <p className="dica"><b>Rolando…</b></p> : s.fase === 'naufrago' && meuTurno
+        {s.fase === 'naufrago' && meuTurno && !rolando
           ? <>{noticia && <p className="dica noticia" aria-live="polite">{noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
           : <div className={`fala ${meuTurno ? '' : 'aguarda'}`}>{!meuTurno && !s.fim && <Quadro j={jogador(s, decide)} />}
-            <p className="dica" aria-live="polite">{noticia && <span className="noticia">{noticia} </span>}{dica()}</p></div>}
+            <p className="dica" aria-live="polite" onClick={noticia ? () => setAba('diario') : undefined}>{rolando ? <b>Rolando…</b> : <>{dica()}{noticia && <span className="noticia"> {noticia}</span>}</>}</p></div>}
         <p className="motivo" aria-live="polite" style={porque?.onde}>{porque?.texto}</p>
 
         {meuTurno && s.fase !== 'naufrago' && s.fase !== 'escolha' && (
@@ -938,7 +954,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             ) : navio && <p className="ficha-navio">Navio em {coord(s, navio.casa)} <Ficha n={navio} t={22} /></p>}
             {/* As quatro ações ficam sempre à vista: a que não vale fica apagada e o toque diz o motivo. */}
             <div className="fileira agora">
-              {alvos.map((a) => { const i = alvoInfo(s, navio.id, a); return <button key={JSON.stringify(a)} type="button" className="perigo" aria-label={`Atacar ${i.nome} (${pct(i.p)})`} onClick={() => setJanela({ tipo: 'ataque', alvo: a })}><Traco nome="sabres" /><span>Atacar {pct(i.p)}</span><small>{i.nome}</small></button>; })}
+              {alvos.map((a) => { const i = alvoInfo(s, navio.id, a); return <button key={JSON.stringify(a)} type="button" className="perigo" aria-label={`Atacar ${i.nome}: ${pct(i.p)} é a sua chance de vencer`} title="Sua chance de vencer" onClick={() => setJanela({ tipo: 'ataque', alvo: a })}><Traco nome="sabres" /><span>Atacar {pct(i.p)}</span><small>{i.nome}</small></button>; })}
               {!alvos.length && <button type="button" {...apagado(antesDoDado || (navio ? semAlvo() : 'Você está sem navios.'))}><Traco nome="sabres" />Atacar</button>}
               <button type="button" className={xs.length ? 'ouro' : ''} {...apagado(!xs.length && (antesDoDado || 'Para cavar, leve o navio até a casa de um X. Se o X estiver em terra, pare ao lado dele.'), () => agir({ tipo: 'cavar', navio: navio.id, x: xs[0] }))}><Icone nome="xis" t={24} />{xs.length ? 'Cavar o tesouro' : 'Cavar'}</button>
               {ilhaAliada && <button type="button" onClick={() => agir({ tipo: 'pedirIlha', ilha: ilhaAliada.id })}><Icone nome="ilha" t={24} />Pedir {ilhaAliada.nome}</button>}

@@ -3,7 +3,7 @@
  * `await carregar('navio-mapa', 'ilhas')` e depois `copia('navio-mapa')` ou `copia('forte')`.
  * Medidas: 1 casa = 40, Y para cima, proa em +X, linha d'água ou chão em Y = 0.
  */
-import { Group } from 'three';
+import { Group, InstancedMesh, Matrix4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Materiais que cada cópia pode tingir sem mudar as outras. Os demais são compartilhados. */
@@ -84,4 +84,27 @@ export function copia(nome) {
   });
   g.userData.materiais = meus; // { pintura, vela, bandeira, velame }, só os que existem
   return g;
+}
+
+/**
+ * Troca as malhas repetidas de um grupo parado (palmeiras, cais, moldura) por uma só com muitas cópias: a placa de vídeo
+ * recebe um pedido por desenho, e não um por peça. O que tem material próprio, como a bandeira do forte, fica como está.
+ */
+export function juntar(grupo) {
+  grupo.updateMatrixWorld(true);
+  const iguais = new Map();
+  grupo.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const chave = `${o.geometry.uuid}|${[o.material].flat().map((m) => m.uuid)}`;
+    iguais.set(chave, [...(iguais.get(chave) || []), o]);
+  });
+  const volta = new Matrix4().copy(grupo.matrixWorld).invert();
+  iguais.forEach((malhas) => {
+    if (malhas.length < 2) return;
+    const junta = new InstancedMesh(malhas[0].geometry, malhas[0].material, malhas.length);
+    malhas.forEach((o, i) => { junta.setMatrixAt(i, new Matrix4().multiplyMatrices(volta, o.matrixWorld)); o.removeFromParent(); });
+    junta.userData.fixo = true; // a geometria é das miniaturas: ninguém a descarta
+    grupo.add(junta);
+  });
+  return grupo;
 }

@@ -158,7 +158,7 @@ const Marcas = ({ s, cores, p, vb }) => {
   );
 };
 
-export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco }) {
+export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, passos, alvos = [], xs = [], livres = [], aoTocar, foco, aoCentrar }) {
   const { tresD, marcas, vista } = useAjustes();
   const [pronto, setPronto] = useState(false);
   const livre = tresD && pronto && vista; // vista 3D que gira: o mapa desenhado some e vira a pele do relevo
@@ -272,7 +272,7 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
       <button type="button" className="vista" aria-pressed={Boolean(vista)} onClick={() => ajustar({ vista: !vista })}
         title={vista ? 'Voltar ao mapa visto de cima' : 'Girar e aproximar o mapa em 3D'}>{vista ? 'Vista de cima' : 'Vista 3D'}</button>
     )}
-    {livre && <button type="button" className="vista centro" onClick={() => desenho.current?.parentNode.querySelector('.cena3d')?.dispatchEvent(new Event('recentrar'))}>Centralizar</button>}
+    {livre && <button type="button" className="vista centro" onClick={() => { desenho.current?.parentNode.querySelector('.cena3d')?.dispatchEvent(new Event('recentrar')); aoCentrar?.(); }}>Centralizar</button>}
     {livre && <p className="vista-dica">Arraste para girar. Dois dedos ou a roda do mouse aproximam.</p>}
     {marcas && !livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
     </div>

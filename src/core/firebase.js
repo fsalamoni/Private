@@ -61,7 +61,7 @@ export function conectar() {
       await partida({ op: 'aparelho', token: lembrado('push'), ligar: false });
       lembrar('push', null);
     };
-    return { auth, db, A, F, partida, ligarAvisos, desligarAvisos, admin: chamar('admin'), excluirConta: chamar('excluirConta') };
+    return { auth, db, A, F, partida, medir: chamar('medir'), ligarAvisos, desligarAvisos, admin: chamar('admin'), excluirConta: chamar('excluirConta') };
   })();
   return pronto;
 }

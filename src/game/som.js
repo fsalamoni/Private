@@ -8,7 +8,7 @@ import { mudou } from '../core/aparelho.js';
 // ------------------------------------------------------------ ajustes da pessoa
 const CHAVE = 'mare:ajustes:v1';
 const calmo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, mapao: false, videos: true, cartas: true, cena: true, dados: true };
+let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, mapao: false, videos: true, cartas: true, cena: true, dados: true, contar: true };
 // `em` é quando a pessoa mexeu: 0 nunca, 1 antes de o jogo anotar a hora.
 ajustes.em = 0;
 try { const salvos = JSON.parse(localStorage.getItem(CHAVE)); if (salvos) ajustes = { ...ajustes, em: 1, ...salvos }; } catch { /* sem armazenamento: vale o padrão */ }

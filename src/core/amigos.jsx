@@ -1,6 +1,7 @@
 /** Amizades da pessoa, com o perfil atual de cada um. */
 import { useEffect, useRef, useState } from 'react';
 import { useConta } from './conta.jsx';
+import { chamou } from './medir.js';
 
 /** null enquanto carrega; depois [{ uid, estado, de, perfil }]. */
 export function useAmigos() {
@@ -38,8 +39,9 @@ export function useAcao() {
 /** Compartilha pelo celular ou copia. Devolve true se copiou. */
 export async function compartilhar(text, url) {
   try {
-    if (navigator.share) { await navigator.share({ title: 'Maré de Saque', text, url }); return false; }
+    if (navigator.share) { await navigator.share({ title: 'Maré de Saque', text, url }); chamou(); return false; }
     await navigator.clipboard.writeText(`${text} ${url}`);
+    chamou();
     return true;
   } catch { return false; /* a pessoa fechou o compartilhamento */ }
 }

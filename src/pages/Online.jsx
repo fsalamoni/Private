@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAcao, useAmigos } from '../core/amigos.jsx';
 import { Exige, useConta } from '../core/conta.jsx';
+import { estreou } from '../core/medir.js';
 import { CORES } from '../engine/data.js';
 import { conquistasDe } from '../engine/premios.js';
 import Mesa from '../game/Mesa.jsx';
@@ -124,6 +125,8 @@ function Sala({ id }) {
     const b = onSnapshot(doc(fb.db, 'partidas', id, 'maos', uid), (d) => setMeu(d.data() || null), () => {});
     return () => { a(); b(); };
   }, [fb, id, uid]);
+  const jogando = p?.status === 'jogando' && p.membros.includes(uid);
+  useEffect(() => { if (jogando) estreou(); }, [jogando]);
   const anterior = useRef(null);
   const s = useMemo(() => {
     if (!p?.visao) return null;

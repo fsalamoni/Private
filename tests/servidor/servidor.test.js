@@ -55,6 +55,9 @@ test('progresso guardado: só a própria pessoa lê e grava, e no formato certo'
   await nega(getDoc(ref(fora)));
   await nega(setDoc(ref(ana), { ...jogo, campanha: 'oito' }));
   await nega(setDoc(ref(ana), { ...jogo, vitorias: 9 }));
+  const feita = { id: 'x', em: 1, venceu: true, mapa: 'gelo', modo: 'livre', rodada: 9, capitulo: null, mesa: [{ nome: 'Ana', avatar: 0, cor: 'rubi', pontos: 10, eu: true }] };
+  await setDoc(ref(ana), { ...jogo, diario: [feita] });
+  await nega(setDoc(ref(ana), { ...jogo, diario: Array(51).fill(feita) }), 'o diário guarda 50 partidas');
   await nega(setDoc(doc(ana, 'perfis/ana/guardado/outro'), jogo));
   await nega(setDoc(ref(cliente('semperfil'), 'semperfil'), jogo), 'sem perfil não guarda');
 });

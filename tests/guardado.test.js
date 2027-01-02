@@ -1,10 +1,11 @@
 /** Progresso que acompanha a conta: juntar dois aparelhos sem perder nem repetir nada. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { feitosLocais, guardarMapas, lembrado, lembrar, meusMapas, todosOsMapas } from '../src/core/aparelho.js';
+import { diarioLocal, feitosLocais, guardarMapas, lembrado, lembrar, meusMapas, registrarPartida, todosOsMapas } from '../src/core/aparelho.js';
 import { adotarDono, iguais, juntar, lerLocal, sincronizar, ligarGuardado } from '../src/core/guardado.js';
 import { capitulosVencidos, concluir } from '../src/game/campanha.js';
 import { ajustar, pessoais } from '../src/game/som.js';
+import { novaPartida } from '../src/engine/engine.js';
 
 const mapa = (id, em, x = {}) => ({ id, em, criado: 1, nome: id, clima: 'classico', linhas: ['.'], ...x });
 const celular = { campanha: 5, feitos: { cel: { partidas: 10 } }, mapas: [mapa('a', 1), mapa('b', 9, { apagado: true })], ajustes: { texto: 'grande', em: 20 } };
@@ -81,4 +82,20 @@ test('preferência trocada aqui ganha data; a que vem da conta mantém a dela', 
   assert.equal(lerLocal().ajustes.em, 5);
   ajustar({ som: false });
   assert.equal(pessoais().em, 5, 'som é de cada aparelho');
+});
+
+test('diário: a partida contra a IA entra com placar e soma do mapa, e dois aparelhos se juntam sem repetir', () => {
+  lembrar('diario', null); lembrar('capitulo', 2);
+  const antes = feitosLocais().em_gelo || 0;
+  const s = { ...novaPartida({ modo: 'livre', mapa: 'gelo', jogadores: [{ id: 'j0', nome: 'Ana', cor: 'rubi' }, { id: 'j1', nome: 'Bento', cor: 'ouro', ia: true }] }), fim: { vencedores: ['j0'] } };
+  registrarPartida(s);
+  const [p] = diarioLocal();
+  assert.deepEqual([p.venceu, p.mapa, p.capitulo, p.mesa.length, p.mesa[0].eu], [true, 'gelo', 2, 2, true]);
+  assert.equal(typeof p.mesa[0].pontos, 'number');
+  assert.deepEqual([feitosLocais().em_gelo, feitosLocais().venceu_gelo], [antes + 1, 1]);
+  const muitas = Array.from({ length: 50 }, (_, i) => ({ id: `v${i}`, em: i }));
+  const j = juntar({ diario: [p] }, { diario: [p, ...muitas] });
+  assert.equal(j.diario.length, 50);
+  assert.equal(j.diario[0].id, p.id);
+  assert.ok(iguais(j, juntar({ diario: muitas }, j)));
 });

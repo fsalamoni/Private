@@ -37,10 +37,11 @@ service cloud.firestore {
       match /guardado/jogo {
         allow read: if eu(uid);
         allow create, update: if eu(uid) && exists(/databases/$(database)/documents/perfis/$(uid))
-          && novo().keys().hasOnly(['campanha', 'feitos', 'mapas', 'ajustes'])
+          && novo().keys().hasOnly(['campanha', 'feitos', 'mapas', 'diario', 'ajustes'])
           && novo().campanha is int && novo().campanha >= 0 && novo().campanha <= 100
           && novo().feitos is map && novo().feitos.size() <= 200
           && novo().mapas is list && novo().mapas.size() <= 200
+          && novo().get('diario', []) is list && novo().get('diario', []).size() <= 50
           && novo().ajustes is map && novo().ajustes.size() <= 20;
       }
     }

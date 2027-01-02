@@ -1,4 +1,5 @@
 /** O que o jogo lembra neste aparelho, com ou sem conta: feitos contra a IA, mapas, visual escolhido e tutorial. */
+import { pontos } from '../engine/engine.js';
 import { conquistasDe, feitosDaPartida, somarFeitos, visualValido } from '../engine/premios.js';
 
 const memoria = {}; // sem localStorage (janela anônima), vale até fechar a página
@@ -48,12 +49,22 @@ export const rostoLocal = () => lembrado('rosto') || 0;
 /** Capitão, navio e dado que valem neste aparelho, com ou sem conta. */
 export const guardarVisual = ({ avatar, visual }) => { lembrar('rosto', avatar); lembrar('visual', visual); };
 
+/** As últimas 50 partidas contra a IA, da mais nova para a mais velha. */
+export const diarioLocal = () => lembrado('diario') || [];
+const paraODiario = (s, eu) => ({
+  id: sorteio(), em: Date.now(), venceu: s.fim.vencedores.includes(eu), mapa: s.mapa || 'classico', modo: s.modo, rodada: s.rodada, capitulo: lembrado('capitulo') ?? null,
+  mesa: s.jogadores.map((j) => ({ nome: j.nome, avatar: j.avatar || 0, cor: j.cor, pontos: pontos(s, j.id), eu: j.id === eu })),
+});
+
 /** Soma a partida que acabou e devolve as conquistas novas. Só vale com uma pessoa contra a IA. */
 export function registrarPartida(s) {
   const gente = s.jogadores.filter((j) => !j.ia);
   if (gente.length !== 1) return [];
   const antes = feitosLocais();
-  const partida = feitosDaPartida(s, gente[0].id);
+  const feita = paraODiario(s, gente[0].id);
+  // as somas por mapa andam junto com os feitos: crescem por aparelho e nunca se repetem
+  const partida = { ...feitosDaPartida(s, gente[0].id), [`em_${feita.mapa}`]: 1, [`venceu_${feita.mapa}`]: Number(feita.venceu) };
+  lembrar('diario', [feita, ...diarioLocal()].slice(0, 50));
   const depois = somarFeitos(antes, partida);
   const por = lembrado('feitosPor') || {};
   const eu = esteAparelho();

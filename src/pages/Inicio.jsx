@@ -30,7 +30,7 @@ function Porto() {
       <div className="fileira">
         {!convidado && <button type="button" disabled={ocupado || config.manutencao} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then((r) => r && ir(`/sala/${r.id}`))}>Partida rápida online</button>}
         <Link className="botao" to="/salas">Salas e convites</Link>
-        <Link className="botao" to="/perfil">Minhas partidas</Link>
+        <Link className="botao" to="/perfil">Meu porto</Link>
       </div>
       {config.manutencao && <p className="nota">As salas online estão em manutenção. Contra a IA está tudo funcionando.</p>}
     </section>

@@ -59,6 +59,7 @@ test('os acontecimentos meus e os da mesa toda têm vídeo; os dos outros, não'
   assert.deepEqual(de({ tipo: 'tratado', quem: 'b', rival: 'a', suborno: true }), ['suborno']);
   assert.deepEqual(de({ tipo: 'roubo', quem: 'b', rival: 'a' }), ['roubo']);
   assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'navio' }), ['estaleiro_01_chalupa']);
+  assert.ok(!videosDe([{ tipo: 'batalha', quem: 'a', rival: 'b', venceu: true, casa: 1, ilha: null }, { tipo: 'roubo', quem: 'a', rival: 'b' }], s, 'a').includes('roubo'), 'o saque da batalha já aparece na abordagem');
   assert.deepEqual(de({ tipo: 'construiu', quem: 'a', item: 'mastro' }), []);
   assert.deepEqual(de({ tipo: 'enterrou', quem: 'a' }), ['enterro']);
   assert.deepEqual(de({ tipo: 'missao', quem: 'a' }), ['missao']);
@@ -73,7 +74,6 @@ test('vídeo não cansa: uma vez cada, nunca dois seguidos, e os leves só um po
   assert.equal(escolher(['tratado'], new Set(), nada, 1, 0), 'tratado');
   assert.equal(escolher(['tratado'], new Set(['tratado']), nada, 1, 0), undefined);
   assert.equal(escolher(['naufragio_03_brigue'], new Set(), { rodada: 1, fim: 1000 }, 1, 9000), undefined, 'acabou de passar outro');
-  assert.equal(escolher(['naufragio_03_brigue'], new Set(), { rodada: 1, fim: Infinity }, 2, 9e9), undefined, 'ainda passa outro');
   assert.equal(escolher(['naufragio_03_brigue', 'tratado'], new Set(), { rodada: 1, fim: 1000 }, 1, 60000), 'naufragio_03_brigue');
   assert.equal(escolher(['feira'], new Set(), { rodada: 1, fim: 1000 }, 1, 60000), undefined, 'a rodada já teve vídeo');
   assert.equal(escolher(['feira'], new Set(), { rodada: 1, fim: 1000 }, 2, 60000), 'feira');

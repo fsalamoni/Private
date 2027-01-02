@@ -22,8 +22,9 @@ const FORTES = ['naufragio', 'kraken', 'conquista', 'abordagem', 'avaria', 'erup
 const ORDEM = [...FORTES, 'estaleiro', 'roubo', 'enterro', 'suborno', 'tratado', ...EVENTOS, 'tempestade'];
 /** Com a cena 3D ligada a ação acontece primeiro no mapa: o vídeo espera estes milissegundos. */
 export const DEPOIS_DA_CENA = {
-  canhoes: 3700, avaria: 3700, naufragio: 3700, kraken: 3500, erupcao: 3500, missao: 3500, enterro: 3500,
-  conquista: 2400, tesouro: 2400, estaleiro: 2400, roubo: 2400, suborno: 2400, tratado: 2400, ventos: 2400, generosa: 2400, mares: 2400, tempestade: 2400,
+  canhoes: 3700, avaria: 3700, naufragio: 3700, conquista: 3700, tesouro: 4600, kraken: 3500, erupcao: 3500, enterro: 3500,
+  missao: 5200, // pode vir junto de uma abordagem, que é a cena mais longa
+  estaleiro: 2400, roubo: 2400, suborno: 2400, tratado: 2400, ventos: 2400, generosa: 2400, mares: 2400, tempestade: 2400,
 };
 const RESPIRO = 20000; // entre o fim de um vídeo e o começo de outro
 
@@ -47,7 +48,8 @@ export function videosDe(novos, s, eu, vivo = false) {
   const achados = new Map(); // situação → dono do navio que aparece
   novos.filter(meu).forEach((d) => {
     if (d.tipo === 'afundou') achados.set('naufragio', d.quem);
-    else if (d.tipo === 'tesouro' || d.tipo === 'roubo') achados.set(d.tipo);
+    else if (d.tipo === 'tesouro') achados.set('tesouro');
+    else if (d.tipo === 'roubo' && !novos.some((x) => x.tipo === 'batalha')) achados.set('roubo'); // na batalha o saque já aparece na abordagem
     else if (d.tipo === 'kraken') achados.set('kraken', d.quem);
     else if (d.tipo === 'missao' && (!eu || d.quem === eu)) achados.set('missao');
     else if (d.tipo === 'enterrou') achados.set('enterro');

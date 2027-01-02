@@ -685,7 +685,7 @@ const PLATEIA = { id: null, mao: null, saque: 0 };
  * Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar.
  * `guardada`: a partida fica salva em "Continuar partida" (só a local), então a Ajuda pode oferecer o tutorial.
  */
-export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar }) {
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar, filmes }) {
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
@@ -701,7 +701,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [ilhaInicial, setIlhaInicial] = useState(null);
   const [erro, setErro] = useState('');
   const [porque, setPorque] = useState(null); // { texto, onde }: o balão com o motivo de um botão apagado, colado na fileira dele
-  const [filme, fimDoFilme, vemFilme] = useCinema(s, euId);
+  const [filme, fimDoFilme, vemFilme, largarFilme] = useCinema(s, euId, filmes);
   const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme || vemFilme));
   // Enquanto passa um vídeo meu ou um cartão espera o meu toque, a IA local não joga por baixo.
   const parado = Boolean(filme || vemFilme || acont?.espera);
@@ -721,6 +721,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     setPorque(null);
     limparNoticia();
     setModo(null);
+    largarFilme();
     try { await enviar(a); } catch (e) { setErro(e.message || 'A jogada não foi aceita.'); }
   };
 

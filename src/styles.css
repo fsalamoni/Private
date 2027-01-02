@@ -84,7 +84,7 @@ label > input:not([type=checkbox]), label > select, label > textarea { margin-to
 
 /* regras */
 .regras { max-width: 760px; } .regras .abre { font-size: 1.125rem; }
-.regras li { margin-bottom: 6px; } .rolagem { overflow-x: auto; }
+.regras li { margin-bottom: 6px; } .origem { display: inline-block; padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font-size: .75rem; font-weight: 700; color: var(--ouro); white-space: nowrap; } .origem.nosso { color: inherit; opacity: .8; } .rolagem { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--casco2); vertical-align: top; }
 .barras { list-style: none; padding: 0; } .barras li { display: flex; align-items: center; gap: 10px; }
 .barras span { width: 92px; flex: none; } .barras i { height: 16px; border-radius: 4px; background: var(--ouro); }
@@ -145,6 +145,7 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
   .dica { min-height: 2.8em; font-size: .875rem; line-height: 1.4; }
   .carta-tesouro { width: 260px; padding: 10px 14px; gap: 4px; line-height: 1.35; } .carta-tesouro > svg { width: 20px; height: 20px; } .acontecimento.tesouro { align-self: end; max-height: none; } /* a carta cabe na altura do mapa; se um texto longo passar, sobra para cima, nunca sobre a mão */
   .ferramentas { flex-wrap: nowrap; overflow-x: auto; } .ferramentas > * { flex: none; }
+  .ferramentas .tempo, .ferramentas .forte { order: -1; } /* relógio e "Seguir sem esperar" abrem a fileira: no fim dela ficavam fora da tela */
 }
 
 /* mapa */

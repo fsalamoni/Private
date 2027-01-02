@@ -41,7 +41,7 @@ const acaso = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return
 
 /**
  * Chão das ilhas: a cor vem da altura e da inclinação, ponto a ponto, e o desenho de areia, capim e rocha (`chao`, em
- * ilhas.glb) rasga a divisa entre eles. Até a miniatura chegar, o desenho é liso.
+ * figuras.glb) rasga a divisa entre eles. Até a miniatura chegar, o desenho é liso.
  */
 function tintaDoChao(cores, desenho) {
   const m = new MeshStandardMaterial({ roughness: 0.96 });
@@ -62,12 +62,16 @@ function tintaDoChao(cores, desenho) {
         vec3 perto = risco(vLugar.xz / 21.), longe = risco(vLugar.zx / 97. + 0.37) - 0.5;
         float lasca = risco(vec2((vLugar.x + vLugar.z) / 34., vLugar.y / 20.)).b; // a parede é vista de lado
         float y = vLugar.y, ingreme = 1. - normalize(vFace).y;
-        vec3 tom = areia * (0.78 + 0.22 * smoothstep(0.1, 1.1, y)) * (0.74 + 0.52 * perto.r + 0.2 * longe.r);
+        vec3 tom = areia * (0.78 + 0.22 * smoothstep(0.1, 1.1, y)) * (0.84 + 0.12 * smoothstep(0.4, 0.46, perto.r) + 0.16 * smoothstep(0.6, 0.66, perto.r) + 0.2 * longe.r);
         float verde = smoothstep(1.5, 2.3, y + (perto.g - 0.5) * 2.2 + longe.g * 2.6);
-        vec3 capim = mata * mix(1.08, 0.74, smoothstep(5., 12., y + longe.g * 5.)) * (0.5 + 1. * perto.g + 0.5 * longe.r);
+        vec3 capim = mata * mix(1.08, 0.74, smoothstep(5., 12., y + longe.g * 5.)) * (0.68 + 0.3 * smoothstep(0.4, 0.46, perto.g) + 0.34 * smoothstep(0.58, 0.64, perto.g) + 0.5 * longe.r); // luz em degraus, como nas figuras
         tom = mix(tom * (1. - 0.25 * smoothstep(0.6, 1.5, y + (perto.g - 0.5) * 2.2 + longe.g * 2.6)), capim, verde); // terra sombreada ao pé do capim
         float pedra = smoothstep(0.2, 0.3, ingreme + longe.b * 0.16 + (lasca - 0.5) * 0.1) * smoothstep(0.8, 2., y);
         tom = mix(tom, rocha * (0.35 + 1.3 * lasca), pedra);
+        // o traço das figuras: fenda e divisa de rocha e capim saem a tinta
+        float fenda = pedra * smoothstep(0.3, 0.17, lasca), divisa = smoothstep(0.34, 0.5, pedra) * smoothstep(0.72, 0.5, pedra) + smoothstep(0.3, 0.5, verde) * smoothstep(0.75, 0.5, verde) * (1. - pedra);
+        float tufo = verde * (1. - pedra) * smoothstep(0.3, 0.22, perto.g);
+        tom = mix(tom, vec3(0.05, 0.03, 0.018), clamp(fenda * 0.85 + divisa * 0.5 + tufo * 0.55, 0., 0.85) * step(0., y));
         tom = mix(tom, mix(areia, lodo, min(1., -y / ${FUNDO.toFixed(1)}) * 0.85) * (0.8 + 0.3 * perto.r), step(y, 0.));
         diffuseColor.rgb *= tom;`);
   };
@@ -649,9 +653,9 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         const larg = 8 + i.caveiras * 10;
         const ficha = new Group();
         const aro = new Mesh(FORMA.caixa, tinta3(cor || '#ffe7a6')); aro.scale.set(larg + 2.4, 1.6, 14.4); aro.position.y = 0.8;
-        const base = new Mesh(FORMA.caixa, tinta3('#7a1f18')); base.scale.set(larg, 3, 12); base.position.y = 1.6;
+        const base = prontas ? copia('placa') : new Mesh(FORMA.caixa, tinta3('#7a1f18')); if (prontas) base.scale.x = larg / 10; else { base.scale.set(larg, 3, 12); base.position.y = 1.6; }
         ficha.add(aro, base);
-        for (let k = 0; k < i.caveiras; k += 1) { const c = caveira3(); c.position.set((k - (i.caveiras - 1) / 2) * 10, 6.2, 0.5); ficha.add(c); }
+        for (let k = 0; k < i.caveiras; k += 1) { const c = prontas ? copia('cranio') : caveira3(); c.position.set((k - (i.caveiras - 1) / 2) * 10, prontas ? 5.5 : 6.2, 0.5); ficha.add(c); }
         if (cor) { // bandeira do dono
           const mastro = new Mesh(FORMA.estaca, tinta3('#2c1708')); mastro.scale.set(0.45, 3, 0.45); mastro.position.set(-larg / 2 + 1, 13.5, -5);
           const pano3 = new Mesh(FORMA.pano, tinta3(cor, true)); pano3.position.set(-larg / 2 + 8.5, 22, -5);
@@ -662,12 +666,12 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       });
       s.muros.forEach((m) => {
         const [[ax, az], [bx, bz]] = m.split('|').map((c) => meio(Number(c)));
-        const cerca = new Group();
-        [-14, 0, 14].forEach((d, n) => {
+        const cerca = prontas ? copia('cerca') : new Group();
+        if (!prontas) [-14, 0, 14].forEach((d, n) => {
           const e = new Mesh(FORMA.estaca, tinta3('#7a5a3a')); e.scale.set(1, 1.2 + (n % 2) * 0.25, 1); e.position.set(d, 3.5, 0); e.rotation.z = (n - 1) * 0.07;
           cerca.add(e);
         });
-        [3.2, 6.6].forEach((y) => { const t = new Mesh(FORMA.caixa, tinta3('#e2c78a')); t.scale.set(32, 1.5, 1.5); t.position.y = y; cerca.add(t); });
+        if (!prontas) [3.2, 6.6].forEach((y) => { const t = new Mesh(FORMA.caixa, tinta3('#e2c78a')); t.scale.set(32, 1.5, 1.5); t.position.y = y; cerca.add(t); });
         cerca.position.set((ax + bx) / 2, 0, (az + bz) / 2);
         if (ax !== bx) cerca.rotation.y = Math.PI / 2;
         marcas.add(cerca);

@@ -5,7 +5,8 @@ import { lerDesenho, montarMapa } from '../engine/engine.js';
 import { MAPAS } from '../engine/extras.js';
 import { Icone, QTD_ROSTOS } from './pecas.jsx';
 import { PERSONAGENS } from './personagens.js';
-import { Filtros, projetar, Terra, U } from './Tabuleiro.jsx';
+import { projetar, U } from './grade.js';
+import { Filtros, Terra } from './Tabuleiro.jsx';
 import { paleta, Tema } from './Tema.jsx';
 
 const K = '#2b1a14';

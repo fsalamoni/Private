@@ -7,11 +7,19 @@ import { useNavigate } from 'react-router-dom';
 import { lembrado, lembrar } from '../core/aparelho.js';
 import { useConta } from '../core/conta.jsx';
 import { RECURSOS } from '../engine/data.js';
-import { ehManual, FAIXAS, lerRegras, MANUAL, mudancas, NOME_PECA, PECAS, PRECO_MAXIMO, textoCusto } from '../engine/regras.js';
+import { ehManual, FAIXAS, lerRegras, MANUAL, mudancas, NOME_PECA, OPCOES, PECAS, PRECO_MAXIMO, textoCusto } from '../engine/regras.js';
 import { Icone, Janela, NOME_RECURSO } from '../game/pecas.jsx';
 import { jogarTeste, partidaSalva } from '../game/local.js';
+import { Chances } from './Regras.jsx';
 
 const LIMITES = [['navios', 'navio', 'Navios por frota'], ['canhoes', 'canhao', 'Canhões por navio'], ['mastros', 'mastro', 'Mastros por navio'], ['vidas', 'vida', 'Vidas de cada navio']];
+const ASSUNTOS = { grade: 'Mapa', dados: 'Dados da batalha', empate: 'De quem é o empate' };
+/** Combinações prontas: trocam mapa, dados, empate e o limite de canhões, sem mexer nos preços. */
+const PRONTAS = [
+  ['Manual', 'Como está no manual do jogo.', { grade: 'quadrada', dados: 'bonus', empate: 'ataque' }, 2],
+  ['Sua ideia', 'Hexágonos, 1 dado por canhão ou caveira, até 3 canhões, empate da defesa como no War.', { grade: 'hexagonal', dados: 'porCanhao', empate: 'defesa' }, 3],
+  ['Vento e pólvora', 'Criada para o jogo: hexágonos, 1 dado do navio mais 1 por canhão, e o vento decide o empate.', { grade: 'hexagonal', dados: 'soma', empate: 'vento' }, 2],
+];
 const ate = (de, n) => Array.from({ length: n - de + 1 }, (_, i) => <option key={i} value={de + i}>{de + i}</option>);
 const conferir = (r) => { try { return [lerRegras(r), '']; } catch (e) { return [null, e.message]; } };
 const Lista = ({ regras }) => { const l = mudancas(regras); return l.length ? <ul>{l.map((x) => <li key={x}>{x}</li>)}</ul> : <p>Regras do manual, sem nenhuma troca.</p>; };
@@ -40,6 +48,21 @@ export default function RegrasAdmin() {
     <div className="regras-admin">
       <p>Monte as regras, jogue uma partida de teste só sua e decida se valem para todos. Partida que já começou termina com as regras que tinha.</p>
       <section className="valendo"><h3>Valendo agora</h3><Lista regras={valendo} /></section>
+
+      <h3>Combinações prontas</h3>
+      <div className="escolhas" role="radiogroup" aria-label="Combinações prontas">{PRONTAS.map(([nome, texto, x, canhoes]) => {
+        const usa = Object.keys(x).every((k) => r[k] === x[k]) && r.limites.canhoes === canhoes;
+        return <button key={nome} type="button" role="radio" aria-checked={usa} onClick={() => mudar({ ...x, limites: { ...r.limites, canhoes } })}><b>{nome}</b><small>{texto}</small></button>;
+      })}</div>
+
+      {Object.entries(OPCOES).map(([k, lista]) => (
+        <section key={k}><h3>{ASSUNTOS[k]}</h3>
+          <div className="escolhas" role="radiogroup" aria-label={ASSUNTOS[k]}>{Object.entries(lista).map(([v, [nome, texto]]) => (
+            <button key={v} type="button" role="radio" aria-checked={r[k] === v} onClick={() => mudar({ [k]: v })}><b>{nome}</b><small>{texto}</small></button>
+          ))}</div></section>
+      ))}
+      <details className="chances"><summary>Chance de quem ataca com estas escolhas</summary><Chances regras={r} />
+        <p className="nota">{r.dados === 'bonus' ? 'Conforme a diferença entre os canhões e as caveiras dos dois lados.' : 'Dados do ataque contra dados da defesa.'}</p></details>
 
       <h3>Quanto custa cada peça</h3>
       <p className="nota">Cartas que o capitão paga. Enterrar tesouro continua custando 5 Ouro.</p>

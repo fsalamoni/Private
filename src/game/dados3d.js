@@ -160,7 +160,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     grupo.rotation.y = Math.atan2(-c.z, c.x) + rumo;
   }
   /**
-   * Rola os dados `[{ n, pele, papel }]`. `deCima` lança do alto da tela (rival) e não da mão de quem joga;
+   * Rola os dados `[{ n, pele, papel, vale }]`. Com vários de um lado, só o que tem `vale` ganha plaquinha e aro. `deCima` lança do alto da tela (rival) e não da mão de quem joga;
    * `preso` mantém os dados no lugar da tela enquanto a câmera se aproxima da batalha; `fica` é quanto
    * tempo eles esperam depois de parar; `dentro(x, z)` diz se o ponto é do tabuleiro; `embaixo` deixa livre
    * a metade de cima, onde abre o cartão da batalha. Devolve quantos segundos a rolagem dura.
@@ -171,9 +171,10 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     const [larg, alt] = [tela[2] - tela[0], tela[3] - tela[1]];
     if (larg < 60 || alt < 60) return 0;
     const canto = preso && Math.min(larg, alt) < 420; // tela pequena: não sobra chão embaixo da batalha, e os dados entram pelo lado, menores, no canto
-    const lado = canto ? 26 : Math.max(30, Math.min(58, Math.min(larg, alt) * 0.13));
+    const aperto = Math.min(1, 3 / pedidos.length + 0.25); // muitos dados: cada um menor, para caberem todos
+    const lado = (canto ? 26 : Math.max(30, Math.min(58, Math.min(larg, alt) * 0.13))) * aperto;
     // preso: a batalha vai para o meio da tela, então os dados ficam embaixo dela
-    const onde = preso && (([x0, y0, x1, y1]) => (canto ? [x0 + lado * 1.9, y1 - lado * 1.4] : [(x0 + x1) / 2, y0 + (y1 - y0) * 0.87]));
+    const onde = preso && (([x0, y0, x1, y1]) => (canto ? [x0 + lado * Math.max(1.9, pedidos.length * 0.8), y1 - lado * 1.4] : [(x0 + x1) / 2, y0 + (y1 - y0) * 0.87]));
     const [x, y] = onde ? onde(tela) : vaga(embaixo ? [tela[0], tela[1] + alt * 0.5, tela[2], tela[3]] : tela, lado, evitar, dentro, pedidos.length > 1 ? 2.3 : 1.6);
     const grupo = new Group();
     const dados = lancar(pedidos.map((p) => p.n)).map((d, i) => {
@@ -183,6 +184,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
       const aro = new Mesh(geoAro, new MeshBasicMaterial({ color: PAPEIS[pedidos[i].papel].cor, transparent: true, depthWrite: false }));
       ficha.renderOrder = 2; ficha.scale.setScalar(0.01);
       grupo.add(sombra, aro, corpo, ficha);
+      if (pedidos[i].vale === false) { aro.visible = false; ficha.visible = false; }
       return { ...d, corpo, sombra, aro, ficha, bateu: 0 };
     });
     lance = { grupo, dados, x, y, lado, onde, rumo: (canto ? -Math.PI / 2 : deCima ? Math.PI : 0) + (Math.random() - 0.5) * (canto ? 0.3 : 0.7), inicio: 0, t: 0, acaba: Math.max(...dados.map((d) => d.fim)) + fica };

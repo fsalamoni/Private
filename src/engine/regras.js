@@ -93,6 +93,15 @@ const EM_DADOS = {
   guardia: 'As ilhas dela rolam 1 dado a mais na defesa.',
   polvora: 'Nesta rodada, os canhões não dão dados em nenhuma batalha.',
 };
+/** O que um canhão e uma caveira fazem nesta regra, para completar "O canhão ...". */
+export const efeitoCanhao = (s) => (!porDados(s) ? 'soma 1 ao dado deste navio no ataque e na defesa'
+  : s.regras.dados === 'soma' ? 'dá mais 1 dado a este navio no ataque e na defesa'
+    : 'faz este navio rolar 1 dado por canhão no ataque e na defesa. O primeiro não muda nada, porque todo navio já rola 1');
+export const efeitoCaveira = (s) => (porDados(s) ? 'rola 1 dado na defesa da ilha' : 'soma 1 ao dado da ilha');
+/** De quem é o empate, em uma frase. */
+export const fraseEmpate = (s) => ({
+  defesa: 'Empate é da defesa.', vento: 'Empate é de quem ataca a favor do vento. Contra ele ou de lado, é da defesa.',
+})[s?.regras?.empate] || 'Empate é do atacante.';
 /** Texto de um capitão ou evento na regra desta partida. */
 export const textoNaRegra = (s, id, texto) => (porDados(s) && EM_DADOS[id]) || texto;
 

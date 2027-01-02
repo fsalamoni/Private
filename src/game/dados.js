@@ -77,9 +77,10 @@ function bater(d, r) {
 
 function simular(quantos, rand) {
   const entre = (a, b) => a + rand() * (b - a);
+  const vao = quantos > 2 ? 1.45 : 1.9; // muitos dados entram em zigue-zague, para caberem na tela
   const dados = Array.from({ length: quantos }, (_, i) => ({
-    p: [0, entre(2.2, 3), (i - (quantos - 1) / 2) * 1.9],
-    v: [entre(6.5, 8.5), entre(-1, 2), entre(-0.7, 0.7) - (i - (quantos - 1) / 2) * 0.6],
+    p: [quantos > 2 ? -(i % 2) * 1.5 : 0, entre(2.2, 3), (i - (quantos - 1) / 2) * vao],
+    v: [entre(6.5, 8.5), entre(-1, 2), (quantos > 2 ? entre(-0.3, 0.3) : entre(-0.7, 0.7) - (i - (quantos - 1) / 2) * 0.6)],
     q: normal([entre(-1, 1), entre(-1, 1), entre(-1, 1), entre(-1, 1)]),
     w: [entre(-6, 6), entre(-7, 7), entre(-17, -9)], // giro para a frente, no sentido do lance
     passos: [], batidas: [], fim: 0,
@@ -104,8 +105,8 @@ function simular(quantos, rand) {
       d.fim = quieto ? d.fim || n * H : 0;
     });
     // um dado esbarra no outro: bolas de raio 0,65 bastam para nenhum atravessar o vizinho
-    if (quantos > 1) {
-      const [a, b] = dados;
+    for (let i = 0; i < quantos; i += 1) for (let k = i + 1; k < quantos; k += 1) {
+      const [a, b] = [dados[i], dados[k]];
       const ab = soma(b.p, a.p, -1); const longe = Math.hypot(...ab);
       const eixo = ab.map((x) => x / longe); const chega = ponto(soma(a.v, b.v, -1), eixo);
       if (longe < 1.3 && chega > 0) { a.v = soma(a.v, eixo, -chega * 0.75); b.v = soma(b.v, eixo, chega * 0.75); a.fim = 0; b.fim = 0; }
@@ -125,11 +126,11 @@ export function lancar(numeros, rand = Math.random) {
   let dados;
   let melhor = Infinity;
   // alguns lances param de quina ou demoram: fica o primeiro de bom tamanho, ou o mais curto de doze
-  for (let i = 0; i < 12 && melhor > 1.25; i += 1) {
+  for (let i = 0; i < (numeros.length > 6 ? 5 : 12) && melhor > 1.25; i += 1) {
     const x = simular(numeros.length, rand);
     const dura = Math.max(...x.map((d) => d.fim || 9));
-    const vao = x.length > 1 ? Math.hypot(...soma(x[0].p, x[1].p, -1)) : 2;
-    const ruim = Math.max(0, 1.35 - vao, vao - 3) * 4; // parados lado a lado: sem encostar e sem um fugir da tela
+    const vaos = x.flatMap((a, k) => x.slice(k + 1).map((b) => Math.hypot(...soma(a.p, b.p, -1))));
+    const ruim = vaos.length ? Math.max(0, 1.35 - Math.min(...vaos), Math.max(...vaos) - Math.max(3, x.length * 1.5)) * 4 : 0; // parados lado a lado: sem encostar e sem um fugir da tela
     if (dura + ruim < melhor || !dados) { melhor = dura + ruim; dados = x; }
   }
   const meio = dados.reduce((m, d) => soma(m, d.p, 1 / dados.length), [0, 0, 0]);

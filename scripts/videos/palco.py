@@ -440,8 +440,26 @@ class Bandeira:
         self.me.update()
 
 
+def costuras():
+    """Panos costurados e faixas de rizes nas velas, pelo UV: de perto o pano deixa de ser uma parede lisa."""
+    m = bpy.data.materials.get('vela')
+    if not m or m.get('costura'): return
+    m['costura'] = 1
+    t, b = m.node_tree, principal(m)
+    uv = t.nodes.new('ShaderNodeSeparateXYZ')
+    t.links.new(t.nodes.new('ShaderNodeUVMap').outputs[0], uv.inputs[0])
+    risco = lambda eixo, n, fino: conta(t, 'GREATER_THAN', conta(t, 'ABSOLUTE', conta(t, 'SUBTRACT', conta(t, 'FRACT', conta(t, 'MULTIPLY', uv.outputs[eixo], n)), 0.5)), 0.5 - fino)
+    tom = conta(t, 'SUBTRACT', 1, conta(t, 'MULTIPLY', conta(t, 'MAXIMUM', risco('X', 6, 0.02), risco('Y', 4, 0.03)), 0.2))
+    e = t.nodes.new('ShaderNodeVectorMath')
+    e.operation = 'SCALE'
+    t.links.new(b.inputs['Base Color'].links[0].from_socket, e.inputs[0])
+    t.links.new(tom, e.inputs['Scale'])
+    t.links.new(e.outputs[0], b.inputs['Base Color'])
+
+
 def objeto_de(m):
     o = m.objeto()
+    costuras()
     o.data.materials[1] = material('casco_neutro', NEUTRA, aspero=0.7)
     return o
 

@@ -6,7 +6,7 @@
  */
 import {
   AdditiveBlending, BackSide, DodecahedronGeometry, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, FrontSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
-  Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
+  Sprite, SpriteMaterial, SRGBColorSpace, Vector3, Vector4,
 } from 'three';
 import { linhasDe } from '../engine/engine.js';
 import { criarMarDoMapa, criarOceano } from './agua.js';
@@ -20,8 +20,11 @@ const U = 40; // lado da casa, igual ao do Tabuleiro
 const R = 8; // pontos de relevo por casa
 const ALTO = 13; // morro mais alto
 const FUNDO = 11; // fundo do mar longe das ilhas
+const PERTO_NITIDO = 340; // daqui para perto a foto do mapa inteiro já aparece borrada
+const LADO = 6 * U; // lado do pedaço que a foto de perto cobre
 const FOV = 36;
 const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
+const POUSO = 620; // onde a câmera para depois de um lance na minha vez
 const PERTO = 75; // o mais perto que os dedos chegam, na medida da cena (casa = 40): um navio enche o quadro, em mar de qualquer tamanho
 const FRENTE = 0.8; // inclinação da câmera quando a mesa está de frente
 /** Tempo de cada mapa na vista livre: cor e distância da névoa, céu, e o que cai ou sobe no ar. */
@@ -108,12 +111,27 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   foto.colorSpace = SRGBColorSpace;
   foto.anisotropy = render.capabilities.getMaxAnisotropy();
   const chao = new MeshBasicMaterial({ map: foto, transparent: true, depthWrite: false }); // só a informação; o chão e a água são de verdade
+  // de perto, o pedaço em volta da câmera ganha uma segunda foto, bem mais nítida
+  const telaPerto = document.createElement('canvas');
+  const fotoPerto = new CanvasTexture(telaPerto);
+  fotoPerto.colorSpace = SRGBColorSpace; fotoPerto.anisotropy = foto.anisotropy;
+  const janela = new Vector4(0, 0, 0, 0); // canto e tamanho dela no mapa; z = 0 desliga
+  chao.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { perto: { value: fotoPerto }, janela: { value: janela } });
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D perto; uniform vec4 janela;')
+      .replace('#include <map_fragment>', `vec2 q = (vMapUv - janela.xy) / max(janela.zw, vec2(1e-5));
+        float dentro = janela.z > 0. && q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. ? 1. : 0.;
+        vec4 nitida = texture2D(perto, q);
+        diffuseColor *= mix(texture2D(map, vMapUv), nitida, dentro);`);
+  };
   chao.color = dia.claro; // anoitece junto com o resto
   let folhas = null; // CSS da página, para o SVG fotografado sair igual
   let ultimo = '';
   let ocupada = false;
   let pendente = null;
   let visto = '';
+  let copiada = null; // o último mapa fotografado, para a foto de perto
+  let chavePerto = '';
   const proxima = () => { ocupada = false; if (pendente) { const p = pendente; pendente = null; pintar(p); } };
   function pintar(svg) {
     if (!ligada || !svg) return;
@@ -140,18 +158,38 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const texto = new XMLSerializer().serializeToString(copiaSvg);
     if (texto === ultimo) return;
     ultimo = texto;
+    copiada = copiaSvg; chavePerto = '';
+    revelar(texto, tela, foto, larg, alt);
+  }
+  /** Desenha o SVG em uma tela e manda a textura para a placa de vídeo. */
+  function revelar(texto, destino, textura, larg, alt, pronta) {
     ocupada = true;
     const img = new Image();
     img.onload = () => {
-      if (tela.width !== larg || tela.height !== alt) { tela.width = larg; tela.height = alt; foto.dispose(); }
-      const tinta = tela.getContext('2d');
+      if (destino.width !== larg || destino.height !== alt) { destino.width = larg; destino.height = alt; textura.dispose(); }
+      const tinta = destino.getContext('2d');
       tinta.clearRect(0, 0, larg, alt);
       tinta.drawImage(img, 0, 0, larg, alt);
-      foto.needsUpdate = true;
+      textura.needsUpdate = true;
+      pronta?.();
       proxima();
     };
     img.onerror = proxima;
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(texto)}`;
+  }
+  /** Refaz a foto de perto quando a câmera mudou de lugar ou o mapa mudou. Em um lance passageiro não vale o trabalho. */
+  function detalhar() {
+    if (!copiada || volta || alvo.dist > PERTO_NITIDO) { janela.z = 0; chavePerto = ''; return; }
+    if (ocupada || dedos.size) return;
+    const [x, z] = [alvo.x, alvo.z].map((v) => Math.round(v / (2 * U)) * 2 * U - LADO / 2);
+    const chave = `${x}|${z}`;
+    if (chave === chavePerto) return;
+    chavePerto = chave;
+    const lado = leve ? 1024 : 2048;
+    const c = copiada.cloneNode(true);
+    c.setAttribute('viewBox', `${x} ${z} ${LADO} ${LADO}`); c.setAttribute('width', lado); c.setAttribute('height', lado);
+    revelar(new XMLSerializer().serializeToString(c), telaPerto, fotoPerto, lado, lado,
+      () => janela.set((x - vb.x) / vb.w, 1 - (z + LADO - vb.y) / vb.h, LADO / vb.w, LADO / vb.h));
   }
 
   // ---------------------------------------------------------------- relevo
@@ -663,6 +701,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   const centro = new Vector3();
   let recuo = 600; // medida do mar inteiro: limites de zoom e névoa
   let deLado = 0;
+  let pousou = false; // a câmera parou sozinha perto do navio da pessoa
+  const pouso = () => canvas.closest('.palco')?.dataset.pouso; // a casa dele, só na vez dela
   let mesa = 600; // distância em que a moldura enche o quadro, com a câmera de frente
   const medir = (w, h) => {
     const t = Math.tan((FOV * Math.PI) / 360);
@@ -676,6 +716,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   const alvo = { az: 0, el: FRENTE, dist: 0, x: 0, z: 0 }; // para onde a câmera vai
   const atual = { az: 0.9, el: 0.5, dist: 0, x: 0, z: 0 }; // onde ela está
   const limitar = () => { // só o gesto da pessoa passa aqui
+    pousou = false;
     canvas.dataset.mexida = ''; // mostra o botão Centralizar
     alvo.dist = Math.min(recuo * 1.7, Math.max(PERTO, alvo.dist));
     alvo.el = Math.min(1.45, Math.max(alvo.dist < 160 ? 0.45 : 0.3, alvo.el)); // rente ao navio a câmera não desce até as árvores
@@ -745,7 +786,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (lin >= 0 && col >= 0 && col < estado.colunas && lin < linhasDe(estado)) aoCasa(lin * estado.colunas + col);
   };
   const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
-  const duplo = () => { volta = null; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: deLado, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
+  const duplo = () => { volta = null; pousou = false; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: deLado, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
   canvas.addEventListener('pointerdown', desce);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', sobe);
@@ -771,7 +812,16 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     camera.position.set(atual.x + Math.sin(atual.az) * chaoDist, Math.sin(atual.el) * atual.dist, atual.z + Math.cos(atual.az) * chaoDist);
     camera.lookAt(atual.x, 0, atual.z);
     relogio = agora; quadros += 1;
-    if (volta && agora > fimFoco) { Object.assign(alvo, volta); volta = null; }
+    if (volta && agora > fimFoco) {
+      Object.assign(alvo, volta); volta = null;
+      if (pouso() && canvas.dataset.mexida == null && alvo.dist > POUSO) { // quem via o mar todo volta para perto do próprio navio, com os passos dele à vista
+        const casa = Number(pouso()); const r = Math.floor(casa / estado.colunas); const c = casa % estado.colunas;
+        Object.assign(alvo, { dist: POUSO, x: (deitado ? r : c) * U + U / 2, z: (deitado ? c : r) * U + U / 2 });
+        pousou = true; canvas.dataset.mexida = '';
+      }
+    }
+    if (pousou && !pouso()) duplo();
+    detalhar();
     if (flocos) {
       const p = flocos.geometry.attributes.position; const { sobe, vel, largo } = flocos.userData;
       for (let i = 0; i < p.count; i += 1) {
@@ -872,6 +922,6 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       camera.updateProjectionMatrix();
       if (vb.w > 1) { const antes = mesa; medir(vb.w, vb.h); [alvo, volta].forEach((v) => { if (v && (v.dist === antes || !v.dist)) Object.assign(v, { dist: mesa, az: deLado }); }); if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
     },
-    fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); dia.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
+    fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); dia.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); fotoPerto.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };
 }

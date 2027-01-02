@@ -172,7 +172,7 @@ const enfileirar = (f) => { const sobra = f.filter((d) => !d.espera).slice(-3); 
  * Mostra batalhas, tesouros, Tempestade e dados, um de cada vez. O que é comigo (`espera`) fica até o toque;
  * o resto some sozinho. Com `pausado` (vídeo passando) o relógio não anda, para o vídeo não comer o cartão.
  */
-function useAcontecimentos(s, eu, pausado) {
+function useAcontecimentos(s, eu, pausado, ritmo, noMapa) {
   const visto = useRef(s.seq);
   const [fila, setFila] = useState([]);
   const [lido, setLido] = useState(s.seq); // até ele alcançar `s.seq` ainda não se sabe se vem cartão: janela nenhuma abre
@@ -194,9 +194,11 @@ function useAcontecimentos(s, eu, pausado) {
   useEffect(() => { if (vezMinha) setFila((f) => f.filter((d) => d.espera)); }, [vezMinha]);
   useEffect(() => {
     if (!fila.length || pausado || fila[0].espera) return undefined;
-    const t = setTimeout(() => setFila((f) => f.slice(1)), DURA[fila[0].tipo] || 1700);
+    const [d] = fila;
+    const dura = noMapa && d.tipo === 'batalha' && d.venceu && d.ilha == null ? 4800 : DURA[d.tipo] || 1700; // a abordagem no mapa é mais longa
+    const t = setTimeout(() => setFila((f) => f.slice(1)), dura * Math.max(0.6, ritmo));
     return () => clearTimeout(t);
-  }, [fila, pausado]);
+  }, [fila, pausado, ritmo, noMapa]);
   return [fila[0], () => setFila((f) => f.slice(1)), !fila.length && lido === s.seq];
 }
 
@@ -690,7 +692,7 @@ const PLATEIA = { id: null, mao: null, saque: 0 };
  * Sem `eu`, a mesa vira plateia (espectador e replay). `guia` é a casa que o tutorial quer mostrar.
  * `guardada`: a partida fica salva em "Continuar partida" (só a local), então a Ajuda pode oferecer o tutorial.
  */
-export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar, filmes }) {
+export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo, cobrar, conversa, novidades = 0, aoSair, rodape, erroExterno, fimExtra, guia, guardada, aoEsperar, filmes, ritmo = 1 }) {
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
@@ -707,13 +709,13 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const [erro, setErro] = useState('');
   const [porque, setPorque] = useState(null); // { texto, onde }: o balão com o motivo de um botão apagado, colado na fileira dele
   const [filme, fimDoFilme, vemFilme, largarFilme] = useCinema(s, euId, filmes);
-  const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme || vemFilme));
-  // Enquanto passa um vídeo meu ou um cartão espera o meu toque, a IA local não joga por baixo.
-  const parado = Boolean(filme || vemFilme || acont?.espera);
+  const noMapa = useDadosNoMapa();
+  const [acont, dispensar, quieto] = useAcontecimentos(s, euId, Boolean(filme || vemFilme), ritmo, noMapa);
+  // Uma coisa de cada vez: com um vídeo ou um cartão na tela, a IA local não joga por baixo. O replay só para no que espera o toque.
+  const parado = Boolean(filme || vemFilme || (acont && (!assistindo || acont.espera)));
   useEffect(() => { aoEsperar?.(parado); return () => aoEsperar?.(false); }, [parado, aoEsperar]);
   const [noticia, limparNoticia] = useNoticia(s, euId, eu.mao);
   const gosto = useAjustes();
-  const noMapa = useDadosNoMapa();
   const rolando = useRolando(s, noMapa);
   useSons(s, euId, noMapa);
   const naMao = useVoo(eu.mao, Boolean(filme || acont?.espera)) || eu.mao; // o número de cada monte só sobe quando a carta pousa
@@ -904,7 +906,8 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         })}
       </ol>
 
-      <section className="palco" ref={palco}>
+      {/* data-pouso: onde a câmera da Vista 3D para depois de um lance na minha vez; na dos outros ela volta a mostrar o mar todo */}
+      <section className="palco" ref={palco} data-pouso={vezMinha && !s.fim ? meuNavio?.casa : undefined}>
         <div style={{ '--zoom': zoom, '--feitio': (() => { const [a, b] = [s.colunas * 40 + 36, linhasDe(s) * 40 + 36]; return deitado ? b / a : a / b; })() }}>
           <Tabuleiro s={s} cores={cores} eu={euId} deitado={deitado} selecionado={navio?.id} passos={modo || rolando ? null : passosVisiveis}
             alvos={escolhendo ? [] : casasAlvo} xs={xs} livres={escolhendo ? casasAlvo : livres} aoTocar={tocar} foco={foco} aoCentrar={() => setZoom(1)} />

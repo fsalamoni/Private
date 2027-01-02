@@ -32,7 +32,10 @@ test('cada acontecimento do diário tem o seu vídeo', async () => {
   assert.deepEqual(videosDe([luta], s, 'b'), ['abordagem', 'avaria', 'canhoes']);
   assert.deepEqual(videosDe([luta], s, 'c'), [], 'batalha dos outros não interrompe');
   assert.deepEqual(videosDe([{ ...luta, ilha: 3 }, { tipo: 'afundou', quem: 'b', por: 'a' }], s, 'a'), ['naufragio', 'conquista', 'canhoes']);
-  assert.deepEqual(videosDe([{ tipo: 'tesouro', quem: 'a' }, { tipo: 'tempestade' }], s, 'a'), ['tesouro', 'tempestade']);
+  const mar = { ...s, colunas: 10, tempestade: 8, ilhas: [{ dono: 'c', portos: [19] }] }; // cobre o navio de b e o porto de c
+  assert.deepEqual(videosDe([{ tipo: 'tesouro', quem: 'b' }, { tipo: 'tempestade' }], mar, 'b'), ['tesouro', 'tempestade']);
+  assert.deepEqual(videosDe([{ tipo: 'tempestade' }], mar, 'c'), ['tempestade']);
+  assert.deepEqual(videosDe([{ tipo: 'tempestade' }], mar, 'a'), [], 'longe de mim não vira vídeo');
   assert.deepEqual(videosDe([luta, { tipo: 'fim' }], s, 'b'), ['derrota']);
   assert.deepEqual(videosDe([{ tipo: 'fim' }], s, null), ['vitoria']);
 });

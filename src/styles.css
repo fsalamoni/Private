@@ -321,8 +321,9 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
   .fileira.agora button { flex-flow: row wrap; align-content: center; gap: 0 4px; padding: 2px 1px 6px; font-size: .875rem; } .fileira.agora button > svg { width: 18px; height: 18px; } .fileira.agora button { gap: 0 2px; padding-inline: 0; } .fileira.agora button:not(.perigo) > span { flex: 0 1 min-content; } .fileira.agora .perigo > svg { display: none; }
 }
 @media (max-width: 760px), (max-height: 700px) {
-  .estaleiro { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.07fr); gap: 3px; } .estaleiro button { flex-flow: row wrap; justify-content: center; align-content: flex-start; gap: 2px 1px; padding: 4px 0 7px; font-size: .8125rem; } .estaleiro button > svg { width: 16px; height: 16px; } .estaleiro .custo { flex: 1 0 100%; gap: 1px 2px; } .estaleiro .custo svg { width: 17px; height: 17px; } .estaleiro .falta b { min-width: 11px; } .estaleiro button > span:not(.custo) { font-size: .78rem; }
+  .estaleiro { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.07fr); gap: 3px; } .estaleiro button { flex-flow: row wrap; justify-content: center; align-content: flex-start; gap: 2px 1px; padding: 4px 0 7px; font-size: .8125rem; } .estaleiro button > svg { width: 16px; height: 16px; } .estaleiro .custo { flex: 1 0 100%; gap: 1px; } .estaleiro .custo svg { width: 21px; height: 21px; } .estaleiro .falta b { min-width: 11px; } .estaleiro button > span:not(.custo) { font-size: .78rem; }
 }
+@media (max-height: 700px) { .estaleiro .custo svg { width: 17px; height: 17px; } } /* tela baixa: as duas linhas do preço cabem */
 
 /* ---------- mapa ---------- */
 text.regua { font: 700 11px var(--texto); fill: #ffe9b8; text-anchor: middle; }

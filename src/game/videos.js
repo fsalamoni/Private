@@ -1,3 +1,4 @@
+import { naTempestade } from '../engine/engine.js';
 import { cascoDe, NAVIOS } from './navios.js';
 
 // No site os vídeos saem de /videos; a demonstração diz em VIDEOS a pasta ao lado dela, para só baixar o clipe que for passar.
@@ -38,6 +39,10 @@ export const escolher = (nomes, passou, ultimo, rodada, agora) => (agora - ultim
 /** Título pela situação, com ou sem o navio no nome. */
 export const tituloDe = (nome) => TITULO[nome.split('_')[0]];
 
+/** A Tempestade parou em cima de um navio ou do porto de uma ilha de `eu`. Longe dele, o relâmpago no mapa já conta. */
+const pegou = (s, eu) => !eu || s.navios.some((n) => n.dono === eu && naTempestade(s, n.casa))
+  || s.ilhas.some((i) => i.dono === eu && i.portos.some((p) => naTempestade(s, p)));
+
 /**
  * `novos` são as linhas do diário que chegaram agora; `s` é a visão de quem assiste e `eu` o id dele (falta na plateia).
  * `vivo`: a cena 3D está ligada e mostra a abordagem ali no mapa, com os navios e piratas certos; nenhum vídeo da batalha passa por cima.
@@ -64,7 +69,7 @@ export function videosDe(novos, s, eu, vivo = false) {
     }
   });
   novos.forEach((d) => { // o que atinge a mesa toda
-    if (d.tipo === 'tempestade' || d.tipo === 'erupcao') achados.set(d.tipo);
+    if (d.tipo === 'erupcao' || (d.tipo === 'tempestade' && pegou(s, eu))) achados.set(d.tipo);
     else if (d.tipo === 'evento' && EVENTOS.includes(d.evento)) achados.set(d.evento);
   });
   if (vivo && achados.has('abordagem')) ['abordagem', 'avaria', 'canhoes'].forEach((v) => achados.delete(v));

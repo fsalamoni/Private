@@ -1,22 +1,17 @@
 /**
  * Desenho dos dados que rolam no mapa. Fica em uma cena à parte, pintada por cima da Cena3D com a mesma
  * câmera: nenhum mastro ou morro corta o dado, e a vista de cima e a Vista 3D funcionam do mesmo jeito.
- * As peles (pérola, sangue, obsidiana e ouro) são as do OmniDice do Flavio; o lance vem de dados.js.
+ * As fotos das pedras (DADOS, em premios.js) são as do OmniDice do Flavio; o lance vem de dados.js.
  */
 import {
   CanvasTexture, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Plane, PlaneGeometry, Quaternion,
-  Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3,
+  Raycaster, RingGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { lancar } from './dados.js';
+import { DADOS } from '../engine/premios.js';
+import { fotoDado, lancar, PAPEIS } from './dados.js';
 import { tocar } from './som.js';
 
-const PELES = {
-  perola: { fundo: '#efe6d2', pinta: '#2b1409', um: '#b3201a', metal: 0, aspero: 0.34 }, // navegação
-  sangue: { fundo: '#8e120e', pinta: '#fff0cc', um: '#fff0cc', metal: 0, aspero: 0.3 }, // ataque
-  obsidiana: { fundo: '#14171b', pinta: '#f0bd4e', um: '#f0bd4e', metal: 0.1, aspero: 0.24 }, // defesa
-  ouro: { fundo: '#c99a1c', pinta: '#4a1206', um: '#4a1206', metal: 0.35, aspero: 0.36 }, // sorte do náufrago
-};
 const PINTAS = { 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const ORDEM = [2, 5, 3, 4, 1, 6]; // número em cada lado da caixa do three: +x, -x, +y, -y, +z, -z (o mesmo de FACE em dados.js)
 const T = 192;
@@ -70,7 +65,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
 
   const peles = {};
   const pele = (nome) => (peles[nome] ??= (() => {
-    const p = PELES[nome];
+    const p = DADOS[nome];
     const faces = ORDEM.map((n) => {
       const [c, x] = folha(); const [r, y] = folha();
       const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
@@ -82,27 +77,34 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     });
     const foto = new Image();
     foto.onload = () => faces.forEach((f) => { pintar(f.x, f.n, p, foto); f.map.needsUpdate = true; });
-    foto.src = `${globalThis.VIDEOS ? '' : '/'}dados/${nome}.webp`; // a demonstração leva a pasta ao lado dela; sem a foto vale a cor lisa
+    foto.src = fotoDado(nome); // sem a foto vale a cor lisa
     return faces.map((f) => f.m);
   })());
-  // as quatro peles já entram prontas na placa de vídeo, para o primeiro lance não engasgar
-  const mostra = new Group().add(...Object.keys(PELES).map((n) => new Mesh(geo, pele(n))));
-  cena.add(mostra); render.compile(cena, camera()); cena.remove(mostra);
+  /** Deixa as peles desta mesa prontas na placa de vídeo, para o primeiro lance não engasgar. */
+  function preparar(nomes) {
+    const novas = nomes.filter((n) => !peles[n]);
+    if (!novas.length) return;
+    const mostra = new Group().add(...novas.map((n) => new Mesh(geo, pele(n))));
+    cena.add(mostra); render.compile(cena, camera()); cena.remove(mostra);
+  }
 
   const geoSombra = new PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2);
+  const geoAro = new RingGeometry(0.84, 0.98, 40).rotateX(-Math.PI / 2);
   const [cs, xs] = folha(64);
   const gs = xs.createRadialGradient(32, 32, 6, 32, 32, 31);
   gs.addColorStop(0, 'rgb(0 8 14 / .75)'); gs.addColorStop(0.5, 'rgb(0 8 14 / .5)'); gs.addColorStop(1, 'rgb(0 8 14 / 0)');
   xs.fillStyle = gs; xs.fillRect(0, 0, 64, 64);
   const texSombra = new CanvasTexture(cs);
-  lixo.push(geoSombra, texSombra);
+  lixo.push(geoSombra, geoAro, texSombra);
 
   const placas = {};
-  const placa = (n) => (placas[n] ??= (() => { // plaquinha com o número, para quem não quer contar pintas
-    const [c, x] = folha(96);
-    x.fillStyle = '#0a1822'; x.strokeStyle = '#f2b632'; x.lineWidth = 6;
-    x.beginPath(); x.arc(48, 48, 42, 0, 7); x.fill(); x.stroke();
-    x.fillStyle = '#fff3d6'; x.font = '800 62px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 48, 52);
+  const placa = (n, papel) => (placas[papel + n] ??= (() => { // plaquinha com a função e o número, para quem não quer contar pintas
+    const [c, x] = folha(160); c.height = 96;
+    const { cor, d } = PAPEIS[papel];
+    x.fillStyle = '#0a1822'; x.strokeStyle = cor; x.lineWidth = 6;
+    x.beginPath(); x.roundRect(5, 5, 150, 86, 43); x.fill(); x.stroke();
+    x.fillStyle = '#fff3d6'; x.font = '800 62px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 112, 52);
+    x.translate(24, 22); x.scale(2.2, 2.2); x.fillStyle = cor; x.fill(new Path2D(d), 'evenodd');
     const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; lixo.push(t);
     return t;
   })());
@@ -144,7 +146,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
   function limpar() {
     if (!lance) return;
     cena.remove(lance.grupo);
-    lance.dados.forEach((d) => { d.sombra.material.dispose(); d.ficha.material.dispose(); });
+    lance.dados.forEach((d) => { d.sombra.material.dispose(); d.aro.material.dispose(); d.ficha.material.dispose(); });
     lance = null;
   }
   /** Prende o conjunto ao ponto escolhido da tela, com o lado do dado sempre no mesmo tamanho em pixels. */
@@ -158,7 +160,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     grupo.rotation.y = Math.atan2(-c.z, c.x) + rumo;
   }
   /**
-   * Rola os dados `[{ n, pele }]`. `deCima` lança do alto da tela (rival) e não da mão de quem joga;
+   * Rola os dados `[{ n, pele, papel }]`. `deCima` lança do alto da tela (rival) e não da mão de quem joga;
    * `preso` mantém os dados no lugar da tela enquanto a câmera se aproxima da batalha; `fica` é quanto
    * tempo eles esperam depois de parar; `dentro(x, z)` diz se o ponto é do tabuleiro; `embaixo` deixa livre
    * a metade de cima, onde abre o cartão da batalha. Devolve quantos segundos a rolagem dura.
@@ -171,16 +173,17 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
     const canto = preso && Math.min(larg, alt) < 420; // tela pequena: não sobra chão embaixo da batalha, e os dados entram pelo lado, menores, no canto
     const lado = canto ? 26 : Math.max(30, Math.min(58, Math.min(larg, alt) * 0.13));
     // preso: a batalha vai para o meio da tela, então os dados ficam embaixo dela
-    const onde = preso && (([x0, y0, x1, y1]) => (canto ? [x0 + lado * 1.9, y1 - lado * 2.1] : [(x0 + x1) / 2, y0 + (y1 - y0) * 0.87]));
+    const onde = preso && (([x0, y0, x1, y1]) => (canto ? [x0 + lado * 1.9, y1 - lado * 1.4] : [(x0 + x1) / 2, y0 + (y1 - y0) * 0.87]));
     const [x, y] = onde ? onde(tela) : vaga(embaixo ? [tela[0], tela[1] + alt * 0.5, tela[2], tela[3]] : tela, lado, evitar, dentro, pedidos.length > 1 ? 2.3 : 1.6);
     const grupo = new Group();
     const dados = lancar(pedidos.map((p) => p.n)).map((d, i) => {
       const corpo = new Mesh(geo, pele(pedidos[i].pele));
       const sombra = new Mesh(geoSombra, new MeshBasicMaterial({ map: texSombra, transparent: true, depthWrite: false }));
-      const ficha = new Sprite(new SpriteMaterial({ map: placa(d.numero), transparent: true, depthTest: false }));
+      const ficha = new Sprite(new SpriteMaterial({ map: placa(d.numero, pedidos[i].papel), transparent: true, depthTest: false }));
+      const aro = new Mesh(geoAro, new MeshBasicMaterial({ color: PAPEIS[pedidos[i].papel].cor, transparent: true, depthWrite: false }));
       ficha.renderOrder = 2; ficha.scale.setScalar(0.01);
-      grupo.add(sombra, corpo, ficha);
-      return { ...d, corpo, sombra, ficha, bateu: 0 };
+      grupo.add(sombra, aro, corpo, ficha);
+      return { ...d, corpo, sombra, aro, ficha, bateu: 0 };
     });
     lance = { grupo, dados, x, y, lado, onde, rumo: (canto ? -Math.PI / 2 : deCima ? Math.PI : 0) + (Math.random() - 0.5) * (canto ? 0.3 : 0.7), inicio: 0, t: 0, acaba: Math.max(...dados.map((d) => d.fim)) + fica };
     assentar();
@@ -210,7 +213,8 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
       d.sombra.scale.setScalar(1 + alto * 0.25);
       d.sombra.material.opacity = (1 - some) / (1 + alto * 0.9);
       const sobe = Math.max(0, Math.min(1, (t - d.fim) / 0.18)) * (1 - some);
-      d.ficha.scale.setScalar(Math.max(0.01, 0.72 * sobe));
+      d.ficha.scale.set(Math.max(0.01, 1.2 * sobe), Math.max(0.01, 0.72 * sobe), 1);
+      d.aro.position.set(d.corpo.position.x, 0.02, d.corpo.position.z); d.aro.scale.setScalar(Math.max(0.01, sobe));
       d.ficha.position.set(d.corpo.position.x, 1.75 + 0.35 * sobe, d.corpo.position.z);
       while (d.bateu < d.batidas.length && d.batidas[d.bateu].t <= t) {
         const { forca } = d.batidas[d.bateu]; d.bateu += 1;
@@ -223,7 +227,7 @@ export function criarDados(render, canvas, camera, aoBater = () => {}) {
   }
 
   return {
-    rolar, quadro, limpar,
+    rolar, quadro, limpar, preparar,
     /** Há dado na tela: a cena não pode pular quadros. */
     get rolando() { return !!lance; },
     desenhar() {

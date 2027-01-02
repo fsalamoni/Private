@@ -6,7 +6,19 @@
  * O jeito do lance (arremesso para o centro, giro forte, face lida pela que aponta para cima e
  * som conforme a força da batida) segue os roladores OmniDice e Dice Roller, do Flavio.
  */
+import { BANDEIRAS, DADOS } from '../engine/premios.js';
 import { semCena, useAjustes } from './som.js';
+
+/** O que o dado está fazendo. O visual é de quem joga, então a função aparece na cor e no desenho (24×24) da plaquinha e do aro. */
+export const PAPEIS = {
+  navegar: { nome: 'navegação', pele: 'perola', cor: '#f2b632', d: BANDEIRAS.ancora.d },
+  atacar: { nome: 'ataque', pele: 'sangue', cor: '#ff5a48', d: BANDEIRAS.sabres.d },
+  defender: { nome: 'defesa', pele: 'obsidiana', cor: '#5db8f5', d: 'M12 1.500L21.500 5v6.500c0 5.500-4 9.300-9.500 11-5.500-1.700-9.500-5.500-9.500-11V5z' },
+  sorte: { nome: 'sorte', pele: 'ouro', cor: '#f2b632', d: 'M12 1.500l3.200 6.900 7.300.9-5.400 5.100 1.400 7.400L12 18.200l-6.500 3.600 1.400-7.400L1.500 9.300l7.300-.9z' },
+};
+/** Visual do dado de `id` nesta função: o que a pessoa escolheu ou, sem escolha, o da função. */
+export const peleDe = (s, id, papel) => { const v = s.jogadores.find((j) => j.id === id)?.visual?.dado; return Object.hasOwn(DADOS, v || '') ? v : PAPEIS[papel].pele; };
+export const fotoDado = (id) => `${globalThis.VIDEOS ? '' : '/'}dados/${id}.webp`; // a demonstração leva a pasta ao lado dela
 
 /** A Cena3D liga quando consegue desenhar; sem ela o dado aparece no cartão, como antes. */
 export const mapa = { pronto: false };

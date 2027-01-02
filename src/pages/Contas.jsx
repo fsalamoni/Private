@@ -141,7 +141,7 @@ function Perfil() {
       {perfil && (
         <>
           <h2>Seus números</h2><Numeros p={perfil} />
-          <p className="fileira"><Link className="botao" to="/conquistas">Conquistas e visual do navio</Link><Link className="botao" to={`/capitao/${pessoa.uid}`}>Como os outros me veem</Link></p>
+          <p className="fileira"><Link className="botao" to="/conquistas">Conquistas, visual do navio e do dado</Link><Link className="botao" to={`/capitao/${pessoa.uid}`}>Como os outros me veem</Link></p>
           <h2>Partidas terminadas</h2><Historico />
           <h2>Conta</h2>
           <p>Você entrou com {pessoa.email}. Nenhum outro jogador vê esse e-mail.</p>
@@ -165,7 +165,7 @@ const Privacidade = () => (
     <h1>Privacidade</h1>
     <p>Este texto descreve o que o jogo guarda hoje. Precisa de revisão jurídica antes da abertura ao público.</p>
     <h2>O que guardamos</h2>
-    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias, pedidos de revisão e registros de ações da administração. Ao analisar uma denúncia, a equipe pode ler a conversa daquela mesa.</li></ul>
+    <ul><li>Seu e-mail, no serviço de login (Firebase Authentication, do Google).</li><li>Nome de capitão, rosto, lema, conquistas, visual do navio e do dado, temporadas e números de partidas. Outros jogadores veem isso.</li><li>Seus amigos e pedidos de amizade. Só você e a outra pessoa veem.</li><li>O endereço de notificação do aparelho, se você ligar os avisos. Ninguém vê, e some quando você desliga.</li><li>Torneios de que você participa.</li><li>Partidas, lances para o replay e recados de sala, por 30 dias depois da última jogada.</li><li>Denúncias, pedidos de revisão e registros de ações da administração. Ao analisar uma denúncia, a equipe pode ler a conversa daquela mesa.</li></ul>
     <h2>O que não fazemos</h2><p>Não mostramos seu e-mail a outros jogadores, não vendemos dados e não usamos anúncios.</p>
     <h2>Partida contra a IA</h2><p>Fica só no seu aparelho, com o replay e as conquistas dela.</p>
     <h2>Seus direitos</h2><p>Na página do perfil você corrige, baixa e apaga seus dados. Nos ajustes você apaga o que ficou no aparelho.</p>

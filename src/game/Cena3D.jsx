@@ -11,7 +11,7 @@ import {
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { mapa as dadosMapa } from './dados.js';
+import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
 import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
@@ -504,9 +504,9 @@ function criarCena(canvas, aoMata, aoCasa) {
     if (parada() || semDados) return 0;
     const [larg, alt] = [caixa.w + 2 * caixa.x, (caixa.h + 2 * caixa.y) / est]; // só a água do tabuleiro, sem a moldura
     const dentro = (x, z) => x > U * 0.7 && z > U * 0.7 && x < larg - U * 0.7 && z < alt - U * 0.7;
-    if (d.tipo === 'batalha') return dados.rolar([{ n: d.ataque[0], pele: 'sangue' }, { n: d.defesa[0], pele: 'obsidiana' }], { evitar: lugares(s, d.casa), dentro, embaixo: true, preso: vista.ligada, fica: 1.4 });
-    const pele = d.tipo === 'sorte' ? 'ouro' : 'perola';
-    return dados.rolar((d.dados || [d.dado]).map((n) => ({ n, pele })), { evitar: lugares(s), dentro, embaixo: d.tipo === 'sorte', deCima: eu != null && d.quem !== eu });
+    if (d.tipo === 'batalha') return dados.rolar([['atacar', d.quem, d.ataque], ['defender', d.rival, d.defesa]].map(([papel, id, [n]]) => ({ n, papel, pele: peleDe(s, id, papel) })), { evitar: lugares(s, d.casa), dentro, embaixo: true, preso: vista.ligada, fica: 1.4 });
+    const papel = d.tipo === 'sorte' ? 'sorte' : 'navegar';
+    return dados.rolar((d.dados || [d.dado]).map((n) => ({ n, papel, pele: peleDe(s, d.quem, papel) })), { evitar: lugares(s), dentro, embaixo: d.tipo === 'sorte', deCima: eu != null && d.quem !== eu });
   }
   const lugares = (s, alvo) => [
     ...s.navios.filter((n) => n.casa != null).map((n) => [...chao(n.casa), 1]), ...s.xs.map((c) => [...chao(c), 0.8]), ...(alvo == null ? [] : [[...chao(alvo), 1.4]]),
@@ -598,6 +598,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     tintas = cores;
     if (vista.ligada) vista.montar(s, emPe, caixa, prontas, cores);
     plantar();
+    if (!parada() && !semDados) dados.preparar(Object.keys(PAPEIS).flatMap((papel) => s.jogadores.map((j) => peleDe(s, j.id, papel))).filter((n, i, t) => t.indexOf(n) === i));
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');
 

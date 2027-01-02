@@ -110,6 +110,27 @@ BLENDER=blender bash scripts/modelos/gerados/tudo.sh brutos                     
 
 `reduzir.py` solda a malha, corta para 12 mil triângulos e copia a pintura para um UV novo. `armar.py` cria os ossos com as alturas de `juntas.json` (pescoço, quadril e joelho de cada figura), acha ombro e mão na própria malha, grava as animações de `scripts/modelos/personagens.py` e exporta as duas versões. O `.glb` bruto de cada personagem tem uns 4 MB e não fica no repositório. `tests/personagens.test.js` confere esqueleto, animações, textura, peso e altura.
 
+### Navios das figuras
+
+`public/modelos/navios` guarda os oito navios em 3D, gerados a partir das figuras (recortadas em `public/navios/NN_nome.webp`): `01_chalupa`, `02_escuna`, `03_brigue`, `04_fragata`, `05_galeao`, `06_fantasma`, `07_junco` e `08_couracado`. `NN_nome.glb.gz` tem pintura de 1024 px e até 600 KB; `NN_nome.leve.glb.gz`, para o mapa e o celular, tem 512 px e até 230 KB.
+
+A escala é a do `navio-mapa`: proa em +X, bombordo em +Y no Blender e linha d'água em 0. As melhorias são nós, e só aparece o de número igual ao que o navio tem:
+
+- `mastreacao_0/1/2` e `bandeira_0/1/2_0`: sem mastro comprado fica só a vela baixa; com um, o mastro grande inteiro; com dois, todos os mastros. As malhas são as mesmas nos três grupos.
+- `canhoes_1/2`: um ou dois canhões por bordo, no metal de cada navio. Os canhões pintados na figura viraram portinholas fechadas (`tampas`), para só contar o que foi comprado.
+- `dano_1/2`: rombos perto da linha d'água, longe dos canhões.
+- Pontos vazios para as cenas: `conves` e `tombadilho` (onde se pisa), `amurada_b/e` (por onde se pula), `boca_b1/b2/e1/e2` (de onde sai o tiro; `b` é bombordo e `e` é estibordo), `popa`, `bombordo` e `estibordo`.
+
+Materiais: `figura` (casco) e `velame` (mastros e velas) usam a mesma textura; `pintura` (friso) e `bandeira` recebem a cor do dono; `solido` traz cor por vértice.
+
+```bash
+python scripts/modelos/gerados/limpar.py figuras limpas                                                   # tira o branco entre as cordas
+python scripts/modelos/gerados/gerar.py limpas/05_galeao_tesouro.png bruto.glb hunyuan-mini textura 21     # o último número é a semente
+blender -b --factory-startup -P scripts/modelos/gerados/barco.py -- bruto.glb 05_galeao saida.glb 12000 1024   # versão leve: 6000 512
+```
+
+A figura só mostra um bordo, por isso `barco.py` espelha o casco desse lado para o outro. Os cortes de cada navio (borda do casco, mastro grande, portinholas, canhões) estão em `navios.json`, medidos na vista de lado do modelo bruto; ao gerar de novo, confira as medidas. `tests/navios.test.js` confere nós, peso, triângulos e textura.
+
 ### Vídeos das situações
 
 `public/videos` guarda um vídeo de 5 segundos por situação da partida, sem som, feito no Blender com os mesmos modelos da mesa. Cada `nome.mp4` tem um `nome.webp` com o último quadro: use como imagem final e no lugar do vídeo para quem pede menos movimento. O casco e as velas são de cor neutra, porque o jogador pode ter qualquer cor.

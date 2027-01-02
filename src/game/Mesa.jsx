@@ -4,7 +4,8 @@
  */
 import { Link } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CORES, CUSTOS, LIMITES, TESOUROS } from '../engine/data.js';
+import { CORES, TESOUROS } from '../engine/data.js';
+import { custosDe, limitesDe, NOME_PECA } from '../engine/regras.js';
 import {
   alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, interagem, jogador, maisAbundantes,
   chance, forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
@@ -265,18 +266,18 @@ const FaixaVez = ({ j, minha }) => (
 );
 
 /** Vidas, canhões e mastros de um navio, desenhados: o que falta fica em contorno. */
-const Ficha = ({ n, t = 20 }) => (
-  <span className="aparelho" role="img" aria-label={`${n.vidas} de 3 vidas, ${n.canhoes} de 2 canhões, ${n.mastros} de 2 mastros`}>
+const Ficha = ({ s, n, t = 20, l = limitesDe(s) }) => (
+  <span className="aparelho" role="img" aria-label={`${n.vidas} de ${l.vidas} vidas, ${n.canhoes} de ${l.canhoes} canhões, ${n.mastros} de ${l.mastros} mastros`}>
     {[['vida', 'vidas'], ['canhao', 'canhoes'], ['mastro', 'mastros']].map(([icone, campo]) => (
-      <span key={icone}>{Array.from({ length: LIMITES[campo] }, (_, i) => <span key={i} className={i < n[campo] ? '' : 'vago'}><Icone nome={icone} t={t} /></span>)}</span>
+      <span key={icone}>{Array.from({ length: l[campo] }, (_, i) => <span key={i} className={i < n[campo] ? '' : 'vago'}><Icone nome={icone} t={t} /></span>)}</span>
     ))}
   </span>
 );
 
 /** Custo de uma peça, com o que falta na mão em destaque. */
-const Preco = ({ item, mao }) => (
-  <span className="custo">{Object.keys(ZERO).filter((r) => CUSTOS[item][r]).map((r) => (
-    <span key={r} className={mao[r] < CUSTOS[item][r] ? 'falta' : ''}><b>{CUSTOS[item][r]}</b><Icone nome={r} t={16} /><span className="sr">{NOME_RECURSO[r]}</span></span>
+const Preco = ({ s, item, mao, c = custosDe(s)[item] }) => (
+  <span className="custo">{Object.keys(ZERO).filter((r) => c[r]).map((r) => (
+    <span key={r} className={mao[r] < c[r] ? 'falta' : ''}><b>{c[r]}</b><Icone nome={r} t={16} /><span className="sr">{NOME_RECURSO[r]}</span></span>
   ))}</span>
 );
 
@@ -398,14 +399,15 @@ function useNoticia(s, eu, mao) {
   return [noticia, () => setNoticia('')];
 }
 
-/** O que cada peça faz: aparece no toque em um botão apagado do estaleiro. */
-const EFEITO = {
-  navio: 'Navio: vale 1 ponto e nasce com 3 vidas em um porto seu ou ao lado de outro navio seu. Até 3 navios.',
-  canhao: 'Canhão: soma 1 ao dado deste navio no ataque e na defesa. Até 2 por navio.',
-  mastro: 'Mastro: este navio anda 1 casa a mais por turno. Até 2 por navio.',
-  vida: 'Vida: recupera 1 vida perdida. O máximo é 3.',
+const plural = (n, um, varios = `${um}s`) => `${n} ${n === 1 ? um : varios}`;
+/** O que cada peça faz, com os limites desta partida: aparece no toque em um botão apagado do estaleiro. */
+const efeitos = (s, l = limitesDe(s)) => ({
+  navio: `Navio: vale 1 ponto e nasce com ${plural(l.vidas, 'vida')} em um porto seu ou ao lado de outro navio seu. Até ${plural(l.navios, 'navio')}.`,
+  canhao: `Canhão: soma 1 ao dado deste navio no ataque e na defesa. Até ${l.canhoes} por navio.`,
+  mastro: `Mastro: este navio anda 1 casa a mais por turno. Até ${l.mastros} por navio.`,
+  vida: `Vida: recupera 1 vida perdida. O máximo é ${l.vidas}.`,
   enterrar: 'Enterrar: 5 Ouro viram 1 ponto que ninguém tira de você.',
-};
+});
 /** A legenda do mapa, na Ajuda: cada frase com o mesmo desenho do tabuleiro. */
 const NO_MAPA = [
   ['Caveiras: a defesa da ilha. Cada caveira soma 1 ao dado dela. Ilha com mais caveiras não rende mais cartas.', <><rect x="-14" y="-8" width="28" height="16" rx="8" fill="#7a1f18" stroke="#ffe7a6" strokeWidth="1.500" /><Caveira x={-5} y={0} /><Caveira x={5} y={0} /></>],
@@ -419,17 +421,16 @@ const NO_MAPA = [
 const VULCAO = ['Vulcão: vale 2 pontos. Quando sai 6 no dado, navio encostado perde 1 vida.', <><path d="M-15 13l9-20H6l9 20z" fill="#6b4a3c" stroke="#2b1a14" strokeWidth="1.800" /><path d="M-6-7H6L4 1 0-3l-3 5z" fill="#ffb13d" /></>];
 /** Linha da Ajuda: o desenho à esquerda e "Nome: explicação" à direita. */
 const Verbete = ({ texto, children }) => <li>{children}<span><b>{texto.split(':')[0]}:</b>{texto.slice(texto.indexOf(':') + 1)}</span></li>;
-const NOME_PECA = { navio: 'Navio', canhao: 'Canhão', mastro: 'Mastro', vida: 'Vida' };
 const DE_ONDE = 'Ouro vem da coleta, dos tesouros, de trocas e do banco da Ilha Mercante.';
 /** "a, b, c" vira "a, b e c". */
 const listar = (t) => t.replace(/, ([^,]*)$/, ' e $1');
 /** Quanto falta na mão para pagar a peça: "Falta 2 Madeira e 1 Ouro." */
-const falta = (mao, item) => {
-  const f = Object.fromEntries(Object.keys(ZERO).map((r) => [r, Math.max(0, (CUSTOS[item][r] || 0) - mao[r])]));
+const falta = (s, mao, item) => {
+  const f = Object.fromEntries(Object.keys(ZERO).map((r) => [r, Math.max(0, (custosDe(s)[item][r] || 0) - mao[r])]));
   return `Falta ${listar(textoCartas(f))}.${f.ouro ? ` ${DE_ONDE}` : ''}`;
 };
-/** Para que serve cada recurso, tirado de CUSTOS para não envelhecer. */
-const paraQue = (r) => `${NOME_RECURSO[r]}: paga ${listar(Object.keys(NOME_PECA).filter((i) => CUSTOS[i][r]).map((i) => `${NOME_PECA[i]} (${CUSTOS[i][r]})`).join(', '))}. ${
+/** Para que serve cada recurso, pelos preços desta partida. */
+const paraQue = (s, r, c = custosDe(s)) => `${NOME_RECURSO[r]}: paga ${listar(Object.keys(NOME_PECA).filter((i) => c[i][r]).map((i) => `${NOME_PECA[i]} (${c[i][r]})`).join(', ')) || 'nenhuma peça'}. ${
   r === 'ouro' ? 'Com 5 Ouro você enterra 1 ponto. Vem da coleta, dos tesouros, de trocas e do banco.' : 'Vem da coleta, 1 carta sorteada por ilha sua a cada turno.'}`;
 
 // ------------------------------------------------------------ janelas
@@ -578,7 +579,7 @@ function Resposta({ s, eu, agir }) {
   if (p.tipo === 'tiro') {
     return (
       <Janela titulo="Qual navio leva a bala perdida?"><div className="rivais-mesa">
-        {p.opcoes.map((id) => { const n = s.navios.find((x) => x.id === id); return <Capitao key={id} j={jogador(s, n.dono)} onClick={() => r({ navio: id })}><small>Navio em {coord(s, n.casa)}</small><Ficha n={n} t={17} /></Capitao>; })}
+        {p.opcoes.map((id) => { const n = s.navios.find((x) => x.id === id); return <Capitao key={id} j={jogador(s, n.dono)} onClick={() => r({ navio: id })}><small>Navio em {coord(s, n.casa)}</small><Ficha s={s} n={n} t={17} /></Capitao>; })}
       </div></Janela>
     );
   }
@@ -642,9 +643,9 @@ function Naufrago({ s, eu, agir, apagado, negociaCom, setJanela }) {
   const resgatar = (a) => agir({ tipo: 'resgatar', ...a });
   const ponto = { como: 'ponto', titulo: 'Devolver 1 Ponto de Saque?', texto: 'O navio novo vale 1 ponto, então seu placar não muda.', sim: 'Devolver' };
   return (
-    <><p className="dica"><b>{dados ? `Saíram ${dados[0]} e ${dados[1]}: não deu dupla.` : 'Não deu dupla.'}</b> Para voltar ao mar agora com um navio novo, de 3 vidas e sem peças, escolha uma forma de pagar. Ou encerre o turno e tente a dupla na próxima vez.</p>
+    <><p className="dica"><b>{dados ? `Saíram ${dados[0]} e ${dados[1]}: não deu dupla.` : 'Não deu dupla.'}</b> Para voltar ao mar agora com um navio novo, de {plural(limitesDe(s).vidas, 'vida')} e sem peças, escolha uma forma de pagar. Ou encerre o turno e tente a dupla na próxima vez.</p>
       <div className="fileira saidas">
-        <button type="button" {...apagado(!podePagar(eu.mao, 'navio') && `Pagar o navio: ${falta(eu.mao, 'navio').replace('F', 'f')}`, () => resgatar({ como: 'custo' }))}>Pagar o navio <Custo c={CUSTOS.navio} /></button>
+        <button type="button" {...apagado(!podePagar(s, eu.mao, 'navio') && `Pagar o navio: ${falta(s, eu.mao, 'navio').replace('F', 'f')}`, () => resgatar({ como: 'custo' }))}>Pagar o navio <Custo c={custosDe(s).navio} /></button>
         <button type="button" {...apagado(eu.mao.ouro < 5 && `Pagar em ouro: você tem ${eu.mao.ouro} de 5 Ouro.`, () => resgatar({ como: 'ouro' }))}>Pagar em ouro <Custo c={{ ouro: 5 }} /></button>
         <button type="button" {...apagado(!eu.saque && 'Você não tem Carta de Ponto de Saque.', () => setConfirma(ponto))}>Devolver 1 Ponto de Saque <Icone nome="saque" t={18} /></button>
         {minhas.map((i) => (
@@ -657,7 +658,7 @@ function Naufrago({ s, eu, agir, apagado, negociaCom, setJanela }) {
         )}
         {negociaCom && <button type="button" onClick={() => setJanela({ tipo: 'troca' })}>Negociar</button>}
         {podeBanco(s, eu.id) && <button type="button" onClick={() => setJanela({ tipo: 'banco' })}>Trocar 2 por 1</button>}
-        {podePagar(eu.mao, 'enterrar') && <button type="button" onClick={() => agir({ tipo: 'enterrar' })}>Enterrar <Custo c={CUSTOS.enterrar} /></button>}
+        {podePagar(s, eu.mao, 'enterrar') && <button type="button" onClick={() => agir({ tipo: 'enterrar' })}>Enterrar <Custo c={custosDe(s).enterrar} /></button>}
       </div></>
   );
 }
@@ -818,16 +819,17 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   }, [meuTurno, acont?.seq]);
   /** Botão que não vale continua focável: o toque (ou Enter) abre o balão com o motivo. */
   const apagado = (motivo, fazer) => (motivo ? { 'aria-disabled': true, onClick: (e) => explicar(e, motivo) } : { onClick: fazer });
+  const limites = limitesDe(s);
   const peca = (item, campo, rotulo) => {
-    const cheio = navio && navio[campo] >= LIMITES[campo];
-    const motivo = cheio ? (campo === 'vidas' ? 'Este navio está inteiro.' : 'Este navio já tem os 2.') : !podePagar(eu.mao, item) && falta(eu.mao, item);
+    const cheio = navio && navio[campo] >= limites[campo];
+    const motivo = cheio ? (campo === 'vidas' ? 'Este navio está inteiro.' : `Este navio já tem ${limites[campo] ? `${limites[campo]} de ${limites[campo]}` : 'tudo: esta partida não usa essa peça'}.`) : !podePagar(s, eu.mao, item) && falta(s, eu.mao, item);
     return (
-      <button type="button" {...apagado(motivo && `${EFEITO[item]} ${motivo}`, () => agir({ tipo: 'construir', item, navio: navio?.id }))}>
-        <Icone nome={item} t={28} /><span>{rotulo}</span>{cheio ? <small>{campo === 'vidas' ? 'inteiro' : '2 de 2'}</small> : <Preco item={item} mao={eu.mao} />}
+      <button type="button" {...apagado(motivo && `${efeitos(s)[item]} ${motivo}`, () => agir({ tipo: 'construir', item, navio: navio?.id }))}>
+        <Icone nome={item} t={28} /><span>{rotulo}</span>{cheio ? <small>{campo === 'vidas' ? 'inteiro' : `${limites[campo]} de ${limites[campo]}`}</small> : <Preco s={s} item={item} mao={eu.mao} />}
       </button>
     );
   };
-  const semNavio = !meuTurno ? '' : frota.length >= LIMITES.navios ? 'Você já tem 3 navios.' : !podePagar(eu.mao, 'navio') ? falta(eu.mao, 'navio')
+  const semNavio = !meuTurno ? '' : frota.length >= limites.navios ? `Você já tem ${plural(limites.navios, 'navio')}.` : !podePagar(s, eu.mao, 'navio') ? falta(s, eu.mao, 'navio')
     : !casasParaNavio(s, euId).length && 'Não há porto seu livre nem casa livre ao lado de um navio seu.';
   /** Por que o navio selecionado não tem o que atacar, com as mesmas condições de `alvosDe` no motor. */
   const semAlvo = () => {
@@ -935,7 +937,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         {/* Só este miolo rola: o botão principal fica embaixo, fora dele, e não cobre nada. */}
         <div className="rola">
         {!assistindo && <div className="mao" role="group" aria-label={`Suas cartas (${totalCartas(eu.mao)})`}>
-          {Object.keys(ZERO).map((r) => <button key={r} type="button" className="limpo" data-monte={r} aria-label={`${eu.mao[r]} ${NOME_RECURSO[r]}`} onClick={(e) => explicar(e, paraQue(r))}><CartaRecurso tipo={r} qtd={naMao[r]} /></button>)}
+          {Object.keys(ZERO).map((r) => <button key={r} type="button" className="limpo" data-monte={r} aria-label={`${eu.mao[r]} ${NOME_RECURSO[r]}`} onClick={(e) => explicar(e, paraQue(s, r))}><CartaRecurso tipo={r} qtd={naMao[r]} /></button>)}
           <button type="button" className="limpo" data-monte="saque" aria-label={`${eu.saque} ${eu.saque === 1 ? 'Carta' : 'Cartas'} de Ponto de Saque`} onClick={(e) => (eu.saque ? setAba('saque') : explicar(e, SEM_SAQUE))}>
             <span className={`c-recurso saque ${eu.saque ? '' : 'zero'} ${eu.saque > 1 ? 'duas' : ''} ${eu.saque > 2 ? 'tres' : ''}`}><Icone nome="saque" t={44} /><b>{eu.saque}</b><small>Ponto</small></span></button>
           <span className="molde" hidden><Verso tipo="recurso" /></span>
@@ -952,9 +954,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
           <>
             {frota.length > 1 ? (
               <div className="frota" role="radiogroup" aria-label="Navio selecionado">
-                {frota.map((n, i) => <button key={n.id} type="button" role="radio" aria-checked={navio?.id === n.id} onClick={() => setSel(n.id)}><span>Navio {i + 1} <small>{coord(s, n.casa)}</small></span><Ficha n={n} t={frota.length > 2 ? 14 : 18} /></button>)}
+                {frota.map((n, i) => <button key={n.id} type="button" role="radio" aria-checked={navio?.id === n.id} onClick={() => setSel(n.id)}><span>Navio {i + 1} <small>{coord(s, n.casa)}</small></span><Ficha s={s} n={n} t={frota.length > 2 ? 14 : 18} /></button>)}
               </div>
-            ) : navio && <p className="ficha-navio">Navio em {coord(s, navio.casa)} <Ficha n={navio} t={22} /></p>}
+            ) : navio && <p className="ficha-navio">Navio em {coord(s, navio.casa)} <Ficha s={s} n={navio} t={22} /></p>}
             {/* As quatro ações ficam sempre à vista: a que não vale fica apagada e o toque diz o motivo. */}
             <div className="fileira agora">
               {alvos.map((a) => { const i = alvoInfo(s, navio.id, a); return <button key={JSON.stringify(a)} type="button" className="perigo" aria-label={`Atacar ${i.nome}: ${pct(i.p)} é a sua chance de vencer`} title="Sua chance de vencer" onClick={() => setJanela({ tipo: 'ataque', alvo: a })}><Traco nome="sabres" /><span>Atacar {pct(i.p)}</span><small>{i.nome}</small></button>; })}
@@ -965,10 +967,10 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
               <button type="button" {...apagado(!banco && (antesDoDado || 'O banco troca 2 cartas suas por 1 à sua escolha. Só funciona com o navio no porto de uma Ilha Mercante, a ilha do barril e da tenda.'), () => setJanela({ tipo: 'banco' }))}><Icone nome="ouro" t={24} /><span>{banco ? 'Trocar' : 'Banco'} <span className="junto">2 por 1</span></span></button>
             </div>
             <div className="estaleiro">
-              <button type="button" aria-pressed={modo === 'navio'} {...apagado(semNavio && `${EFEITO.navio} ${semNavio}`, () => setModo(modo ? null : 'navio'))}>
-                <Icone nome="navio" t={28} /><span>{modo === 'navio' ? 'Cancelar' : 'Navio'}</span>{frota.length >= LIMITES.navios ? <small>3 de 3</small> : <Preco item="navio" mao={eu.mao} />}</button>
+              <button type="button" aria-pressed={modo === 'navio'} {...apagado(semNavio && `${efeitos(s).navio} ${semNavio}`, () => setModo(modo ? null : 'navio'))}>
+                <Icone nome="navio" t={28} /><span>{modo === 'navio' ? 'Cancelar' : 'Navio'}</span>{frota.length >= limites.navios ? <small>{limites.navios} de {limites.navios}</small> : <Preco s={s} item="navio" mao={eu.mao} />}</button>
               {peca('canhao', 'canhoes', 'Canhão')}{peca('mastro', 'mastros', 'Mastro')}{peca('vida', 'vidas', 'Vida')}
-              <button type="button" {...apagado(!podePagar(eu.mao, 'enterrar') && `${EFEITO.enterrar} Você tem ${eu.mao.ouro} de 5 Ouro. ${DE_ONDE}`, () => agir({ tipo: 'enterrar' }))}><Icone nome="saque" t={28} /><span>Enterrar</span><Preco item="enterrar" mao={eu.mao} /></button>
+              <button type="button" {...apagado(!podePagar(s, eu.mao, 'enterrar') && `${efeitos(s).enterrar} Você tem ${eu.mao.ouro} de 5 Ouro. ${DE_ONDE}`, () => agir({ tipo: 'enterrar' }))}><Icone nome="saque" t={28} /><span>Enterrar</span><Preco s={s} item="enterrar" mao={eu.mao} /></button>
             </div>
           </>
         )}
@@ -1018,9 +1020,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             <h3>O que é cada coisa no mapa</h3>
             <ul className="legendas mar">{[...NO_MAPA, ...(s.vulcao != null ? [VULCAO] : [])].map(([x, desenho]) => <Verbete key={x} texto={x}><svg viewBox="-20 -20 40 40" aria-hidden="true">{desenho}</svg></Verbete>)}</ul>
             <h3>Peças</h3>
-            <ul className="legendas">{Object.entries(EFEITO).map(([k, x]) => <Verbete key={k} texto={x}><Icone nome={k === 'enterrar' ? 'saque' : k} t={40} /></Verbete>)}</ul>
+            <ul className="legendas">{Object.entries(efeitos(s)).map(([k, x]) => <Verbete key={k} texto={x}><Icone nome={k === 'enterrar' ? 'saque' : k} t={40} /></Verbete>)}</ul>
             {guardada && !s.fim && <p><Link to="/tutorial">Aprender jogando (tutorial)</Link>. Sua partida fica guardada em Continuar partida até você começar outra.</p>}
-            <details><summary>Regras completas</summary><Regras embutida /></details>
+            <details><summary>Regras completas</summary><Regras embutida regras={s.regras} /></details>
           </div>
         </Janela>
       )}

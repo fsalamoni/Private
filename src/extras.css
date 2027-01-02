@@ -55,3 +55,10 @@
 .tamanhos [aria-checked=true] { border-color: var(--ouro); box-shadow: 0 0 0 2px var(--ouro); } .tamanhos [aria-checked=true] svg { color: var(--ouro); }
 /* sorteio de nome pirata */
 .com-dado { display: flex; gap: 6px; min-width: 0; } .com-dado input { flex: 1; min-width: 0; } .com-dado button { flex: none; padding: 0 10px; min-width: 44px; }
+
+/* painel do admin: regras em teste */
+.regras-admin .precos { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.regras-admin .precos li { padding: 10px 12px; border: 1px solid var(--contorno); border-radius: 6px; } .regras-admin .precos b, .regras-admin .precos label > span:not(.sr) { display: flex; align-items: center; gap: 8px; }
+.regras-admin .precos li > span { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; } .regras-admin .precos label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.regras-admin .precos select { width: 100%; min-width: 0; min-height: 44px; padding-inline: 6px; } .regras-admin .limites label { justify-content: space-between; } .regras-admin .limites select { width: 72px; flex: none; }
+.regras-admin .precos li > span label { flex-direction: column; } .regras-admin .precos svg, .regras-admin .precos img { flex: none; } .regras-admin .valendo { margin-bottom: 20px; }

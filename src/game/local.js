@@ -12,8 +12,11 @@ const CHAVE = 'mare:partida:v1';
 let naMemoria = null; // sem localStorage (janela anônima, por exemplo) a partida vive só aqui
 const guardar = (s) => { naMemoria = s.fim ? null : s; try { if (!s.fim) localStorage.setItem(CHAVE, JSON.stringify(s)); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: joga sem salvar */ } };
 export const partidaSalva = () => { try { return naMemoria || JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } };
-/** `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca. */
-export function comecar(config, capitulo = null) { const s = novaPartida(config); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); medir('partida'); estreou(); return s; }
+/**
+ * `capitulo` marca a partida como um capítulo da campanha; partida comum apaga a marca.
+ * Valem as regras que o admin deixou, a não ser que a partida traga as suas (a de teste do painel).
+ */
+export function comecar(config, capitulo = null) { const s = novaPartida({ ...config, regras: config.regras ?? lembrado('regras') }); lembrar('config', config); lembrar('capitulo', capitulo); guardar(s); iniciarFita(s); medir('partida'); estreou(); return s; }
 export const capituloEmJogo = () => lembrado('capitulo') ?? null;
 /** Passa a jogar um estado pronto, como o que sobra do tutorial. */
 export function adotar(s, config) { lembrar('config', config); lembrar('capitulo', null); guardar(s); iniciarFita(s); medir('partida'); estreou(); }
@@ -35,9 +38,14 @@ export const IAS = ['Bento Sem-Dente', 'Zefa Navalha', 'Tonho Maresia', 'Rosa P�
 /** Um toque e a partida começa: repete a última mesa contra a IA ou abre uma fácil, com três rivais. */
 export function jogarJa(perfil) {
   const ultima = lembrado('config');
-  if (capituloEmJogo() == null && ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(deNovo(ultima));
+  if (capituloEmJogo() == null && ultima?.jogadores?.filter((j) => !j.ia).length === 1) return comecar(deNovo({ ...ultima, regras: undefined })); // partida de teste do painel não vira a regra de quem só quer jogar
+  return comecar(mesaRapida(perfil, 1));
+}
+/** Partida de teste do painel, com as regras que o admin está experimentando. Não vira a regra de ninguém. */
+export const jogarTeste = (perfil, regras) => comecar({ ...mesaRapida(perfil, 2), regras });
+function mesaRapida(perfil, nivel) {
   const eu = { id: 'j0', nome: perfil?.nome || 'Você', avatar: perfil?.avatar ?? rostoLocal(), visual: visualLocal(), cor: CORES[0].id, ia: false };
-  return comecar({ modo: 'livre', meta: 10, minutos: 0, jogadores: cadaUmSeuNavio([eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: (eu.avatar + i + 1) % 16, cor: CORES[i + 1].id, ia: true, nivel: 1 }))]) });
+  return { modo: 'livre', meta: 10, minutos: 0, jogadores: cadaUmSeuNavio([eu, ...IAS.slice(0, 3).map((nome, i) => ({ id: `j${i + 1}`, nome, avatar: (eu.avatar + i + 1) % 16, cor: CORES[i + 1].id, ia: true, nivel }))]) };
 }
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).

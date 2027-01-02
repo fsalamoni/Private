@@ -3,12 +3,13 @@
  * Recebem só a `visao` do próprio jogador: a IA não espia a mão de ninguém.
  * nivel 1 = Grumete, 2 = Contramestre, 3 = Capitão.
  */
-import { CUSTOS, LIMITES, RECURSOS } from './data.js';
+import { RECURSOS } from './data.js';
 import {
   alcance, alvosDe, aliados, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, emTratado, ilhasDe, jogador,
   maisAbundantes, movimentosDe, naTempestade, naviosDe, podeBanco, podeNegociar, podePagar, pontosDoLado, tesourosDe,
   totalCartas, vizinhas,
 } from './engine.js';
+import { custosDe, limitesDe } from './regras.js';
 
 const VALOR = { madeira: 1, ferro: 1.1, rum: 0.9, ouro: 1.35 };
 const valor = (c) => RECURSOS.reduce((t, r) => t + (c[r] || 0) * VALOR[r], 0);
@@ -23,48 +24,48 @@ const missaoDe = (eu) => (eu.nivel > 1 ? eu.missao?.id : null);
 /** Próxima compra que faz sentido guardar cartas para fazer. */
 function objetivo(v, eu) {
   const frota = naviosDe(v, eu.id);
-  if (frota.length < LIMITES.navios) return 'navio';
-  if (frota.some((n) => !n.canhoes)) return 'canhao';
+  if (frota.length < limitesDe(v).navios) return 'navio';
+  if (limitesDe(v).canhoes && frota.some((n) => !n.canhoes)) return 'canhao';
   return 'enterrar';
 }
 
 function comprar(v, eu) {
   const frota = naviosDe(v, eu.id);
   const falta = v.meta - pontosDoLado(v, eu.id);
-  if (podePagar(eu.mao, 'enterrar') && (falta <= 1 || frota.length >= 3 || eu.mao.ouro >= 7)) return { tipo: 'enterrar' };
-  if (frota.length < LIMITES.navios && podePagar(eu.mao, 'navio')) {
+  if (podePagar(v, eu.mao, 'enterrar') && (falta <= 1 || frota.length >= 3 || eu.mao.ouro >= 7)) return { tipo: 'enterrar' };
+  if (frota.length < limitesDe(v).navios && podePagar(v, eu.mao, 'navio')) {
     const casas = casasParaNavio(v, eu.id);
     const casa = casas.find((c) => !naTempestade(v, c)) ?? casas[0];
     if (casa != null) return { tipo: 'construir', item: 'navio', casa };
   }
   if (eu.nivel === 1 && v.rodada % 2) return null; // o Grumete esquece de gastar
-  const guardando = frota.length < LIMITES.navios && totalCartas(eu.mao) < 6 && eu.nivel === 2;
+  const guardando = frota.length < limitesDe(v).navios && totalCartas(eu.mao) < 6 && eu.nivel === 2;
   const ferido = frota.find((n) => n.vidas === 1);
-  if (ferido && podePagar(eu.mao, 'vida')) return { tipo: 'construir', item: 'vida', navio: ferido.id };
+  if (ferido && limitesDe(v).vidas > 1 && podePagar(v, eu.mao, 'vida')) return { tipo: 'construir', item: 'vida', navio: ferido.id };
   if (guardando) return null;
   if (missaoDe(eu) === 'armada') { // concentra as peças no navio mais equipado
     const nau = melhor(frota, (n) => n.canhoes + n.mastros);
-    const item = nau && ['canhao', 'mastro'].find((x) => nau[x === 'canhao' ? 'canhoes' : 'mastros'] < 2 && podePagar(eu.mao, x));
+    const item = nau && ['canhao', 'mastro'].find((x) => nau[x === 'canhao' ? 'canhoes' : 'mastros'] < limitesDe(v)[x === 'canhao' ? 'canhoes' : 'mastros'] && podePagar(v, eu.mao, x));
     if (item) return { tipo: 'construir', item, navio: nau.id };
   }
-  const semCanhao = melhor(frota.filter((n) => n.canhoes < LIMITES.canhoes), (n) => n.vidas * 2 - n.canhoes);
-  if (semCanhao && podePagar(eu.mao, 'canhao')) return { tipo: 'construir', item: 'canhao', navio: semCanhao.id };
-  const semMastro = melhor(frota.filter((n) => n.mastros < (eu.nivel === 3 ? 2 : 1)), (n) => n.canhoes - n.mastros);
-  if (semMastro && podePagar(eu.mao, 'mastro')) return { tipo: 'construir', item: 'mastro', navio: semMastro.id };
+  const semCanhao = melhor(frota.filter((n) => n.canhoes < limitesDe(v).canhoes), (n) => n.vidas * 2 - n.canhoes);
+  if (semCanhao && podePagar(v, eu.mao, 'canhao')) return { tipo: 'construir', item: 'canhao', navio: semCanhao.id };
+  const semMastro = melhor(frota.filter((n) => n.mastros < Math.min(limitesDe(v).mastros, eu.nivel === 3 ? 2 : 1)), (n) => n.canhoes - n.mastros);
+  if (semMastro && podePagar(v, eu.mao, 'mastro')) return { tipo: 'construir', item: 'mastro', navio: semMastro.id };
   return null;
 }
 
 /** Quanto vale atacar: ganho provável menos o risco de perder vida ou navio. */
-function valorAtaque(v, n, alvo, nivel, missao) {
+function valorAtaque(v, n, alvo, nivel, missao, casa) {
   const risco = nivel === 1 ? 0.1 : n.vidas === 1 ? 1.7 : 0.3;
   if (alvo.navio != null) {
     const o = v.navios.find((x) => x.id === alvo.navio);
-    const p = chanceDe(v, n, alvo);
+    const p = chanceDe(v, n, alvo, casa);
     const lider = pontosDoLado(v, o.dono) >= v.meta - 2 ? 0.5 : 0;
     return p * ((o.vidas === 1 ? 1.8 + (missao === 'terror' ? 0.8 : 0) : 0.45) + lider) - (1 - p) * risco;
   }
   const i = v.ilhas[alvo.ilha];
-  const p = chanceDe(v, n, alvo);
+  const p = chanceDe(v, n, alvo, casa);
   const bonus = (missao === 'fortaleza' && i.caveiras > 1) || (missao === 'imperio' && ilhasDe(v, n.dono).length === 2) ? 0.8 : 0;
   return p * ((i.dono ? 1.7 : 1.4) * (v.vulcao === i.id ? 1.6 : 1) + bonus) - (1 - p) * risco; // o Vulcão vale 2 pontos
 }
@@ -75,8 +76,7 @@ function tarefas(v, eu, n) {
   const livre = (c) => c === n.casa || !v.navios.some((x) => x.casa === c);
   for (const i of v.ilhas) {
     if (i.tipo === 'recurso' && v.evento?.id !== 'patrulha' && !(i.dono && (aliados(v, i.dono, eu.id) || emTratado(v, i.dono))) && !n.atacou.includes(`i${i.id}`)) {
-      const nota = valorAtaque(v, n, { ilha: i.id }, eu.nivel, missao);
-      for (const casa of i.portos) if (livre(casa)) out.push({ casa, nota, acao: { tipo: 'atacar', navio: n.id, alvo: { ilha: i.id } } });
+      for (const casa of i.portos) if (livre(casa)) out.push({ casa, nota: valorAtaque(v, n, { ilha: i.id }, eu.nivel, missao, casa), acao: { tipo: 'atacar', navio: n.id, alvo: { ilha: i.id } } });
     }
     if (i.tipo === 'mercante' && totalCartas(eu.mao) >= 6) {
       for (const casa of i.portos) if (livre(casa) && casa !== n.casa) out.push({ casa, nota: 0.55 });
@@ -84,9 +84,8 @@ function tarefas(v, eu, n) {
   }
   for (const o of v.navios) {
     if (aliados(v, o.dono, eu.id) || emTratado(v, o.dono) || n.atacou.includes(`n${o.id}`)) continue;
-    const nota = valorAtaque(v, n, { navio: o.id }, eu.nivel, missao);
     for (const casa of vizinhas(v, o.casa)) {
-      if (v.casas[casa] < 0 && livre(casa)) out.push({ casa, nota, acao: { tipo: 'atacar', navio: n.id, alvo: { navio: o.id } } });
+      if (v.casas[casa] < 0 && livre(casa)) out.push({ casa, nota: valorAtaque(v, n, { navio: o.id }, eu.nivel, missao, casa), acao: { tipo: 'atacar', navio: n.id, alvo: { navio: o.id } } });
     }
   }
   v.xs.forEach((x, k) => {
@@ -122,17 +121,17 @@ function agir(v, eu) {
   return { tipo: 'mover', navio: escolha.n.id, caminho: caminho(escolha.mapa, escolha.casa).slice(0, escolha.mov) };
 }
 
-function falta(eu, item) {
-  return RECURSOS.filter((r) => (eu.mao[r] || 0) < (CUSTOS[item][r] || 0));
+function falta(v, eu, item) {
+  return RECURSOS.filter((r) => (eu.mao[r] || 0) < (custosDe(v)[item][r] || 0));
 }
-function sobra(eu, item) {
-  return Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, eu.mao[r] - (CUSTOS[item][r] || 0))]));
+function sobra(v, eu, item) {
+  return Object.fromEntries(RECURSOS.map((r) => [r, Math.max(0, eu.mao[r] - (custosDe(v)[item][r] || 0))]));
 }
 
 function negociar(v, eu) {
   const item = objetivo(v, eu);
-  const quer = falta(eu, item);
-  const extra = sobra(eu, item);
+  const quer = falta(v, eu, item);
+  const extra = sobra(v, eu, item);
   if (!quer.length && missaoDe(eu) === 'feirante' && podeBanco(v, eu.id) && totalCartas(eu.mao) >= 5) {
     const pouco = RECURSOS.filter((r) => v.banco[r] > 0).sort((a, b) => eu.mao[a] - eu.mao[b])[0];
     const da = maisAbundantes(eu.mao, 2);
@@ -152,7 +151,7 @@ function negociar(v, eu) {
 function responder(v, eu, rand) {
   const p = v.pendente;
   const r = (x) => ({ tipo: 'responder', ...x });
-  if (p.tipo === 'auxilio') return r({ recurso: RECURSOS.find((x) => falta(eu, 'navio').includes(x) && v.banco[x]) || RECURSOS.find((x) => v.banco[x]) });
+  if (p.tipo === 'auxilio') return r({ recurso: RECURSOS.find((x) => falta(v, eu, 'navio').includes(x) && v.banco[x]) || RECURSOS.find((x) => v.banco[x]) });
   if (p.tipo === 'roubar') return r({ rival: melhor(p.opcoes, (id) => cartasDe(jogador(v, id)) + pontosDoLado(v, id) / 2) });
   if (p.tipo === 'tiro') {
     return r({ navio: melhor(p.opcoes, (id) => { const n = v.navios.find((x) => x.id === id); return pontosDoLado(v, n.dono) - n.vidas * 3; }) });
@@ -164,7 +163,7 @@ function responder(v, eu, rand) {
     if (p.ameaca) return r({ aceita: totalCartas(p.quer) - totalCartas(p.da) <= 2 && naviosDe(v, eu.id).some((n) => n.vidas === 1) });
     if (!aliados(v, p.de, eu.id) && outro >= v.meta - 1 && eu.nivel > 1) return r({ aceita: false });
     const item = objetivo(v, eu);
-    const util = RECURSOS.reduce((t, x) => t + Math.min(p.da[x], Math.max(0, (CUSTOS[item][x] || 0) - eu.mao[x])) * 0.5, 0);
+    const util = RECURSOS.reduce((t, x) => t + Math.min(p.da[x], Math.max(0, (custosDe(v)[item][x] || 0) - eu.mao[x])) * 0.5, 0);
     return r({ aceita: valor(p.da) + util >= valor(p.quer) * (eu.nivel === 3 ? 1.1 : 1) });
   }
   // Suborno
@@ -192,7 +191,7 @@ export function decidir(v, id, rand = Math.random) {
   }
   if (v.fase === 'naufrago') {
     if (!v.turno.tentou) return { tipo: 'tentarSorte' };
-    if (podePagar(eu.mao, 'navio')) return { tipo: 'resgatar', como: 'custo' };
+    if (podePagar(v, eu.mao, 'navio')) return { tipo: 'resgatar', como: 'custo' };
     if (eu.mao.ouro >= 5) return { tipo: 'resgatar', como: 'ouro' };
     if (eu.saque) return { tipo: 'resgatar', como: 'ponto' };
     const ilhas = ilhasDe(v, id);

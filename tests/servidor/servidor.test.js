@@ -45,6 +45,20 @@ test('perfil: cada um só mexe no próprio, e não nas vitórias nem na situaç�
   await nega(getDoc(doc(fora, 'perfis/ana')), 'visitante não lê perfil');
 });
 
+test('progresso guardado: só a própria pessoa lê e grava, e no formato certo', async () => {
+  const jogo = { campanha: 3, feitos: { a1: { partidas: 2 } }, mapas: [{ id: 'm', nome: 'Baía', linhas: ['..', '..'], clima: 'classico', em: 5, criado: 5 }], ajustes: { texto: 'grande', em: 9 } };
+  const ref = (d, uid = 'ana') => doc(d, `perfis/${uid}/guardado/jogo`);
+  await setDoc(ref(ana), jogo);
+  assert.deepEqual((await getDoc(ref(ana))).data(), jogo);
+  await nega(getDoc(ref(bia)), 'outra pessoa não lê');
+  await nega(setDoc(ref(bia), jogo), 'outra pessoa não grava');
+  await nega(getDoc(ref(fora)));
+  await nega(setDoc(ref(ana), { ...jogo, campanha: 'oito' }));
+  await nega(setDoc(ref(ana), { ...jogo, vitorias: 9 }));
+  await nega(setDoc(doc(ana, 'perfis/ana/guardado/outro'), jogo));
+  await nega(setDoc(ref(cliente('semperfil'), 'semperfil'), jogo), 'sem perfil não guarda');
+});
+
 test('sala privada: só entra com código, e ninguém de fora lê', async () => {
   const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 3, publica: false, meta: 5 });
   sala = id;

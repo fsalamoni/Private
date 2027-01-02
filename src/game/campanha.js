@@ -1,4 +1,5 @@
-/** Campanha contra a IA: oito capítulos que apresentam as variedades, uma de cada vez. O progresso fica no aparelho. */
+/** Campanha contra a IA: oito capítulos que apresentam as variedades, uma de cada vez. O progresso fica no aparelho e, com conta, acompanha a pessoa. */
+import { lembrado, lembrar, mudou } from '../core/aparelho.js';
 import { CORES } from '../engine/data.js';
 
 const ia = (nome, nivel, capitao) => ({ nome, nivel, capitao });
@@ -42,13 +43,12 @@ export const CAPITULOS = [
   },
 ];
 
-const CHAVE = 'mare:campanha:v1';
-let naMemoria = 0;
 /** Quantos capítulos a pessoa já venceu. O capítulo de índice igual a esse número é o próximo. */
-export const capitulosVencidos = () => { try { return Math.max(naMemoria, Number(localStorage.getItem(CHAVE)) || 0); } catch { return naMemoria; } };
+export const capitulosVencidos = () => Number(lembrado('campanha:v1')) || 0;
 export function concluir(k) {
-  naMemoria = Math.max(capitulosVencidos(), k + 1);
-  try { localStorage.setItem(CHAVE, String(naMemoria)); } catch { /* sem armazenamento: vale só nesta visita */ }
+  if (k + 1 <= capitulosVencidos()) return;
+  lembrar('campanha:v1', k + 1);
+  mudou();
 }
 
 /** Configuração de `novaPartida` para o capítulo `k`. Quem joga é sempre `j0`. */

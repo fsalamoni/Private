@@ -3,12 +3,15 @@
  * O navegador só libera som depois de um toque; até lá, as chamadas não fazem nada.
  */
 import { useSyncExternalStore } from 'react';
+import { mudou } from '../core/aparelho.js';
 
 // ------------------------------------------------------------ ajustes da pessoa
 const CHAVE = 'mare:ajustes:v1';
 const calmo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ajustes = { som: true, musica: true, vibra: true, tresD: !calmo, calmo: false, texto: 'normal', contraste: false, marcas: false, vista: false, mapao: false, videos: true, cartas: true, cena: true, dados: true };
-try { ajustes = { ...ajustes, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { /* sem armazenamento: vale o padrão */ }
+// `em` é quando a pessoa mexeu: 0 nunca, 1 antes de o jogo anotar a hora.
+ajustes.em = 0;
+try { const salvos = JSON.parse(localStorage.getItem(CHAVE)); if (salvos) ajustes = { ...ajustes, em: 1, ...salvos }; } catch { /* sem armazenamento: vale o padrão */ }
 const ouvintes = new Set();
 /** Leitura e movimento viram atributos do <html>, e o CSS faz o resto. */
 function pintar() {
@@ -22,12 +25,18 @@ export const querCalma = () => ajustes.calmo || matchMedia('(prefers-reduced-mot
 export const semCartas = () => querCalma() || ajustes.cartas === false;
 /** Sem as animações da cena 3D: batalha, abordagem, avaria, piratas, esteira e câmera que se aproxima. */
 export const semCena = () => querCalma() || ajustes.cena === false;
+/** O que é gosto da pessoa e vale em qualquer aparelho dela. Som, 3D e efeitos pesados ficam em cada aparelho. */
+const PESSOAIS = ['calmo', 'texto', 'contraste', 'marcas', 'videos', 'cartas'];
+export const pessoais = () => Object.fromEntries([...PESSOAIS, 'em'].map((k) => [k, ajustes[k]]));
+/** Quem traz `em` é a conta, repetindo uma escolha feita em outro aparelho. */
 export function ajustar(x) {
-  ajustes = { ...ajustes, ...x };
+  const escolha = !('em' in x) && PESSOAIS.some((k) => k in x);
+  ajustes = { ...ajustes, ...x, ...(escolha && { em: Date.now() }) };
   pintar();
   try { localStorage.setItem(CHAVE, JSON.stringify(ajustes)); } catch { /* idem */ }
   if (!ajustes.musica) pararMusica(); else if (tocando) musica(true);
   ouvintes.forEach((f) => f());
+  if (escolha) mudou();
 }
 const assinar = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 export const useAjustes = () => useSyncExternalStore(assinar, () => ajustes);

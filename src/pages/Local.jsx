@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { MAPAS, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
-import { feitosLocais, guardarVisual, rostoLocal, visualLocal } from '../core/aparelho.js';
+import { feitosLocais, guardarVisual, meusMapas, rostoLocal, visualLocal } from '../core/aparelho.js';
 import { cadaUmSeuNavio, capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { JanelaAparencia, Pertences } from '../game/aparencia.jsx';
 import { NovasConquistas } from '../game/visuais.jsx';
@@ -13,7 +13,7 @@ import { CartaMar, Figura, Silhueta } from '../game/capa.jsx';
 import { Arte } from '../game/cartas.jsx';
 import { Janela, QTD_ROSTOS, Traco } from '../game/pecas.jsx';
 import { concluir } from '../game/campanha.js';
-import { EscolhaCapitao, meusMapas, resumoVariedade, SorteiaNome } from '../game/Variedade.jsx';
+import { EscolhaCapitao, resumoVariedade, SorteiaNome } from '../game/Variedade.jsx';
 import { nomesPiratas } from '../engine/nomes.js';
 import { useConta } from '../core/conta.jsx';
 

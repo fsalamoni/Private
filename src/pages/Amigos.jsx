@@ -75,4 +75,4 @@ function Lista() {
   );
 }
 
-export default function Amigos() { return <Exige><Lista /></Exige>; }
+export default function Amigos() { return <Exige conta><Lista /></Exige>; }

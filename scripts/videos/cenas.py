@@ -30,6 +30,36 @@ def ilha(palco, x, y, rx, ry, semente=1, alto=3.0):
 
 # ------------------------------------------------------------------ vitória
 
+def abertura():
+    """Ao nascer do sol, o capitão aponta o sabre na proa; a câmera abre até o galeão inteiro e a tripulação vibra."""
+    p = Palco()
+    dir_sol = Vector((0.9, 0.5, 0.16))
+    p.ceu([(0, '#ffdfa0'), (0.06, '#ffc98a'), (0.2, '#f2b3a0'), (0.45, '#8fb4d6'), (1, '#3f78b8')], dir_sol, halo=1.1, disco=12)
+    p.sol(Vector((0.8, 0.45, 0.4)), '#ffd598', 2.7)
+    p.sol(Vector((-0.4, -0.9, 0.6)), '#ffe6cc', 2.2, 0.4)
+    mar = Mar(p, 0.45, '#0a5c74', '#45b3ae', centro=(0, 0), rumo=0.3, aspero=0.09)
+    p.nuvens([(520, 260, 120, 50), (640, -40, 150, 64), (560, -330, 110, 52), (760, 120, 80, 30), (420, 520, 90, 40)], '#fff0e0', 0.35)
+    ilha(p, 150, 95, 40, 20, 3, 4)
+    n = Navio(p, mar, lambda t: dict(x=-12 + 3.2 * t, y=0, rumo=0.0, balanco=1.1), bandeira=(9.6, 6))
+    cap = Pirata(p, chapeu=True, pai=n.raiz)
+    def capitao(t):
+        g, sobe = math.sin(t * 2.2), suave(0.3, 1.3, t)  # ergue o sabre e aponta o rumo
+        cap.pose((8.6, -1.7, 7.0), -0.3, (0.2, -0.2), tronco=(-0.1, 0, 0.18), cabeca=(-0.14 - 0.03 * g, 0, -0.14), quadril=(0, 0, 0.05),
+                 braco_d=(entre(-0.3, -2.0, sobe) + 0.05 * g, 0.2, 0), antebraco_d=(entre(-0.8, -0.1, sobe), 0, 0), braco_e=(0.1, -0.75, 0), antebraco_e=(-1.5, 0, 0))
+    p.passos.append(capitao)
+    for i, (x, y, z, quem) in enumerate(((6.9, 2.0, 7.0, 2), (2.6, -3.4, CHAO, 0), (-1.2, -3.5, CHAO, 14), (-3.2, 1.6, CHAO, 8))):
+        b = Pirata(p, quem, pai=n.raiz)
+        p.passos.append(lambda t, b=b, q=(x, y, z), i=i: b.atuar('comemorar' if t > 2.5 + i * 0.12 else 'parado', q, 0.15 - 0.1 * i, t, i * 0.23))
+    def cam(t):
+        m, k = n.matriz(t), suave(0.9, 5, t)
+        olho = Vector((entre(15.8, 31, k), entre(-4.1, -29, k), entre(8.6, 9.5, k)))  # começa à frente da proa, livre da vela de estai
+        alvo = Vector((entre(8.6, 2.5, k), entre(-1.7, 0, k), entre(9.25, 13.0, k)))
+        return m @ olho, m @ alvo, entre(52, 25, k)
+    p.camera(cam)
+    neblina('#ffdcae', 900)
+    return p
+
+
 def vitoria():
     """O navio entra no porto de manhã; no cais, o baú se abre e a tripulação festeja."""
     p = Palco()

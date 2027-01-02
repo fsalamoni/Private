@@ -17,7 +17,22 @@ export const TITULO = {
   ventos: 'Ventos a favor', calmaria: 'Calmaria', polvora: 'Pólvora molhada', patrulha: 'Patrulha da Coroa', feira: 'Feira no porto', generosa: 'Maré generosa', mares: 'Os X mudaram de lugar', // eventos da rodada
   abertura: 'Maré de Saque', // não vem do diário: é para a tela de abertura
 };
-const ORDEM = ['naufragio', 'conquista', 'abordagem', 'avaria', 'tesouro', 'canhoes', 'tempestade'];
+const EVENTOS = ['ventos', 'calmaria', 'polvora', 'patrulha', 'feira', 'generosa', 'mares'];
+const FORTES = ['naufragio', 'kraken', 'conquista', 'abordagem', 'avaria', 'erupcao', 'missao', 'tesouro', 'canhoes'];
+const ORDEM = [...FORTES, 'estaleiro', 'roubo', 'enterro', 'suborno', 'tratado', ...EVENTOS, 'tempestade'];
+/** Com a cena 3D ligada a ação acontece primeiro no mapa: o vídeo espera estes milissegundos. */
+export const DEPOIS_DA_CENA = {
+  naufragio: 3700, kraken: 3500, erupcao: 3500, missao: 3500, enterro: 3500,
+  conquista: 2400, tesouro: 2400, estaleiro: 2400, roubo: 2400, suborno: 2400, tratado: 2400, ventos: 2400, generosa: 2400, mares: 2400, tempestade: 2400,
+};
+const RESPIRO = 20000; // entre o fim de um vídeo e o começo de outro
+
+/**
+ * Dos candidatos, o que passa agora. Cada um passa uma vez por partida, nunca dois seguidos; os mais leves
+ * (tratado, evento, navio novo) só passam em rodada que ainda não teve vídeo. `ultimo` é { rodada, fim } do vídeo anterior.
+ */
+export const escolher = (nomes, passou, ultimo, rodada, agora) => (agora - ultimo.fim < RESPIRO ? undefined
+  : nomes.find((v) => !passou.has(v) && (FORTES.includes(v.split('_')[0]) || rodada !== ultimo.rodada)));
 
 /** Título pela situação, com ou sem o navio no nome. */
 export const tituloDe = (nome) => TITULO[nome.split('_')[0]];
@@ -32,7 +47,11 @@ export function videosDe(novos, s, eu, vivo = false) {
   const achados = new Map(); // situação → dono do navio que aparece
   novos.filter(meu).forEach((d) => {
     if (d.tipo === 'afundou') achados.set('naufragio', d.quem);
-    else if (d.tipo === 'tesouro') achados.set('tesouro');
+    else if (d.tipo === 'tesouro' || d.tipo === 'kraken' || d.tipo === 'roubo') achados.set(d.tipo);
+    else if (d.tipo === 'missao' && (!eu || d.quem === eu)) achados.set('missao');
+    else if (d.tipo === 'enterrou') achados.set('enterro');
+    else if (d.tipo === 'construiu' && d.item === 'navio') achados.set('estaleiro');
+    else if (d.tipo === 'tratado') achados.set(d.suborno ? 'suborno' : 'tratado');
     else if (d.tipo === 'batalha') {
       achados.set('canhoes', d.quem);
       if (d.venceu && d.ilha != null) achados.set('conquista');
@@ -41,7 +60,10 @@ export function videosDe(novos, s, eu, vivo = false) {
       if (eu && (d.venceu ? d.ilha == null && d.rival : d.quem) === eu) achados.set('avaria', eu); // ilha perdida não é navio avariado
     }
   });
-  if (novos.some((d) => d.tipo === 'tempestade')) achados.set('tempestade');
+  novos.forEach((d) => { // o que atinge a mesa toda
+    if (d.tipo === 'tempestade' || d.tipo === 'erupcao') achados.set(d.tipo);
+    else if (d.tipo === 'evento' && EVENTOS.includes(d.evento)) achados.set(d.evento);
+  });
   if (vivo && achados.has('abordagem')) ['abordagem', 'avaria', 'canhoes'].forEach((v) => achados.delete(v));
   return ORDEM.filter((v) => achados.has(v)).map((v) => {
     const dono = s.jogadores?.find((j) => j.id === achados.get(v));

@@ -235,7 +235,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     cartaz.scale.set(9, ALTO, 1);
     cartaz.center.set(0.5, 0); // os pés no ponto
     p.add(cartaz);
-    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false; let mao = null; let pa = null;
+    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false; let mao = null; let pa = null; let arma = null;
     // ponytail: malha leve no aparelho simples e detalhada nos outros; trocar pela distância da câmera se pesar
     pessoa(nome, qualidade < 1).then((glb) => {
       if (fora) return;
@@ -243,7 +243,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       corpo.scale.setScalar(ALTO);
       p.remove(cartaz); cartaz.material.dispose();
       p.add(corpo);
-      mao = corpo.getObjectByName('antebraco_d');
+      mao = corpo.getObjectByName('antebraco_d'); arma = corpo.getObjectByName('acessorio');
       mixer = new AnimationMixer(corpo);
       acoes = Object.fromEntries(glb.animations.map((a) => [a.name, mixer.clipAction(a)]));
       p.posar(pose, passo);
@@ -253,9 +253,10 @@ function criarCena(canvas, aoMata, aoCasa) {
       pose = qual; passo = ritmo;
       const a = acoes[qual];
       if (!a) return;
-      // a pá só existe enquanto cava, presa ao antebraço; sabre e colher fazem parte da malha e não dá para esconder
+      // a pá só existe enquanto cava, presa ao antebraço
       if (qual === 'cavar' && mao && !pa) { pa = new Group().add(new Mesh(geoCabo, matCabo), new Mesh(geoLamina, matLamina)); mao.add(pa); }
       if (pa) pa.visible = qual === 'cavar';
+      if (arma) arma.visible = qual !== 'cavar'; // sabre ou colher saem da mão enquanto a pá trabalha
       mixer.stopAllAction();
       if (qual === 'pular' || qual === 'cair') { a.setLoop(LoopOnce); a.clampWhenFinished = true; }
       a.timeScale = ritmo;

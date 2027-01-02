@@ -11,6 +11,7 @@ import {
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
 import { alcance, caminho, casasVistas, jogador, vizinhas } from '../engine/engine.js';
+import { limitesDe } from '../engine/regras.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
@@ -20,7 +21,7 @@ import { criarNavio } from './navio3d.js';
 import { cascoDe, NAVIOS } from './navios.js';
 import { criarNevoeiro } from './nevoeiro.js';
 import { querCalma, useAjustes } from './som.js';
-import { projetar, U } from './Tabuleiro.jsx';
+import { projetar, U } from './grade.js';
 import { paleta } from './Tema.jsx';
 import { criarVista } from './vista.js';
 import { velaDe } from './visuais.jsx';
@@ -512,8 +513,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     });
     // Cais na beira do porto, apontando para a ilha.
     estado.ilhas.forEach((ilha) => ilha.portos.forEach((c) => {
-      const terra = [1, -1, estado.colunas, -estado.colunas].map((d) => c + d)
-        .find((n) => ilha.casas.includes(n) && Math.abs((n % estado.colunas) - (c % estado.colunas)) < 2);
+      const terra = vizinhas(estado, c).find((n) => ilha.casas.includes(n));
       if (terra == null) return;
       const [ax, az] = chao(c);
       const [bx, bz] = chao(terra);
@@ -537,7 +537,10 @@ function criarCena(canvas, aoMata, aoCasa) {
     if (parada() || semDados) return 0;
     const [larg, alt] = [caixa.w + 2 * caixa.x, (caixa.h + 2 * caixa.y) / est]; // só a água do tabuleiro, sem a moldura
     const dentro = (x, z) => x > U * 0.7 && z > U * 0.7 && x < larg - U * 0.7 && z < alt - U * 0.7;
-    if (d.tipo === 'batalha') return dados.rolar([['atacar', d.quem, d.ataque], ['defender', d.rival, d.defesa]].map(([papel, id, [n]]) => ({ n, papel, pele: peleDe(s, id, papel) })), { evitar: lugares(s, d.casa), dentro, embaixo: true, preso: vista.ligada, fica: 1.4 });
+    if (d.tipo === 'batalha') return dados.rolar([['atacar', d.quem, d.ataque], ['defender', d.rival, d.defesa]].flatMap(([papel, id, [maior]], lado) => {
+      const rolou = d.rolagem?.[lado] || [maior];
+      return rolou.map((n, i) => ({ n, papel, pele: peleDe(s, id, papel), vale: i === rolou.indexOf(maior) }));
+    }), { evitar: lugares(s, d.casa), dentro, embaixo: true, preso: vista.ligada, fica: 1.4 });
     const papel = d.tipo === 'sorte' ? 'sorte' : 'navegar';
     return dados.rolar((d.dados || [d.dado]).map((n) => ({ n, papel, pele: peleDe(s, d.quem, papel) })), { evitar: lugares(s), dentro, embaixo: d.tipo === 'sorte', deCima: eu != null && d.quem !== eu });
   }
@@ -692,8 +695,8 @@ function criarCena(canvas, aoMata, aoCasa) {
       const perdeu = o.tem && n.vidas < o.tem.vidas;
       const aplicar = () => {
         const t = o.quer; const tinha = o.tem;
-        o.vidas = t.vidas; o.tem = { mastros: t.mastros, canhoes: t.canhoes, vidas: t.vidas }; o.ate = 0;
-        o.modelo.montar(t);
+        o.vidas = saude(s, t); o.tem = { mastros: t.mastros, canhoes: t.canhoes, vidas: t.vidas }; o.ate = 0;
+        o.modelo.montar({ ...t, vidas: o.vidas });
         if (!tinha || !novos.length || parada()) return;
         const nova = ['mastros', 'canhoes', 'vidas'].find((k) => t[k] > tinha[k]);
         if (nova) gestos.obra(o, nova);
@@ -901,6 +904,9 @@ function criarCena(canvas, aoMata, aoCasa) {
     get caixa() { return caixa; },
   };
 }
+
+/** Estado do casco de 1 a 3, que é o que os modelos sabem mostrar, mesmo se o admin mudou o limite de vidas. */
+const saude = (s, n) => { const max = limitesDe(s).vidas; return n.vidas >= max ? 3 : Math.max(1, Math.min(2, Math.ceil((n.vidas / max) * 3))); };
 
 /** `livre` liga a vista que a pessoa gira; `svg` é o mapa desenhado, fotografado para cobrir o relevo; `aoCasa` recebe o toque. */
 export default function Cena3D({ s, eu = null, cores, deitado, vb, aoPronto, aoMata = () => {}, livre = false, svg, aoCasa }) {

@@ -1,6 +1,7 @@
 /** Desenhos dos visuais (bandeira, vela, lacre de conquista) e as figuras dos capitães: busto, cartaz "Procura-se" e tela vazia. */
 import { CAPITAES } from '../engine/extras.js';
 import { BANDEIRAS, DADOS, VELAS, VISUAL_PADRAO } from '../engine/premios.js';
+import { textoNaRegra } from '../engine/regras.js';
 import { fotoDado, PAPEIS } from './dados.js';
 import { NAVIOS } from './navios.js';
 import { PERSONAGENS } from './personagens.js';
@@ -76,10 +77,10 @@ export const Cartaz = ({ n, nome, premio, chamada = 'Procura-se', como: Nome = '
 /** A figura de cada capitão com poder, em índice de PERSONAGENS. */
 const FIGURA = { artilheira: 8, navegador: 14, abordadora: 1, mercador: 7, cacadora: 5, tempestade: 6, guardia: 13, carpinteiro: 12 };
 /** Carta de capitão, da mesma família de cartas.jsx. `id` é a chave em CAPITAES. */
-export const CartaCapitao = ({ id }) => (
+export const CartaCapitao = ({ id, regras }) => (
   <span className="c-carta c-missao c-capitao"><span className="c-folha">
     <em className="c-tom">Capitão</em><span className="c-arte"><Busto n={FIGURA[id]} /></span>
-    <strong>{CAPITAES[id].nome}</strong><i>{CAPITAES[id].titulo}</i><span className="c-efeito">{CAPITAES[id].poder}</span>
+    <strong>{CAPITAES[id].nome}</strong><i>{CAPITAES[id].titulo}</i><span className="c-efeito">{textoNaRegra({ regras }, id, CAPITAES[id].poder)}</span>
   </span></span>
 );
 

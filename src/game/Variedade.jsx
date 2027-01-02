@@ -8,6 +8,7 @@ import { jogador } from '../engine/engine.js';
 import { COROAS, marDiferente, modoVitoria } from '../engine/modos.js';
 import { faltaPara } from '../engine/vitoria.js';
 import { nomePirata } from '../engine/nomes.js';
+import { textoNaRegra } from '../engine/regras.js';
 import { CartaEvento, CartaMissao } from './cartas.jsx';
 import { Janela, Traco } from './pecas.jsx';
 import { paleta } from './Tema.jsx';
@@ -142,9 +143,9 @@ export function EscolhaCapitao({ valor, mudar, de, ...resto }) {
   );
 }
 
-export const FichaCapitao = ({ id }) => {
+export const FichaCapitao = ({ id, regras }) => {
   const c = CAPITAES[id];
-  return c ? <span className="ficha-capitao"><Emblema id={id} t={26} /><span><b>{c.nome}, {c.titulo}</b><small>{c.poder}</small></span></span> : null;
+  return c ? <span className="ficha-capitao"><Emblema id={id} t={26} /><span><b>{c.nome}, {c.titulo}</b><small>{textoNaRegra({ regras }, id, c.poder)}</small></span></span> : null;
 };
 
 /** Resumo em uma linha do que a partida tem de diferente. */
@@ -186,7 +187,7 @@ export function Bordo({ s, eu, aoObjetivo }) {
       {aberto && (
         <Janela titulo="A bordo" className="larga" fechar={() => setAberto(false)}>
           <div className="abertas">
-            {ev && <div><h3>Evento da rodada</h3><CartaEvento evento={s.evento.id} /></div>}
+            {ev && <div><h3>Evento da rodada</h3><CartaEvento evento={s.evento.id} regras={s.regras} /></div>}
             {j && s.opcoes?.missoes && <div><h3>Sua missão secreta</h3>
               {mis ? <CartaMissao missao={j.missao.id} feito={mis.conta ? j.missao.n : 0} />
                 : <p>{feitas >= MAX_MISSOES ? `Você já cumpriu as ${MAX_MISSOES} missões desta partida.` : 'Nenhuma missão disponível agora.'}</p>}</div>}
@@ -195,7 +196,7 @@ export function Bordo({ s, eu, aoObjetivo }) {
           {s.opcoes?.capitaes && (
             <><h3>Capitães na mesa</h3>
               <ul className="capitaes-mesa">{s.jogadores.map((o) => (
-                <li key={o.id}><Quadro j={o} /><span><b>{o.id === eu ? 'Você' : o.nome}</b>{s.opcoes.missoes && <small>{o.missoes?.length || 0} de {MAX_MISSOES} missões</small>}</span><FichaCapitao id={o.capitao} /></li>
+                <li key={o.id}><Quadro j={o} /><span><b>{o.id === eu ? 'Você' : o.nome}</b>{s.opcoes.missoes && <small>{o.missoes?.length || 0} de {MAX_MISSOES} missões</small>}</span><FichaCapitao id={o.capitao} regras={s.regras} /></li>
               ))}</ul></>
           )}
         </Janela>

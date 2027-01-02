@@ -1,6 +1,7 @@
 /** O visual de cada mapa: cores do mar e da terra, gelo, vulcão e névoa. Só desenha; as regras estão no motor. */
 import { useMemo } from 'react';
 import { casasVistas } from '../engine/engine.js';
+import { contorno } from './grade.js';
 
 export const PALETAS = {
   classico: { mar: ['#1f6f8f', '#155270', '#0d3a55'], raso: '#3fb6bd', areia: '#ecd59c', mata: '#5f9b4d' },
@@ -32,7 +33,7 @@ const Vulcao = ({ x, y, k, monte }) => (
 );
 
 /** Camada do tema: entra depois da terra e antes das peças. Com `semMata`, o monte do vulcão já está em 3D e sai do desenho. `p` converte casa em [x, y] e `u` é o lado da casa. */
-export function Tema({ s, eu, p, u, semMata }) {
+export function Tema({ s, eu, p, u, deitado, semMata }) {
   const vistas = useMemo(() => casasVistas(s, eu), [s, eu]);
   const vulcao = s.vulcao != null ? s.ilhas[s.vulcao] : null;
   const meio = vulcao && vulcao.casas.map(p).reduce(([a, b], [x, y]) => [a + x / vulcao.casas.length, b + y / vulcao.casas.length], [0, 0]);
@@ -50,10 +51,10 @@ export function Tema({ s, eu, p, u, semMata }) {
       {vistas && (
         <g className="nevoa">
           <g filter="url(#bruma)">
-            {s.casas.map((_, c) => { if (vistas.has(c)) return null; const [x, y] = p(c); return <rect key={c} x={x} y={y} width={u} height={u} fill="#dfe8e6" fillOpacity=".62" />; })}
+            {s.casas.map((_, c) => { if (vistas.has(c)) return null; return <path key={c} d={contorno(s, c, deitado)} fill="#dfe8e6" fillOpacity=".62" />; })}
           </g>
           <g className="fiapos">
-            {s.casas.map((_, c) => { if (vistas.has(c)) return null; const [x, y] = p(c); return <rect key={c} x={x} y={y} width={u} height={u} fill="url(#fiapos)" />; })}
+            {s.casas.map((_, c) => { if (vistas.has(c)) return null; return <path key={c} d={contorno(s, c, deitado)} fill="url(#fiapos)" />; })}
           </g>
         </g>
       )}

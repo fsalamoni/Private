@@ -7,14 +7,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TESOUROS } from '../engine/data.js';
 import { COROAS, modoVitoria, VITORIAS } from '../engine/modos.js';
 import { faltaPara, naUnidade, objetivoDe, podioDe, progresso } from '../engine/vitoria.js';
-import { custosDe, limitesDe, NOME_PECA } from '../engine/regras.js';
+import { chanceDaBatalha, custosDe, efeitoCanhao, efeitoCaveira, limitesDe, NOME_PECA, porDados } from '../engine/regras.js';
 import {
   alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, interagem, jogador, maisAbundantes,
-  chance, forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
+  empateDoAtaque, forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
   linhasDe,
 } from '../engine/engine.js';
 import { ComoEstaOMar, legendaDosModos, nomeDoNavio, premioDe, rendeDe } from './Modos.jsx';
 import { Bordo, COR, Emblema, Quadro } from './Variedade.jsx';
+import { medidas } from './grade.js';
 import Tabuleiro, { Ancora, Caveira } from './Tabuleiro.jsx';
 import Cinema, { useCinema } from './Cinema.jsx';
 import { Arte, CartaEvento, CartaMissao, CartaPonto, CartaRecurso, carregarArtes, CartaTesouro, Lacre, Verso } from './cartas.jsx';
@@ -219,6 +220,13 @@ function Lado({ s, id, caiu = '', children }) {
   );
 }
 
+/** O que um lado rolou e a conta dele. Por dados vale o maior, que fica em destaque; senão é 1 dado mais o bônus. */
+function Rolou({ Dado, pele, rolagem, conta: [n, bonus], um, varios, atraso }) {
+  const maior = rolagem?.indexOf(n);
+  return rolagem ? <><span className={`rolou ${rolagem.length > 1 ? 'muitos' : ''}`}>{rolagem.map((x, i) => <span key={i} className={i === maior ? 'vale' : ''}><Dado n={x} pele={pele} atraso={atraso + i * 60} /></span>)}</span><b>{rolagem.length === 1 ? `1 dado: ${n}` : `maior de ${rolagem.length} dados: ${n}`}</b></>
+    : <><Dado n={n} pele={pele} atraso={atraso} /><b>{n} + {bonus} {bonus === 1 ? um : varios} = {n + bonus}</b></>;
+}
+
 const CENA = { tempestade: 'evento_tormenta', kraken: 'evento_kraken' };
 /** true enquanto um dado rola no mapa: o resultado não aparece escrito antes de ele parar. */
 function useRolando(s, noMapa) {
@@ -244,19 +252,19 @@ function Acontecimento({ d, s, eu, dispensar, noMapa }) {
       {d.tipo === 'batalha' && (
         <>
           <span className="lados">
-            <Lado s={s} id={d.quem} caiu={!d.venceu}><small><Papel nome="atacar" /> {jogador(s, d.quem).nome}</small><Dado n={d.ataque[0]} pele={peleDe(s, d.quem, 'atacar')} atraso={700} /><b>{d.ataque[0]} + {d.ataque[1]} {d.ataque[1] === 1 ? 'canhão' : 'canhões'} = {d.ataque[0] + d.ataque[1]}</b></Lado>
+            <Lado s={s} id={d.quem} caiu={!d.venceu}><small><Papel nome="atacar" /> {jogador(s, d.quem).nome}</small><Rolou Dado={Dado} pele={peleDe(s, d.quem, 'atacar')} rolagem={d.rolagem?.[0]} conta={d.ataque} um="canhão" varios="canhões" atraso={700} /></Lado>
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
-            <Lado s={s} id={d.rival} caiu={d.venceu}><small><Papel nome="defender" /> {d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small><Dado n={d.defesa[0]} pele={peleDe(s, d.rival, 'defender')} atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} {d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'} = {d.defesa[0] + d.defesa[1]}</b></Lado>
+            <Lado s={s} id={d.rival} caiu={d.venceu}><small><Papel nome="defender" /> {d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small><Rolou Dado={Dado} pele={peleDe(s, d.rival, 'defender')} rolagem={d.rolagem?.[1]} conta={d.defesa} um={d.ilha != null ? 'caveira' : 'canhão'} varios={d.ilha != null ? 'caveiras' : 'canhões'} atraso={800} /></Lado>
           </span>
-          <strong className={`veredito ${meuLado == null ? '' : meuLado ? 'ganhou' : 'perdeu'}`}>{meuLado != null && <>{meuLado ? 'Você venceu!' : 'Você perdeu'} </>}<small>{d.venceu ? `O ataque venceu${d.ataque[0] + d.ataque[1] === d.defesa[0] + d.defesa[1] ? ' no empate' : ''}` : 'A defesa venceu'}</small></strong>
-          {meuLado != null && (() => { const q = prognostico(chance(d.ataque[1], d.defesa[1]), { eu, ataca: d.quem, defende: d.rival }); return <small className="toque">Antes dos dados, {q.de} era de {pct(q.p)}.</small>; })()}
+          <strong className={`veredito ${meuLado == null ? '' : meuLado ? 'ganhou' : 'perdeu'}`}>{meuLado != null && <>{meuLado ? 'Você venceu!' : 'Você perdeu'} </>}<small>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}{d.ataque[0] + d.ataque[1] === d.defesa[0] + d.defesa[1] && (s.regras?.empate === 'vento' ? (d.venceu ? ' no empate, a favor do vento' : ' no empate, porque o vento não ajudou') : ' no empate')}</small></strong>
+          {meuLado != null && (() => { const q = prognostico(chanceDaBatalha(d), { eu, ataca: d.quem, defende: d.rival }); return <small className="toque">Antes dos dados, {q.de} era de {pct(q.p)}.</small>; })()}
         </>
       )}
       {carta && <><CartaTesouro carta={carta} aberta /><small className="legenda">{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small></>}
       {d.tipo === 'ponto' && <><CartaPonto /><small className="legenda">{d.texto} +1 ponto.</small></>}
       {d.tipo === 'sorte' && <><span className="lados">{d.dados.map((n, i) => <Dado key={i} n={n} pele={peleDe(s, d.quem, 'sorte')} atraso={i * 90} />)}</span><strong>{d.texto}</strong></>}
       {d.tipo === 'dado' && <><Dado n={d.dado} pele={peleDe(s, d.quem, 'navegar')} /><span className="sr">{d.texto}</span></>}
-      {d.tipo === 'evento' && <CartaEvento evento={d.evento} />}
+      {d.tipo === 'evento' && <CartaEvento evento={d.evento} regras={s.regras} />}
       {d.tipo === 'missao' && d.quem === eu && <CartaMissao missao={d.missao} feito={99} />}
       {CENA[d.tipo] && <span className="gravura"><Arte id={CENA[d.tipo]} /></span>}
       {(['tempestade', 'erupcao', 'kraken'].includes(d.tipo) || (d.tipo === 'missao' && d.quem !== eu)) && <strong>{d.texto}</strong>}
@@ -317,7 +325,7 @@ const MAIS = {
   tesouro: (d, c) => c.cartas && `${c.meu || c.cartas.includes('+') ? 'Na sua mão' : 'Você perdeu'}: ${c.cartas}.`,
   roubo: (d, c) => c.cartas && (c.meu ? `Vieram: ${c.cartas}.` : `Você perdeu: ${c.cartas}.`),
   construiu: (d, c) => ({
-    canhao: 'Ele soma 1 ao dado deste navio no ataque e na defesa.',
+    canhao: `Ele ${efeitoCanhao(c.s)}.`,
     mastro: c.s.fase === 'livre' ? 'Este navio anda 1 casa a mais a partir do próximo turno.' : 'Este navio anda 1 casa a mais por turno.',
     vida: 'O navio recuperou 1 vida.',
     navio: c.s.fase === 'livre' ? 'Ele vale 1 ponto e só navega no próximo turno.' : 'Ele vale 1 ponto.',
@@ -408,19 +416,20 @@ const plural = (n, um, varios = `${um}s`) => `${n} ${n === 1 ? um : varios}`;
 /** O que cada peça faz, com os limites desta partida: aparece no toque em um botão apagado do estaleiro. */
 const efeitos = (s, l = limitesDe(s)) => ({
   navio: `Navio: vale 1 ponto e nasce com ${plural(l.vidas, 'vida')} em um porto seu ou ao lado de outro navio seu. Até ${plural(l.navios, 'navio')}.`,
-  canhao: `Canhão: soma 1 ao dado deste navio no ataque e na defesa. Até ${l.canhoes} por navio.`,
+  canhao: `Canhão: ${efeitoCanhao(s)}. Até ${l.canhoes} por navio.`,
   mastro: `Mastro: este navio anda 1 casa a mais por turno. Até ${l.mastros} por navio.`,
   vida: `Vida: recupera 1 vida perdida. O máximo é ${l.vidas}.`,
   enterrar: 'Enterrar: 5 Ouro viram 1 ponto que ninguém tira de você.',
 });
 /** A legenda do mapa, na Ajuda: cada frase com o mesmo desenho do tabuleiro. */
-const NO_MAPA = [
-  ['Caveiras: a defesa da ilha. Cada caveira soma 1 ao dado dela. Ilha com mais caveiras não rende mais cartas.', <><rect x="-14" y="-8" width="28" height="16" rx="8" fill="#7a1f18" stroke="#ffe7a6" strokeWidth="1.500" /><Caveira x={-5} y={0} /><Caveira x={5} y={0} /></>],
+const legendasDe = (s) => [
+  [`Caveiras: a defesa da ilha. Cada caveira ${efeitoCaveira(s)}. Ilha com mais caveiras não rende mais cartas.`, <><rect x="-14" y="-8" width="28" height="16" rx="8" fill="#7a1f18" stroke="#ffe7a6" strokeWidth="1.500" /><Caveira x={-5} y={0} /><Caveira x={5} y={0} /></>],
   ['Âncora: o porto. Pare nela para atacar a ilha ou negociar com o dono.', <Ancora x={0} y={0} k={1.3} />],
   ['Barril e tenda: Ilha Mercante. No porto dela você troca 2 cartas por 1 e negocia com qualquer capitão.', <><ellipse rx="10" ry="13" fill="#a4622d" stroke="#2b1a14" strokeWidth="1.800" /><path d="M-9-6H9M-9 6H9" stroke="#f0c75e" strokeWidth="2.600" /></>],
   ['X: tesouro. Pare na casa dele e cave. A carta pode ser boa ou ruim e vale na hora.', <><path d="M-9-9L9 9M9-9L-9 9" stroke="#fff3d6" strokeWidth="8" strokeLinecap="round" /><path d="M-9-9L9 9M9-9L-9 9" stroke="#d8281f" strokeWidth="5" strokeLinecap="round" /></>],
   ['Redemoinho tracejado: a Tempestade. Entrar ou sair custa 2 cartas. Ilha coberta não rende.', <><rect x="-16" y="-16" width="32" height="32" rx="5" fill="#101827" stroke="#ff8d7b" strokeWidth="2" strokeDasharray="5 3.500" /><path d="M3-13L-6 2h6l-3 11L8-3H1z" fill="#ffe27a" /></>],
   ['Traços no mar: barreira. Navio não passa.', <><path d="M-15 0h30" stroke="#e2c78a" strokeWidth="9" strokeLinecap="round" /><path d="M-14 0h28" stroke="#7a5a3a" strokeWidth="4" strokeDasharray="5 4" /></>],
+  ...(s.regras?.empate === 'vento' ? [['Setas claras no mar: o vento deste turno. Quem ataca a favor dele ganha o empate.', <path d="M-14 0H13M4-9L13 0 4 9" fill="none" stroke="#1f6f8f" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />]] : []),
   ['Bolinhas sob o navio: as vidas dele.', [-10, 0, 10].map((x) => <circle key={x} cx={x} r="4" fill={x < 10 ? '#ff5a4f' : '#1c2b37'} stroke="#fff" strokeWidth="1.400" />)],
 ];
 const VULCAO = ['Vulcão: vale 2 pontos. Quando sai 6 no dado, navio encostado perde 1 vida.', <><path d="M-15 13l9-20H6l9 20z" fill="#6b4a3c" stroke="#2b1a14" strokeWidth="1.800" /><path d="M-6-7H6L4 1 0-3l-3 5z" fill="#ffb13d" /></>];
@@ -538,15 +547,18 @@ const alvoInfo = (s, navio, alvo) => {
 function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
   const { n, nome, p, vidas, ilha, dono, rival } = alvoInfo(s, navio, alvo);
   const [fa, fd] = forcas(s, n, alvo);
+  const rola = (f) => (porDados(s) ? plural(f, 'dado') : `dado + ${f}`);
+  const meu = empateDoAtaque(s, n, alvo);
+  const vento = s.regras?.empate === 'vento';
   return (
     <Janela titulo={`Atacar ${nome}?`} fechar={fechar}>
       <div className="lados">
-        <Lado s={s} id={n.dono}><small>Você</small><b>dado + {fa}</b></Lado>
+        <Lado s={s} id={n.dono}><small>Você</small><b>{rola(fa)}</b></Lado>
         <em><Traco nome="sabres" t={40} /></em>
-        <Lado s={s} id={dono}><small>{nome[0].toUpperCase() + nome.slice(1)}</small><b>dado + {fd}</b></Lado>
+        <Lado s={s} id={dono}><small>{nome[0].toUpperCase() + nome.slice(1)}</small><b>{rola(fd)}</b></Lado>
       </div>
-      <Chance p={p}>é a <b>sua chance de vencer</b>. Empate é seu.</Chance>
-      <p className="nota">{s.evento?.id === 'polvora' ? 'Pólvora molhada: canhões não somam nesta rodada.' : 'Cada canhão seu soma 1 e melhora a chance.'}</p>
+      <Chance p={p}>é a <b>sua chance de vencer</b>. {meu ? 'Empate é seu' : 'Empate é da defesa'}{vento ? (meu ? ', porque você ataca a favor do vento.' : ', porque o vento não está a seu favor.') : '.'}</Chance>
+      <p className="nota">{porDados(s) && 'Vale o maior dado de cada lado. '}{s.evento?.id === 'polvora' ? 'Pólvora molhada: canhões não contam nesta rodada.' : porDados(s) ? 'Mais canhões, mais dados e mais chance.' : 'Cada canhão seu soma 1 e melhora a chance.'}</p>
       <ul className="desfechos">
         <li className="boa"><b>Se vencer:</b> {ilha ? `a ilha passa a ser sua, vale ${ilha.id === s.vulcao ? '2 pontos' : '1 ponto'} e rende ${rendeDe(ilha)} por turno.${ilha.id === s.coroa ? ' É a Ilha da Coroa: a conta das rodadas começa.' : ''}` : vidas === 1 ? `o navio afunda e você ganha ${premioDe(s, rival)}.` : `ele perde 1 vida${rival.carga && !rival.classe ? ' e a carga do tesouro passa para você' : ''}.`}</li>
         <li className="ruim"><b>Se perder:</b> {n.vidas > 1 ? `seu navio perde 1 vida e fica com ${n.vidas - 1}.` : naviosDe(s, n.dono).length === 1 ? 'seu último navio afunda, você perde 1 ponto e o turno acaba.' : 'seu navio perde 1 vida e afunda.'}</li>
@@ -617,6 +629,7 @@ function Resposta({ s, eu, agir }) {
     );
   }
   const a = alvoInfo(s, p.navio, p.alvo);
+  const noAlvo = (a.ilha || a.casa != null) && a.n; // na Névoa falta um dos dois navios
   const q = prognostico(a.p, { eu: eu.id, ataca: p.atacante, defende: p.defensor });
   if (p.etapa === 'resposta') {
     return (
@@ -630,7 +643,7 @@ function Resposta({ s, eu, agir }) {
   return (
     <Janela titulo={`${jogador(s, p.atacante).nome} vai atacar ${a.ilha ? a.ilha.nome : 'seu navio'}`}>
       {p.vezes > 0 && <p className="aviso">{jogador(s, p.atacante).nome} recusou a oferta. Ofereça mais ou defenda.</p>}
-      <Cara j={jogador(s, p.atacante)}><Chance p={q.p}>é a <b>{q.de}</b>. Empate é do atacante. Se ele vencer, {a.ilha ? `você perde ${a.ilha.nome} e ${a.ilha.id === s.vulcao ? '2 pontos' : '1 ponto'}.` : `seu navio em ${coord(s, a.casa)} ${a.vidas === 1 ? 'afunda.' : `perde 1 vida e fica com ${a.vidas - 1}.`}`}</Chance></Cara>
+      <Cara j={jogador(s, p.atacante)}><Chance p={q.p}>é a <b>{q.de}</b>. {!noAlvo || empateDoAtaque(s, noAlvo, p.alvo) ? 'Empate é do atacante' : 'Empate é seu'}{s.regras?.empate === 'vento' && ', por causa do vento'}. Se ele vencer, {a.ilha ? `você perde ${a.ilha.nome} e ${a.ilha.id === s.vulcao ? '2 pontos' : '1 ponto'}.` : `seu navio em ${coord(s, a.casa)} ${a.vidas === 1 ? 'afunda.' : `perde 1 vida e fica com ${a.vidas - 1}.`}`}</Chance></Cara>
       <p className="nota">Você pode oferecer cartas para ele desistir. Se ele aceitar, fica com as cartas e não ataca você até o fim do turno. Se recusar, você não perde nada.</p>
       <Pilhas rotulo="Oferecer suborno" valor={da} max={eu.mao} mudar={setDa} />
       <div className="botoes"><button type="button" className="perigo" onClick={() => r({ da: ZERO })}>Defender sem pagar</button><button type="button" className="forte" disabled={!totalCartas(da)} onClick={() => r({ da })}>Oferecer</button></div>
@@ -920,7 +933,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
 
       {/* data-pouso: onde a câmera da Vista 3D para depois de um lance na minha vez; na dos outros ela volta a mostrar o mar todo */}
       <section className="palco" ref={palco} data-pouso={vezMinha && !s.fim ? meuNavio?.casa : undefined}>
-        <div style={{ '--zoom': zoom, '--feitio': (() => { const [a, b] = [s.colunas * 40 + 36, linhasDe(s) * 40 + 36]; return deitado ? b / a : a / b; })() }}>
+        <div style={{ '--zoom': zoom, '--feitio': (() => { const [a, b] = medidas(s, deitado); return (a + 36) / (b + 36); })() }}>
           <Tabuleiro s={s} cores={cores} eu={euId} deitado={deitado} selecionado={navio?.id} passos={modo || rolando ? null : passosVisiveis}
             alvos={escolhendo ? [] : casasAlvo} xs={xs} livres={escolhendo ? casasAlvo : livres} aoTocar={tocar} foco={foco} aoCentrar={() => setZoom(1)} />
         </div>
@@ -1033,7 +1046,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             <h3>Seu turno em 4 passos</h3>
             <ol className="legendas do-turno"><li><Icone nome="carta" t={40} />Suas ilhas rendem cartas.</li><li><Icone nome="mastro" t={40} />Construa, se quiser.</li><li><Traco nome="dado" t={40} />Role o dado.</li><li><Icone nome="navio" t={40} />Navegue, ataque, cave, negocie e construa na ordem que quiser. Depois encerre o turno.</li></ol>
             <h3>O que é cada coisa no mapa</h3>
-            <ul className="legendas mar">{[...NO_MAPA, ...(s.vulcao != null ? [VULCAO] : []), ...legendaDosModos(s)].map(([x, desenho]) => <Verbete key={x} texto={x}><svg viewBox="-20 -20 40 40" aria-hidden="true">{desenho}</svg></Verbete>)}</ul>
+            <ul className="legendas mar">{[...legendasDe(s), ...(s.vulcao != null ? [VULCAO] : []), ...legendaDosModos(s)].map(([x, desenho]) => <Verbete key={x} texto={x}><svg viewBox="-20 -20 40 40" aria-hidden="true">{desenho}</svg></Verbete>)}</ul>
             <h3>Peças</h3>
             <ul className="legendas">{Object.entries(efeitos(s)).map(([k, x]) => <Verbete key={k} texto={x}><Icone nome={k === 'enterrar' ? 'saque' : k} t={40} /></Verbete>)}</ul>
             {guardada && !s.fim && <p><Link to="/tutorial">Aprender jogando (tutorial)</Link>. Sua partida fica guardada em Continuar partida até você começar outra.</p>}

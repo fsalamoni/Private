@@ -450,6 +450,8 @@ html[data-calmo=true] .vista-dica { animation: sumir 0s 6s both !important; }
 /* dados rolando no mapa: o cartão espera eles pararem, e até lá não recebe o toque */
 .acontecimento.no-mapa { animation: surgir .25s 1.4s ease-out both, intocavel 0s 1.4s backwards; }
 .acontecimento.no-mapa.batalha strong, .acontecimento.no-mapa.batalha em { animation-delay: 1.55s; } .no-mapa .dado { width: 40px; }
+.rolou { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; } .rolou.muitos > span:not(.vale) { opacity: .5; } .rolou.muitos > span { zoom: .62; } .rolou.muitos > .vale { zoom: .8; }
+.lado > .rolou + b { white-space: normal; }
 .no-mapa.batalha .dado { display: none; } /* as faces estão no mapa; aqui fica a conta */
 .acontecimento.no-mapa { align-self: start; margin-top: 8px; padding: 8px 12px; gap: 4px; } /* em cima: o meio é da batalha e embaixo param os dados. No celular em pé a batalha vai para o lugar do convés e o mapa fica livre */
 @keyframes intocavel { from { pointer-events: none; } }

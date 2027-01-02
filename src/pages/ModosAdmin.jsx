@@ -28,7 +28,7 @@ export default function ModosAdmin({ r, mudar }) {
   const daRegiao = v.modo === 'regioes';
   return (
     <>
-      <h3>Misturas prontas</h3>
+      <h3>Modos prontos</h3>
       <p className="nota">Um toque monta o rascunho. Depois ajuste o que quiser e jogue a partida de teste.</p>
       <div className="misturas">{MISTURAS.map(([nome, texto, x]) => (
         <button key={nome} type="button" onClick={() => mudar({ vitoria: { ...VITORIA_PADRAO, ...x.vitoria }, regioes: { ...REGIOES_PADRAO, ...x.regioes }, frotas: { ...FROTAS_PADRAO, ...x.frotas } })}><b>{nome}</b><small>{texto}</small></button>

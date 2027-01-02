@@ -1,6 +1,7 @@
 /** Família de cartas do jogo. Só apresentação: os dados vêm de src/engine. O estilo fica em src/cartas.css. */
 import { useEffect, useState } from 'react';
 import { EVENTOS, MISSOES } from '../engine/extras.js';
+import { textoNaRegra } from '../engine/regras.js';
 import { NOME_RECURSO } from './pecas.jsx';
 import '../cartas.css';
 
@@ -114,12 +115,12 @@ export function CartaMissao({ missao, feito, meta = MISSOES[missao].alvo || 1 })
 }
 
 /** `evento` é a chave em EVENTOS. */
-export const CartaEvento = ({ evento }) => (
+export const CartaEvento = ({ evento, regras }) => (
   <span className="c-carta c-evento">
     <span className="c-folha">
       <Arte id={`evento_${evento}`} />
       <em className="c-tom">Vale para todos</em>
-      <span className="c-placa"><strong>{EVENTOS[evento].titulo}</strong><span className="c-efeito">{EVENTOS[evento].efeito}</span></span>
+      <span className="c-placa"><strong>{EVENTOS[evento].titulo}</strong><span className="c-efeito">{textoNaRegra({ regras }, evento, EVENTOS[evento].efeito)}</span></span>
     </span>
   </span>
 );

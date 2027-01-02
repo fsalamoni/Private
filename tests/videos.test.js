@@ -10,7 +10,7 @@ test('cada vídeo tem a imagem final e cabe no celular', () => {
   for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade', 'canhoes', 'avaria', 'naufragio', 'tesouro', 'conquista',
     'kraken', 'erupcao', 'tratado', 'suborno', 'missao', 'estaleiro', 'roubo', 'enterro', 'ventos', 'calmaria', 'polvora', 'patrulha', 'feira', 'generosa', 'mares']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
   const navios = readdirSync(new URL('../public/modelos/navios/', import.meta.url)).filter((a) => !a.includes('.leve.')).map((a) => a.split('.')[0]);
-  for (const cena of ['canhoes', 'avaria', 'naufragio']) for (const n of navios) assert.ok(videos.includes(`${cena}_${n}.mp4`), `falta ${cena}_${n}`);
+  for (const cena of ['canhoes', 'avaria', 'naufragio', 'kraken', 'estaleiro']) for (const n of navios) assert.ok(videos.includes(`${cena}_${n}.mp4`), `falta ${cena}_${n}`);
   assert.deepEqual(arquivos.filter((a) => a.endsWith('.webp')).map((a) => a.slice(0, -5)), videos.map((a) => a.slice(0, -4)));
   for (const a of videos) {
     const mp4 = readFileSync(new URL(a, pasta));
@@ -40,7 +40,7 @@ test('cada acontecimento do diário tem o seu vídeo', async () => {
 test('canhões, avaria e naufrágio passam com o navio certo', async () => {
   const { videosDe } = await import('../src/game/videos.js');
   const { NAVIOS } = await import('../src/game/navios.js');
-  for (const { arquivo } of NAVIOS) for (const v of ['canhoes', 'avaria', 'naufragio']) assert.ok(videos.includes(`${v}_${arquivo}.mp4`), `falta ${v}_${arquivo}`);
+  for (const { arquivo } of NAVIOS) for (const v of ['canhoes', 'avaria', 'naufragio', 'kraken', 'estaleiro']) assert.ok(videos.includes(`${v}_${arquivo}.mp4`), `falta ${v}_${arquivo}`);
   const s = { navios: [{ casa: 7, dono: 'b' }], jogadores: [{ id: 'a', visual: { casco: 2 } }, { id: 'b' }] };
   const luta = { tipo: 'batalha', quem: 'a', rival: 'b', venceu: false, casa: 7, ilha: null };
   assert.deepEqual(videosDe([luta], s, 'a'), ['avaria_03_brigue', 'canhoes_03_brigue'], 'quem ataca e perde é o atingido');

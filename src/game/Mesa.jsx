@@ -441,12 +441,14 @@ function JanelaPedagio({ eu, confirmar, fechar }) {
 
 const alvoInfo = (s, navio, alvo) => {
   const n = s.navios.find((x) => x.id === navio);
+  const p = (ok) => (n && ok ? chanceDe(s, n, alvo) : 0); // na Névoa, o navio de uma briga distante não chega à minha visão
   if (alvo.navio != null) {
     const o = s.navios.find((x) => x.id === alvo.navio);
-    return { n, nome: `navio de ${jogador(s, o.dono).nome}`, p: chanceDe(s, n, alvo), casa: o.casa, vidas: o.vidas };
+    if (!o) return { n, nome: 'um navio na névoa', p: 0 };
+    return { n, nome: `navio de ${jogador(s, o.dono).nome}`, p: p(o), casa: o.casa, vidas: o.vidas };
   }
   const i = s.ilhas[alvo.ilha];
-  return { n, nome: i.nome, p: chanceDe(s, n, alvo), casa: i.casas[0], ilha: i };
+  return { n, nome: i.nome, p: p(i), casa: i.casas[0], ilha: i };
 };
 
 function JanelaAtaque({ s, navio, alvo, agir, fechar }) {

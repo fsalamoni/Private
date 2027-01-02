@@ -12,7 +12,8 @@ import { linhasDe } from '../engine/engine.js';
 import { criarMarDoMapa, criarOceano } from './agua.js';
 import { carregar, copia } from './modelos.js';
 import { criarNavio } from './navio3d.js';
-import { querCalma } from './som.js';
+import { querCalma, semCena } from './som.js';
+import { criarTempo } from './tempo.js';
 import { paleta } from './Tema.jsx';
 
 const U = 40; // lado da casa, igual ao do Tabuleiro
@@ -96,6 +97,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   let campo = null; // { nx, ny, h }
   let feito = '';
   let nevoa = null;
+  let ceus = null; // cores do céu deste mapa, sem a hora do dia
+  const dia = criarTempo(cena, canvas, matchMedia('(pointer: coarse)').matches);
 
   // ---------------------------------------------------------------- mapa fotografado
   const tela = document.createElement('canvas');
@@ -103,6 +106,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   foto.colorSpace = SRGBColorSpace;
   foto.anisotropy = render.capabilities.getMaxAnisotropy();
   const chao = new MeshBasicMaterial({ map: foto, transparent: true, depthWrite: false }); // só a informação; o chão e a água são de verdade
+  chao.color = dia.claro; // anoitece junto com o resto
   let folhas = null; // CSS da página, para o SVG fotografado sair igual
   let ultimo = '';
   let ocupada = false;
@@ -328,7 +332,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const parede = new Mesh(new BoxGeometry(W + 2, FUNDO + 2, H + 2), new MeshBasicMaterial({ color: tinta.mar[2], side: BackSide }));
       parede.position.set(W / 2, -FUNDO / 2 - 1.2, H / 2);
       marMapa?.descartar();
-      marMapa = criarMarDoMapa({ terra: f, nx, ny, larg: W, alt: H, fundo: tinta.mar[1], raso: tinta.raso, ceu: (CLIMA[s.mapa] || {}).nevoa || '#9fd3e6' });
+      marMapa = criarMarDoMapa({ terra: f, nx, ny, larg: W, alt: H, fundo: tinta.mar[1], raso: tinta.raso, ceu: (CLIMA[s.mapa] || {}).nevoa || '#9fd3e6', hora: dia.hora });
       // miudezas na orla de cada ilha: pedras e moitas, longe do meio da casa, onde ficam as fichas
       const pedras = []; const moitas = [];
       for (let k = 0; k < h.length; k += 1) {
@@ -388,7 +392,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       // mar aberto até o horizonte
       const cor = paleta(s.mapa);
       oceano?.descartar();
-      oceano = criarOceano({ fundo: cor.mar[2], raso: cor.mar[0], ceu: (CLIMA[s.mapa] || {}).nevoa || cor.mar[1], centro: { x: cx, z: cz }, caixa, leve });
+      oceano = criarOceano({ fundo: cor.mar[2], raso: cor.mar[0], ceu: (CLIMA[s.mapa] || {}).nevoa || cor.mar[1], centro: { x: cx, z: cz }, caixa, leve, hora: dia.hora });
       oceano.malhas.forEach((m) => { m.userData.fixo = true; terreno.add(m); });
       marMapa.malha.userData.fixo = true;
 
@@ -482,8 +486,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const tempo = CLIMA[s.mapa] || CLIMA.classico;
       fechado = tempo.fechado || [1.5, 5];
       nevoa = new Fog(tempo.nevoa || cor.mar[1], recuo * fechado[0], recuo * fechado[1]);
-      canvas.style.setProperty('--ceu', tempo.nevoa || cor.mar[1]);
-      canvas.style.setProperty('--ceu-alto', tempo.alto || '#071421');
+      ceus = { nevoa: tempo.nevoa || cor.mar[1], alto: tempo.alto || '#071421' };
+      dia.refazer();
       flocos = null; brumas = [];
       if (tempo.flocos) {
         const n = Math.round(tempo.flocos * (leve ? 0.4 : 1));
@@ -620,6 +624,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       }
       mundo.add(marcas);
     }
+    dia.mirar(s, semCena());
     if (tromba && s.tempestade != null) { const [x, z] = meio(s.tempestade); tromba.userData.x = x; tromba.userData.z = z; }
     sombrear();
   }
@@ -752,6 +757,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     }
     brumas.forEach((b) => { const { x, z, fase } = b.userData; b.position.set(x + Math.sin(agora * 0.07 + fase) * 90, 16 + Math.sin(agora * 0.2 + fase) * 6, z + Math.cos(agora * 0.05 + fase) * 60); });
     oceano?.tique(agora); marMapa?.tique(agora);
+    if (oceano) dia.quadro(dt, agora, { tromba: tromba?.position, caixa: vb, ceus, nevoa, oceano });
     if (tromba) {
       const { funil, jorro, nuvem, raio, x, z } = tromba.userData;
       const passo = Math.min(1, dt * 2.5);
@@ -767,7 +773,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       for (let i = 0; i < p.count; i += 1) { const solto = (b[i * 3] + 23) / 46; p.setZ(i, Math.sin(b[i * 3] * 0.22 - agora * 5) * 3.2 * solto); }
       p.needsUpdate = true;
     }
-    chamas.forEach((h, i) => { h.scale.setScalar(32 + Math.sin(agora * 9 + i * 2) * 3 + Math.sin(agora * 23 + i) * 1.5); });
+    chamas.forEach((h, i) => { h.scale.setScalar(32 * (1 + dia.hora.quanto.value * 1.1) + Math.sin(agora * 9 + i * 2) * 3 + Math.sin(agora * 23 + i) * 1.5); });
     juntas.forEach((j) => {
       const { i, n } = j.userData;
       j.rotation.z = 0.1 + i * 0.045 + Math.sin(agora * 0.9 + n * 1.7 - i * 0.55) * 0.16;
@@ -803,7 +809,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   }
 
   return {
-    camera, montar, pintar, altura, quadro,
+    camera, montar, pintar, altura, quadro, claro: dia.claro,
     get ligada() { return ligada; },
     /** A câmera está em movimento (dedo na tela ou ainda chegando ao destino). */
     get mexendo() { return dedos.size > 0 || Math.abs(alvo.dist - atual.dist) > 2 || Math.abs(alvo.az - atual.az) + Math.abs(alvo.el - atual.el) > 0.01 || Math.abs(alvo.x - atual.x) + Math.abs(alvo.z - atual.z) > 2; },
@@ -826,6 +832,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       ligada = on;
       mundo.visible = on;
       cena.fog = on ? nevoa : null;
+      if (!on) dia.desligar();
       ultimo = ''; visto = '';
       sombrear();
       if (on && querCalma()) Object.assign(atual, alvo, { dist: alvo.dist || recuo });
@@ -836,6 +843,6 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       camera.updateProjectionMatrix();
       if (vb.w > 1) { const novo = Math.max(vb.h / 2 / Math.tan((FOV * Math.PI) / 360), vb.w / 2 / Math.tan((FOV * Math.PI) / 360) / camera.aspect) * FOLGA; if (alvo.dist === recuo || !alvo.dist) alvo.dist = novo; recuo = novo; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
     },
-    fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
+    fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); dia.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };
 }

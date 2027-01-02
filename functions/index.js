@@ -31,7 +31,8 @@ export const partida = onCall({ region, maxInstances: 5 }, async ({ auth, data }
   if (data?.op === 'aparelho' && data.ligar === false && auth) return social.aparelho(db, { uid: auth.uid }, data);
   if (!Object.hasOwn(OPS, data?.op || '')) throw new HttpsError('invalid-argument', 'Operação desconhecida.');
   await devolverPunicao(db, auth?.uid, auth?.token.email);
-  const perfil = await partidas.perfilAtivo(db, auth?.uid);
+  const perfil = await partidas.perfilAtivo(db, auth?.uid, partidas.ehConvidado(auth));
+  partidas.conferirConvidado(perfil, data.op);
   return OPS[data.op](db, perfil, data);
 });
 
@@ -58,11 +59,8 @@ export const relogioDoTorneio = onSchedule({ region, schedule: 'every 5 minutes'
   await torneios.conferirParados(db);
 });
 
-/** Exclusão pedida pela própria pessoa (LGPD): sai das partidas, apaga histórico pessoal e a conta. */
-export const excluirConta = onCall({ region, maxInstances: 1, timeoutSeconds: 120 }, async ({ auth }) => {
-  if (!auth) throw new HttpsError('unauthenticated', 'Entre na conta que quer excluir.');
-  const { uid } = auth;
-  if (auth.token.email_verified) await guardarPunicao(db, uid, auth.token.email); // excluir a conta não apaga a punição
+/** Sai das partidas, apaga o histórico pessoal e a conta. */
+async function apagarConta(uid) {
   const minhas = await db.collection('partidas').where('membros', 'array-contains', uid).get();
   for (const d of minhas.docs) {
     if (d.data().status === 'fim') await partidas.apagar(db, d.id);
@@ -73,11 +71,18 @@ export const excluirConta = onCall({ region, maxInstances: 1, timeoutSeconds: 12
   await Promise.all([social.esquecer(db, uid), torneios.esquecerTorneios(db, uid)]);
   await Promise.all([db.recursiveDelete(db.doc(`perfis/${uid}`)), db.doc(`administradores/${uid}`).delete()]);
   await getAuth().deleteUser(uid);
+}
+
+/** Exclusão pedida pela própria pessoa (LGPD). */
+export const excluirConta = onCall({ region, maxInstances: 1, timeoutSeconds: 120 }, async ({ auth }) => {
+  if (!auth) throw new HttpsError('unauthenticated', 'Entre na conta que quer excluir.');
+  if (auth.token.email_verified) await guardarPunicao(db, auth.uid, auth.token.email); // excluir a conta não apaga a punição
+  await apagarConta(auth.uid);
   return { ok: true };
 });
 
-/** Faxina diária: partidas paradas há 30 dias somem, avisos velhos também, e a temporada do mês passado fecha. */
-export const faxina = onSchedule({ region, schedule: 'every day 05:00', maxInstances: 1, timeZone: 'America/Sao_Paulo' }, async () => {
+/** Faxina diária: partidas paradas e convidados sumidos há 30 dias somem, avisos velhos também, e a temporada do mês passado fecha. */
+export const faxina = onSchedule({ region, schedule: 'every day 05:00', maxInstances: 1, timeZone: 'America/Sao_Paulo', timeoutSeconds: 540 }, async () => {
   const limite = Timestamp.fromMillis(Date.now() - 30 * 86400000);
   const s = await db.collection('partidas').where('atualizadaEm', '<', limite).limit(300).get();
   for (const d of s.docs) await partidas.apagar(db, d.id);
@@ -90,4 +95,12 @@ export const faxina = onSchedule({ region, schedule: 'every day 05:00', maxInsta
     await d.ref.collection('privado').doc('punicao').set({ motivo: d.data().situacaoMotivo });
     await d.ref.update({ situacaoMotivo: FieldValue.delete() });
   }
+  // ponytail: lê a lista de contas inteira e apaga até 200 por dia; com dezenas de milhares de contas, guardar a data no perfil
+  let pagina;
+  let restam = 200;
+  do {
+    const r = await getAuth().listUsers(1000, pagina);
+    for (const u of social.convidadosSumidos(r.users).slice(0, restam)) { await apagarConta(u.uid); restam -= 1; }
+    pagina = r.pageToken;
+  } while (pagina && restam > 0);
 });

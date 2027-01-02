@@ -22,18 +22,27 @@ const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const novoCodigo =() => Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join('');
 export const inteiro =(v, min, max, padrao) => (Number.isInteger(v) && v >= min && v <= max ? v : padrao);
 
+/** Convidado é quem entrou só com um nome: login anônimo, ainda sem e-mail nem Google ligado. */
+export const ehConvidado = (auth) => {
+  const f = auth?.token?.firebase;
+  return f?.sign_in_provider === 'anonymous' && !Object.keys(f.identities || {}).length;
+};
+/** O que o convidado pode pedir: jogar na sala para onde foi chamado. O resto pede conta. */
+const DO_CONVIDADO = ['entrar', 'capitao', 'agir', 'cobrar', 'revanche', 'cor', 'lembrarDono', 'ajustar', 'subir', 'passarComando', 'robo', 'iniciar', 'visual'];
+export const conferirConvidado = (perfil, op) => { if (perfil.convidado && !DO_CONVIDADO.includes(op)) nega('Isso pede uma conta. Crie a sua, é grátis, e continue de onde parou.', 'permission-denied'); };
+
 /** Perfil ativo de quem chama. Conta suspensa ou bloqueada não joga. */
-export async function perfilAtivo(db, uid) {
+export async function perfilAtivo(db, uid, convidado = false) {
   if (!uid) nega('Entre na sua conta para jogar online.', 'unauthenticated');
   const [snap, cfg] = await Promise.all([db.doc(`perfis/${uid}`).get(), db.doc('config/global').get()]);
   const p = snap.data();
   if (!p) nega('Complete seu perfil antes de jogar online.');
   const suspenso = p.situacao === 'suspensa' && (!p.situacaoAte || p.situacaoAte > Date.now());
   if (p.situacao === 'bloqueada' || suspenso) nega('Sua conta está impedida de jogar online.', 'permission-denied');
-  return { ...p, uid, config: cfg.data() || {} };
+  return { ...p, uid, convidado, config: cfg.data() || {} };
 }
 
-export const assentoDe = (p, cor) => ({ id: p.uid, nome: p.nome, avatar: p.avatar || 0, visual: visualValido(p.visual, p.feitos), cor, ia: false });
+export const assentoDe = (p, cor) => ({ id: p.uid, nome: p.nome, avatar: p.avatar || 0, visual: visualValido(p.visual, p.feitos), cor, ia: false, ...(p.convidado && { convidado: true }) });
 const corLivre = (assentos) => CORES.find((c) => !assentos.some((a) => a.cor === c.id)).id;
 
 /** O que toda sala recém-aberta tem, venha de "Criar sala" ou de uma revanche. */
@@ -123,6 +132,8 @@ export async function entrar(db, perfil, { id, codigo }) {
   return db.runTransaction(async (tx) => {
     const p = (await tx.get(ref)).data() || nega('Sala não encontrada.', 'not-found');
     if (p.membros.includes(perfil.uid)) return { id: ref.id };
+    if (perfil.convidado && !perfil.config.convidados) nega('A entrada de convidados está desligada. Entre com a sua conta.', 'permission-denied');
+    if (id && perfil.convidado && !p.convidados?.includes(perfil.uid)) nega('Convidado entra com o código da sala.', 'permission-denied');
     if (id && !p.publica && !p.convidados?.includes(perfil.uid)) nega('Esta sala é privada. Entre com o código.', 'permission-denied');
     if (p.status !== 'sala') nega('A partida já começou.');
     if (p.expulsos?.includes(perfil.uid)) nega('Quem criou a sala tirou você dela.', 'permission-denied');
@@ -226,8 +237,8 @@ function gravar(tx, db, ref, p, estado, fita) {
   }
   if (!estado.fim) return;
   // Ranking só conta partida com pelo menos duas pessoas até o fim, para ninguém subir jogando só contra IA.
-  // Conquistas e temporada seguem a mesma regra.
-  const pessoas = gente.filter((j) => !j.ia);
+  // Conquistas e temporada seguem a mesma regra. Convidado não conta: senão bastaria abrir outra aba sem conta para subir.
+  const pessoas = gente.filter((j) => !j.ia && !p.assentos.find((a) => a.id === j.id)?.convidado);
   const mais = FieldValue.increment;
   for (const j of pessoas) {
     const venceu = estado.fim.vencedores.includes(j.id);

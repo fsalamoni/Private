@@ -263,7 +263,7 @@ export async function admin({ db, auth, contas, donoEmail }, d) {
     }
     case 'config': {
       const c = {
-        manutencao: d.manutencao === true, aviso: String(d.aviso || '').trim().slice(0, 200),
+        manutencao: d.manutencao === true, convidados: d.convidados === true, aviso: String(d.aviso || '').trim().slice(0, 200),
         tempoTurno: Math.min(86400, Math.max(30, Math.round(Number(d.tempoTurno)) || 120)),
       };
       await db.doc('config/global').set(c, { merge: true });

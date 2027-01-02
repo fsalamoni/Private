@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Carregando } from '../game/pecas.jsx';
 import { Vazio } from '../game/visuais.jsx';
-import { guardarVisual } from './aparelho.js';
+import { guardarVisual, lembrar, rostoLocal } from './aparelho.js';
 import { conectar } from './firebase.js';
 import { ligarGuardado } from './guardado.js';
 import { tituloDe } from './titulos.js';
@@ -19,6 +19,7 @@ const MENSAGENS = {
   'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
   'auth/network-request-failed': 'Sem conexão. Confira a internet.',
   'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Libere e tente de novo.',
+  'auth/operation-not-allowed': 'Essa forma de entrar está desligada no momento.',
   'auth/requires-recent-login': 'Por segurança, saia, entre de novo e repita.',
 };
 const traduzir = (e) => new Error(MENSAGENS[e.code] || 'Não deu certo. Tente de novo em instantes.');
@@ -26,6 +27,7 @@ const traduzir = (e) => new Error(MENSAGENS[e.code] || 'Não deu certo. Tente de
 export function ProvedorConta({ children }) {
   const [fb, setFb] = useState(undefined);      // undefined = carregando, null = sem servidor
   const [pessoa, setPessoa] = useState(undefined);
+  const [convidado, setConvidado] = useState(false); // entrou só com um nome, sem e-mail nem Google
   const [perfil, setPerfil] = useState(undefined);
   const [nivel, setNivel] = useState(undefined); // undefined = ainda perguntando | null | 'admin' | 'master'
   const [config, setConfig] = useState({});
@@ -35,7 +37,7 @@ export function ProvedorConta({ children }) {
     conectar().then((c) => {
       setFb(c);
       if (!c) { setPessoa(null); return; }
-      const a = c.A.onAuthStateChanged(c.auth, setPessoa);
+      const a = c.A.onAuthStateChanged(c.auth, (u) => { setPessoa(u); setConvidado(Boolean(u?.isAnonymous)); });
       const b = c.F.onSnapshot(c.F.doc(c.db, 'config', 'global'), (d) => setConfig(d.data() || {}), () => {});
       soltar = () => { a(); b(); };
     });
@@ -55,13 +57,37 @@ export function ProvedorConta({ children }) {
 
   const com = useCallback((f) => async (...a) => { try { return await f(...a); } catch (e) { throw e.code?.startsWith('auth/') ? traduzir(e) : e; } }, []);
   const valor = useMemo(() => ({
-    fb, pessoa, perfil, nivel, config, uid: pessoa?.uid, carregando: fb === undefined || pessoa === undefined,
-    google: com(() => fb.A.signInWithPopup(fb.auth, new fb.A.GoogleAuthProvider())),
-    entrar: com((email, senha) => fb.A.signInWithEmailAndPassword(fb.auth, email, senha)),
-    criar: com(async (email, senha) => { const r = await fb.A.createUserWithEmailAndPassword(fb.auth, email, senha); await fb.A.sendEmailVerification(r.user); }),
+    fb, pessoa, perfil, nivel, config, convidado, uid: pessoa?.uid, carregando: fb === undefined || pessoa === undefined,
+    /** Entra só com um nome. Vale até 30 dias sem jogar, ou para sempre se a pessoa criar conta depois. */
+    convidar: com(async (nome) => {
+      const { user } = await fb.A.signInAnonymously(fb.auth);
+      await fb.F.setDoc(fb.F.doc(fb.db, 'perfis', user.uid), { nome, nomeBusca: nome.toLowerCase(), avatar: rostoLocal(), lema: '', criadoEm: fb.F.serverTimestamp() });
+    }),
+    // Convidado que cria conta continua sendo a mesma pessoa. Se ela já tinha conta, entra nela e leva o progresso deste aparelho.
+    google: com(async () => {
+      const { A, auth } = fb;
+      if (!convidado) return A.signInWithPopup(auth, new A.GoogleAuthProvider());
+      try { await A.linkWithPopup(auth.currentUser, new A.GoogleAuthProvider()); } catch (e) {
+        if (e.code !== 'auth/credential-already-in-use') throw e;
+        lembrar('dono', null);
+        return A.signInWithCredential(auth, A.GoogleAuthProvider.credentialFromError(e));
+      }
+      await auth.currentUser.getIdToken(true); // o servidor só vê que deixou de ser convidado com o passe novo
+      return setConvidado(false);
+    }),
+    entrar: com((email, senha) => { if (convidado) lembrar('dono', null); return fb.A.signInWithEmailAndPassword(fb.auth, email, senha); }),
+    criar: com(async (email, senha) => {
+      const { A, auth } = fb;
+      if (convidado) {
+        await A.linkWithCredential(auth.currentUser, A.EmailAuthProvider.credential(email, senha));
+        await auth.currentUser.getIdToken(true);
+        setConvidado(false);
+      } else await A.createUserWithEmailAndPassword(auth, email, senha);
+      await A.sendEmailVerification(auth.currentUser);
+    }),
     esqueci: com((email) => fb.A.sendPasswordResetEmail(fb.auth, email)),
     confirmarEmail: com(() => fb.A.sendEmailVerification(fb.auth.currentUser)),
-    sair: com(() => fb.A.signOut(fb.auth)),
+    sair: com(() => { if (convidado) lembrar('dono', null); return fb.A.signOut(fb.auth); }),
     /** Com `visual`, o navio e o dado vão junto: esses só o servidor grava, porque vela e bandeira dependem das conquistas. */
     salvarPerfil: async ({ nome, avatar, lema, visual }) => {
       const ref = fb.F.doc(fb.db, 'perfis', pessoa.uid);
@@ -72,13 +98,13 @@ export function ProvedorConta({ children }) {
       if (JSON.stringify(visual) !== JSON.stringify(perfil?.visual)) await fb.partida({ op: 'visual', ...visual });
       guardarVisual({ avatar, visual });
     },
-  }), [fb, pessoa, perfil, nivel, config, com]);
+  }), [fb, pessoa, perfil, nivel, config, convidado, com]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
 
-/** Protege telas online: servidor ligado, conta e perfil completos. */
-export function Exige({ children, admin }) {
-  const { fb, pessoa, perfil, nivel, carregando } = useConta();
+/** Protege telas online: servidor ligado, conta e perfil completos. Com `conta`, convidado não basta. */
+export function Exige({ children, admin, conta }) {
+  const { fb, pessoa, perfil, nivel, carregando, convidado } = useConta();
   const local = useLocation();
   if (carregando) return <main><Carregando>Abrindo o porto…</Carregando></main>;
   if (!fb) {
@@ -91,6 +117,12 @@ export function Exige({ children, admin }) {
   if (!pessoa) return <Navigate to="/entrar" state={{ de: local.pathname + local.search }} replace />;
   if (perfil === undefined) return <main><Carregando>Buscando seu perfil…</Carregando></main>;
   if (!perfil && local.pathname !== '/perfil') return <Navigate to="/perfil" state={{ de: local.pathname + local.search }} replace />;
+  if (conta && convidado) {
+    return (
+      <main className="pagina estreita"><Vazio figura={5} como="h1" titulo="Falta só a sua conta"><p>Aqui é preciso ter conta. Ela é grátis, e você continua com o mesmo nome e o mesmo progresso.</p>
+        <Link className="botao forte" to="/entrar" state={{ de: local.pathname + local.search }}>Criar conta</Link></Vazio></main>
+    );
+  }
   if (admin && nivel === undefined) return <main><Carregando>Abrindo o porto…</Carregando></main>;
   if (admin && !nivel) return <main className="pagina estreita"><Vazio figura={12} como="h1" titulo="Área restrita"><p>Só administradores entram aqui.</p><Link className="botao" to="/">Voltar ao início</Link></Vazio></main>;
   return children;

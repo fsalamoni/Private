@@ -380,7 +380,7 @@ def tempestade():
         chuva.me.vertices.foreach_set('co', (chuva.base[None] + c[:, None]).astype('f4').ravel())
         chuva.me.update()
     p.passos.append(chove)
-    p.camera(lambda t: ((entre(-9, -6, t / 5), -33 + t * 0.8, 9 + 0.9 * math.sin(t * 1.4)), (entre(5, -1, suave(0, 5, t)), 40, entre(22, 24, t / 5))), 24)
+    p.camera(lambda t: ((entre(-9, -6, t / 5), -33 + t * 0.8, 9 + 0.9 * math.sin(t * 1.4)), (entre(2, -3, suave(0, 5, t)), 40, entre(21, 23, t / 5))), 21)  # larga o bastante para o navio inteiro e a tromba d'água
     neblina('#6d898c', 900)
     return p
 

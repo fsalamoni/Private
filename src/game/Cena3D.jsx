@@ -10,12 +10,14 @@ import {
 } from 'three';
 import { PERSONAGENS } from './personagens.js';
 import { TESOUROS } from '../engine/data.js';
+import { casasVistas } from '../engine/engine.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
 import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { cascoDe, NAVIOS } from './navios.js';
+import { criarNevoeiro } from './nevoeiro.js';
 import { querCalma, useAjustes } from './som.js';
 import { projetar, U } from './Tabuleiro.jsx';
 import { paleta } from './Tema.jsx';
@@ -618,6 +620,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     if (medida) ajustar(...medida);
   }
 
+  const nevoeiro = criarNevoeiro(cena, textura, vista.claro);
   let olhos = null; // quem está olhando a mesa
   function sincronizar(s, cores, emPe, trocou = false, eu = olhos) {
     olhos = eu;
@@ -628,6 +631,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     tintas = cores;
     if (vista.ligada) vista.montar(s, emPe, caixa, prontas, cores);
     plantar();
+    nevoeiro.mirar(s.casas.length, casasVistas(s, eu), chao);
     if (!parada() && !semDados) dados.preparar(Object.keys(PAPEIS).flatMap((papel) => s.jogadores.map((j) => peleDe(s, j.id, papel))).filter((n, i, t) => t.indexOf(n) === i));
     const novos = antes ? s.diario.filter((d) => d.seq > antes.seq) : [];
     const houveBatalha = novos.some((d) => d.tipo === 'batalha');
@@ -742,6 +746,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     // mar calmo e nada acontecendo: meia taxa de quadros poupa bateria
     pula = !pula;
     vista.quadro(dt, agora);
+    nevoeiro.quadro(dt, agora, parada());
     dados.quadro();
     if (!vista.ligada && parado && !agenda.length && vivos.length < 4 && pula && !dados.rolando) return;
     if (vista.ligada && qualidade < 1 && pula && !vista.mexendo && !agenda.length && !dados.rolando) return; // aparelho simples: metade dos quadros com a câmera parada
@@ -792,6 +797,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     fechar() {
       fechada = true;
       vista.fechar();
+      nevoeiro.descartar();
       dados.fechar();
       cancelAnimationFrame(laco);
       navios.forEach((o) => o.modelo.descartar());

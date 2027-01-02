@@ -188,9 +188,9 @@ function Acontecimento({ d, s, eu, dispensar }) {
       {d.tipo === 'batalha' && (
         <>
           <span className="lados">
-            <span><Dado n={d.ataque[0]} cor="#c8322a" atraso={700} /><b>+{d.ataque[1]} <small>de canhão</small></b><small>{jogador(s, d.quem).nome}</small></span>
+            <span><Dado n={d.ataque[0]} cor="#c8322a" atraso={700} /><b>{d.ataque[0]} + {d.ataque[1]} <small>{d.ataque[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.ataque[0] + d.ataque[1]}</b><small>{jogador(s, d.quem).nome}</small></span>
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
-            <span><Dado n={d.defesa[0]} cor="#1c2630" atraso={800} /><b>+{d.defesa[1]} <small>{d.ilha != null ? 'de caveira' : 'de canhão'}</small></b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
+            <span><Dado n={d.defesa[0]} cor="#1c2630" atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} <small>{d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.defesa[0] + d.defesa[1]}</b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
           </span>
           <strong>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}</strong>
         </>

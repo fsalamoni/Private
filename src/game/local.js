@@ -40,7 +40,7 @@ export function jogarJa(perfil) {
 }
 
 // A IA espera as animações da mesa terminarem (ver DURA em Mesa.jsx).
-export const PAUSA = { batalha: 3700, tesouro: 3700, tempestade: 1800, sorte: 1800, evento: 2700, missao: 1800, erupcao: 1800, kraken: 1800, dado: 1500, turno: 500 };
+export const PAUSA = { batalha: 3700, tesouro: 3700, tempestade: 1800, sorte: 1800, evento: 2700, missao: 1800, erupcao: 1800, kraken: 1800, dado: 1500, turno: 900, construiu: 950, enterrou: 2600, tratado: 1300, troca: 1300, roubo: 1100, pedagio: 700 };
 
 export function useLocal(inicial, ritmo = 1, pausa = false) {
   const [s, setS] = useState(inicial);

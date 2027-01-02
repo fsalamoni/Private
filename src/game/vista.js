@@ -811,6 +811,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   return {
     camera, montar, pintar, altura, quadro, claro: dia.claro,
     get ligada() { return ligada; },
+    /** Distância da câmera ao ponto que ela olha. */
+    get dist() { return atual.dist; },
     /** A câmera está em movimento (dedo na tela ou ainda chegando ao destino). */
     get mexendo() { return dedos.size > 0 || Math.abs(alvo.dist - atual.dist) > 2 || Math.abs(alvo.az - atual.az) + Math.abs(alvo.el - atual.el) > 0.01 || Math.abs(alvo.x - atual.x) + Math.abs(alvo.z - atual.z) > 2; },
     /** Chega perto de um ponto do mapa por alguns segundos (batalha, tesouro) e volta sozinha. */

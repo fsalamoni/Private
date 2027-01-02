@@ -223,6 +223,16 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arqu
     bandeiras.forEach((b) => { b.rotation.y = Math.sin(t * 5 + fase) * 0.35; });
   }
 
+  /** Peça recém-comprada entrando (`k` de 0 a 1): o mastro se ergue do convés ou os canhões descem do alto. No navio de reserva nada muda. */
+  function nascer(item, k) {
+    pronto?.children.forEach((o) => {
+      if (!o.visible) return;
+      if (item === 'mastros' && o.name.startsWith('mastreacao_')) o.scale.y = Math.max(0.02, k);
+      if (item === 'mastros' && o.name.startsWith('bandeira_')) o.position.y = (o.userData.y ??= o.position.y) * Math.max(0.05, k);
+      if (item === 'canhoes' && o.name.startsWith('canhoes_')) o.position.y = (o.userData.y ??= o.position.y) + (1 - k) * 26;
+    });
+  }
+
   /** Velas translúcidas (`op` de 0,1 a 1), para deixar ver quem luta no convés. */
   function velar(op) {
     const { vela, velame } = pronto?.userData.materiais || {};
@@ -251,7 +261,7 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arqu
     return perto('b') < perto('e') ? 'b' : 'e';
   }
 
-  return { raiz, corpo, sombra, montar, balancar, velar, ponto, bordo, tamanho: () => meio * 2 * raiz.scale.x, canhoes: () => Math.min(estado?.canhoes ?? 0, 2), descartar: () => {
+  return { raiz, corpo, sombra, montar, nascer, balancar, velar, ponto, bordo, tamanho: () => meio * 2 * raiz.scale.x, canhoes: () => Math.min(estado?.canhoes ?? 0, 2), descartar: () => {
       vivo = false;
       tinta.dispose(); tecido.dispose(); flamula.dispose();
       if (pronto) Object.values(pronto.userData.materiais).forEach((m) => m.dispose()); // a geometria é de todas as cópias

@@ -12,6 +12,9 @@ export const fonte = (nome, ext) => `${globalThis.VIDEOS ?? '/videos/'}${nome}.$
 export const TITULO = {
   vitoria: 'Vitória!', derrota: 'Fim de partida', naufragio: 'Navio a pique!', conquista: 'Ilha conquistada!', abordagem: 'Abordagem!',
   avaria: 'Navio avariado!', tesouro: 'Tesouro!', canhoes: 'Fogo!', tempestade: 'A tempestade mudou de lugar',
+  kraken: 'O Kraken atacou!', erupcao: 'O vulcão acordou!', tratado: 'Tratado assinado!', suborno: 'Suborno aceito', missao: 'Missão cumprida!',
+  estaleiro: 'Navio ao mar!', roubo: 'Ladrão!', enterro: 'Ouro enterrado',
+  ventos: 'Ventos a favor', calmaria: 'Calmaria', polvora: 'Pólvora molhada', patrulha: 'Patrulha da Coroa', feira: 'Feira no porto', generosa: 'Maré generosa', mares: 'Os X mudaram de lugar', // eventos da rodada
   abertura: 'Maré de Saque', // não vem do diário: é para a tela de abertura
 };
 const ORDEM = ['naufragio', 'conquista', 'abordagem', 'avaria', 'tesouro', 'canhoes', 'tempestade'];

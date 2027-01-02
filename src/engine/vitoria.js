@@ -1,6 +1,6 @@
 /** Como se vence cada modo: a conta de quanto falta e as frases do objetivo. Textos e limites ficam em `modos.js`. */
 import { aliados, ilhasDe, jogador, pontosDoLado } from './engine.js';
-import { modoVitoria } from './modos.js';
+import { modoVitoria, VITORIAS } from './modos.js';
 
 /** Modos em que ficar sem navio e sem ilha tira a pessoa da partida. */
 export const temEliminacao = (s) => ['dominacao', 'eliminacao'].includes(modoVitoria(s));
@@ -59,7 +59,11 @@ export function faltaPara(s, id) {
     case 'coroa':
       if (!ilha.dono) return `${ilha.nome} ainda não tem dono.`;
       return doLado(s, ilha.dono, id) ? `Segure por mais ${conta(k, 'rodada', 'rodadas')}.` : `${ilha.nome} está com ${jogador(s, ilha.dono).nome}.`;
-    case 'regioes': return faltam(k, 'região', 'regiões');
+    case 'regioes': { // a região mais perto de ficar completa
+      const sobra = (r) => r.ilhas.filter((i) => !doLado(s, s.ilhas[i].dono, id)).length;
+      const perto = s.regioes.filter((r) => sobra(r)).sort((a, b) => sobra(a) - sobra(b) || b.ilhas.length - a.ilhas.length)[0];
+      return `${faltam(k, 'região', 'regiões')}${perto ? ` ${perto.nome}: ${sobra(perto) === 1 ? 'falta' : 'faltam'} ${conta(sobra(perto), 'ilha', 'ilhas')}.` : ''}`;
+    }
     case 'tesouro':
       if (!carga) return `${faltam(k, 'carga', 'cargas')} Nenhum galeão à vista.`;
       if (carga.classe) return `${faltam(k, 'carga', 'cargas')} O galeão está no mar.`;
@@ -78,3 +82,12 @@ export const porChegada = (s) => (a, b) => {
   const k = x.findIndex((v, i) => v !== y[i]);
   return k < 0 ? 0 : y[k] - x[k];
 };
+
+/** Quem ficou em cada lugar, do vencedor ao último. Nos pontos, a ordem é a de sempre. */
+export function podioDe(s) {
+  const venceu = (x) => (s.fim.vencedores.includes(x.id) ? 1 : 0);
+  const chegou = porChegada(s);
+  return [...s.fim.placar].sort((a, b) => venceu(b) - venceu(a) || (modoVitoria(s) === 'pontos' ? b.pontos - a.pontos : chegou(a.id, b.id)));
+}
+/** "2 ilhas", "1 rodada": a unidade do objetivo desta partida. */
+export const naUnidade = (s, n) => conta(n, ...VITORIAS[modoVitoria(s)].unidade);

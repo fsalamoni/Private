@@ -4,14 +4,17 @@
  */
 import { Link } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CORES, TESOUROS } from '../engine/data.js';
+import { TESOUROS } from '../engine/data.js';
+import { COROAS, modoVitoria, VITORIAS } from '../engine/modos.js';
+import { faltaPara, naUnidade, objetivoDe, podioDe, progresso } from '../engine/vitoria.js';
 import { custosDe, limitesDe, NOME_PECA } from '../engine/regras.js';
 import {
   alcance, aliados, alvosDe, caminho, cartasDe, cartasDeTravessia, casasParaNavio, chanceDe, coord, emTratado, ilhasDe, interagem, jogador, maisAbundantes,
   chance, forcas, movimentosDe, naTempestade, naviosDe, podeAmeacar, podeBanco, podeNegociar, podePagar, pontos, pontosDoLado, quemDecide, tesourosDe, textoCartas, totalCartas,
   linhasDe,
 } from '../engine/engine.js';
-import { Bordo, Emblema, Quadro } from './Variedade.jsx';
+import { ComoEstaOMar, legendaDosModos, nomeDoNavio, premioDe, rendeDe } from './Modos.jsx';
+import { Bordo, COR, Emblema, Quadro } from './Variedade.jsx';
 import Tabuleiro, { Ancora, Caveira } from './Tabuleiro.jsx';
 import Cinema, { useCinema } from './Cinema.jsx';
 import { Arte, CartaEvento, CartaMissao, CartaPonto, CartaRecurso, carregarArtes, CartaTesouro, Lacre, Verso } from './cartas.jsx';
@@ -25,7 +28,6 @@ import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
 
 const pct = (x) => `${Math.round(x * 100)}%`;
-const COR = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
 const ZERO = { madeira: 0, ferro: 0, rum: 0, ouro: 0 };
 
 /** true quando a tela está mais em pé do que deitada. */
@@ -63,6 +65,9 @@ const SOM_DE = {
     if (d.quem === eu) vibrar(40);
   },
   conquista: () => tocar('bandeira', 300),
+  posse: () => tocar('bandeira'),
+  carga: () => tocar('moeda', 900),
+  fora: () => tocar('afundou', 1000),
   construiu: () => tocar('martelo'),
   enterrou: () => tocar('moeda'),
   tempestade: () => tocar('trovao'),
@@ -165,7 +170,7 @@ function useVoo(mao, pausado) {
 const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte', 'dado', 'evento', 'missao', 'erupcao', 'kraken'];
 const DURA = { tesouro: 3600, batalha: 3600, dado: 1500, evento: 2600 };
 /** De onde veio um Ponto de Saque meu, para a carta que aparece depois. Vazio quando a linha não me deu ponto. */
-const ganhouPonto = (d, eu) => (eu == null ? '' : d.tipo === 'afundou' ? d.por === eu && 'Você afundou um navio rival.' : d.quem !== eu ? ''
+const ganhouPonto = (d, eu) => (eu == null ? '' : d.tipo === 'afundou' ? d.por === eu && d.classe !== 'galeao' && `Você afundou ${d.classe ? 'uma patrulha britânica' : 'um navio rival'}.` : d.quem !== eu ? ''
   : d.tipo === 'enterrou' ? 'Você enterrou 5 Ouro.' : d.tipo === 'missao' ? 'Missão cumprida.' : d.carta === 'lendario' && 'Estava no tesouro.');
 /** O que espera o meu toque fica sempre; do resto, só os 3 mais novos. */
 const enfileirar = (f) => { const sobra = f.filter((d) => !d.espera).slice(-3); return f.filter((d) => d.espera || sobra.includes(d)); };
@@ -208,7 +213,7 @@ function Lado({ s, id, caiu = '', children }) {
   const j = id && jogador(s, id);
   return (
     <span className={`lado ${caiu && 'caiu'}`}>
-      {j ? <><Quadro j={j} /><Bandeira visual={j.visual} cor={COR[j.cor]} t={30} /></> : <span className="porta-retrato deserta"><Icone nome="ilha" t={60} /></span>}
+      {j ? <><Quadro j={j} />{!j.coroa && <Bandeira visual={j.visual} cor={COR[j.cor]} t={30} />}</> : <span className="porta-retrato deserta"><Icone nome="ilha" t={60} /></span>}
       {children}
     </span>
   );
@@ -305,7 +310,7 @@ const MAIS = {
     // Meu navio perdeu a última vida: a linha `afundou`, logo depois, diz tudo.
     if ((c.meu ? !d.venceu : d.venceu && !ilha) && c.lote.some((x) => x.tipo === 'afundou' && x.quem === c.eu && x.seq > d.seq)) return '';
     const pts = ilha && d.ilha === c.s.vulcao ? '2 pontos' : '1 ponto'; // a Ilha do Vulcão vale 2
-    if (c.meu) return d.venceu ? (ilha ? `A ilha é sua: +${pts} e +1 carta por turno.` : 'O navio rival perdeu 1 vida.') : 'Seu navio perdeu 1 vida. Ele só ataca este alvo de novo no próximo turno.';
+    if (c.meu) return d.venceu ? (ilha ? `A ilha é sua: +${pts} e +${rendeDe(c.s.ilhas[d.ilha])} por turno.` : 'O navio rival perdeu 1 vida.') : 'Seu navio perdeu 1 vida. Ele só ataca este alvo de novo no próximo turno.';
     return d.venceu ? (ilha ? `Você perdeu a ilha e ${pts}.` : 'Seu navio perdeu 1 vida.') : 'Você se defendeu: o navio atacante perdeu 1 vida.';
   },
   afundou: (d, c) => c.meu && 'Você perdeu 1 ponto e as peças desse navio.',
@@ -336,7 +341,7 @@ function fraseDe(d, c) {
   return [texto, MAIS[d.tipo]?.(d, { ...c, meu: d.quem === eu })].filter(Boolean).join(' ');
 }
 
-const NO_RESUMO = ['conquista', 'afundou', 'construiu', 'tempestade', 'erupcao', 'kraken', 'evento', 'missao'];
+const NO_RESUMO = ['conquista', 'posse', 'carga', 'fora', 'frota', 'afundou', 'construiu', 'tempestade', 'erupcao', 'kraken', 'evento', 'missao'];
 /**
  * A última coisa que aconteceu comigo, por extenso, até a minha próxima ação. Na volta da minha vez vira o resumo
  * do que os rivais fizeram mais a coleta. Devolve `[noticia, limpar]`; `limpar` é chamado a cada ação minha.
@@ -375,12 +380,12 @@ function useNoticia(s, eu, mao) {
         const r = [...espera.current.filter((x) => x.meu), ...espera.current.filter((x) => !x.meu)];
         espera.current = [];
         frases.push(
-          ...s.jogadores.filter((j) => !aliados(s, j.id, eu)).map((j) => [j.nome, s.meta - pontosDoLado(s, j.id)])
-            .filter(([, n]) => n <= 2).map(([nome, n]) => `${nome} está a ${n} ${n === 1 ? 'ponto' : 'pontos'} de vencer.`),
+          ...s.jogadores.filter((j) => !aliados(s, j.id, eu) && !j.fora).map((j) => [j.nome, progresso(s, j.id)])
+            .filter(([, x]) => x.de - x.feito <= 2 && (x.feito || modoVitoria(s) === 'pontos') && modoVitoria(s) !== 'eliminacao').map(([nome, x]) => `${nome} está a ${naUnidade(s, x.de - x.feito)} de vencer.`),
           r.length && `Enquanto você esperava: ${r.slice(0, 3).map((x) => x.texto).join(' ')}${r.length > 3 ? ` E mais ${r.length - 3} no Diário.` : ''}`,
           d.texto.match(/A Tempestade parou.*/)?.[0],
           // Só o que entrou: perda no mesmo lote (roubo na vez de um rival) não é "recebeu". Com perda e sem ganho, nada é afirmado.
-          !semMao && !(abertura && frases.length) && (ganhos ? `Você recebeu ${ganhos}. Cada ilha sua rende 1 carta sorteada por turno.` : !cartas && s.ilhas.some((i) => i.dono === eu) && 'Suas ilhas não renderam cartas neste turno.'),
+          !semMao && !(abertura && frases.length) && (ganhos ? `Você recebeu ${ganhos}. Cada ilha sua rende 1 carta ${s.ilhas.some((i) => i.recurso) ? 'do recurso dela' : 'sorteada'} por turno.` : !cartas && s.ilhas.some((i) => i.dono === eu) && 'Suas ilhas não renderam cartas neste turno.'),
         );
         return;
       }
@@ -431,7 +436,7 @@ const falta = (s, mao, item) => {
 };
 /** Para que serve cada recurso, pelos preços desta partida. */
 const paraQue = (s, r, c = custosDe(s)) => `${NOME_RECURSO[r]}: paga ${listar(Object.keys(NOME_PECA).filter((i) => c[i][r]).map((i) => `${NOME_PECA[i]} (${c[i][r]})`).join(', ')) || 'nenhuma peça'}. ${
-  r === 'ouro' ? 'Com 5 Ouro você enterra 1 ponto. Vem da coleta, dos tesouros, de trocas e do banco.' : 'Vem da coleta, 1 carta sorteada por ilha sua a cada turno.'}`;
+  r === 'ouro' ? `Com 5 Ouro você enterra 1 ponto. Vem ${s.ilhas.some((i) => i.recurso) ? 'de ilhas com o selo de Ouro' : 'da coleta'}, dos tesouros, de trocas e do banco.` : s.ilhas.some((i) => i.recurso) ? `Vem de ilhas com o selo de ${NOME_RECURSO[r]}, de trocas e do banco.` : 'Vem da coleta, 1 carta sorteada por ilha sua a cada turno.'}`;
 
 // ------------------------------------------------------------ janelas
 
@@ -524,14 +529,14 @@ const alvoInfo = (s, navio, alvo) => {
   if (alvo.navio != null) {
     const o = s.navios.find((x) => x.id === alvo.navio);
     if (!o) return { n, nome: 'um navio na névoa', p: 0 };
-    return { n, nome: `navio de ${jogador(s, o.dono).nome}`, p: p(o), casa: o.casa, vidas: o.vidas, dono: o.dono };
+    return { n, nome: nomeDoNavio(s, o), p: p(o), casa: o.casa, vidas: o.vidas, dono: o.dono, rival: o };
   }
   const i = s.ilhas[alvo.ilha];
   return { n, nome: i.nome, p: p(i), casa: i.casas[0], ilha: i, dono: i.dono };
 };
 
 function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
-  const { n, nome, p, vidas, ilha, dono } = alvoInfo(s, navio, alvo);
+  const { n, nome, p, vidas, ilha, dono, rival } = alvoInfo(s, navio, alvo);
   const [fa, fd] = forcas(s, n, alvo);
   return (
     <Janela titulo={`Atacar ${nome}?`} fechar={fechar}>
@@ -543,7 +548,7 @@ function JanelaAtaque({ s, navio, alvo, agir, fechar }) {
       <Chance p={p}>é a <b>sua chance de vencer</b>. Empate é seu.</Chance>
       <p className="nota">{s.evento?.id === 'polvora' ? 'Pólvora molhada: canhões não somam nesta rodada.' : 'Cada canhão seu soma 1 e melhora a chance.'}</p>
       <ul className="desfechos">
-        <li className="boa"><b>Se vencer:</b> {ilha ? `a ilha passa a ser sua, vale ${ilha.id === s.vulcao ? '2 pontos' : '1 ponto'} e rende 1 carta por turno.` : vidas === 1 ? 'o navio afunda e você ganha 1 Ponto de Saque.' : 'ele perde 1 vida.'}</li>
+        <li className="boa"><b>Se vencer:</b> {ilha ? `a ilha passa a ser sua, vale ${ilha.id === s.vulcao ? '2 pontos' : '1 ponto'} e rende ${rendeDe(ilha)} por turno.${ilha.id === s.coroa ? ' É a Ilha da Coroa: a conta das rodadas começa.' : ''}` : vidas === 1 ? `o navio afunda e você ganha ${premioDe(s, rival)}.` : `ele perde 1 vida${rival.carga && !rival.classe ? ' e a carga do tesouro passa para você' : ''}.`}</li>
         <li className="ruim"><b>Se perder:</b> {n.vidas > 1 ? `seu navio perde 1 vida e fica com ${n.vidas - 1}.` : naviosDe(s, n.dono).length === 1 ? 'seu último navio afunda, você perde 1 ponto e o turno acaba.' : 'seu navio perde 1 vida e afunda.'}</li>
       </ul>
       <div className="botoes"><button type="button" onClick={fechar}>Recuar</button>
@@ -669,12 +674,12 @@ function Naufrago({ s, eu, agir, apagado, negociaCom, setJanela }) {
 const SINAL = {
   turno: [Traco, 'leme'], dado: [Traco, 'dado'], sorte: [Traco, 'dado'], inicio: [Traco, 'dado'], batalha: [Traco, 'sabres'], conquista: [Traco, 'bandeira'], tesouro: [Icone, 'xis'], escapou: [Icone, 'xis'],
   afundou: [Icone, 'navio'], fimTurno: [Icone, 'navio'], enterrou: [Icone, 'saque'], missao: [Icone, 'saque'], roubo: [Icone, 'carta'], troca: [Icone, 'carta'], pedagio: [Icone, 'carta'], auxilio: [Icone, 'carta'],
-  proposta: [Traco, 'pena'], recusa: [Traco, 'pena'], tratado: [Traco, 'pena'], suborno: [Icone, 'ouro'], tempestade: [Emblema, 'tempestade'], kraken: [Emblema, 'kraken'], nevoa: [Emblema, 'ventos'], fim: [Traco, 'coroa'],
+  proposta: [Traco, 'pena'], recusa: [Traco, 'pena'], tratado: [Traco, 'pena'], frota: [Icone, 'navio'], carga: [Icone, 'ouro'], posse: [Traco, 'coroa'], fora: [Traco, 'navio'], suborno: [Icone, 'ouro'], tempestade: [Emblema, 'tempestade'], kraken: [Emblema, 'kraken'], nevoa: [Emblema, 'ventos'], fim: [Traco, 'coroa'],
 };
 function LinhaDiario({ s, d, children }) {
   const [Sinal, nome] = d.tipo === 'construiu' ? [Icone, d.item] : d.tipo === 'evento' ? [Emblema, d.evento] : SINAL[d.tipo] || [Traco, 'bussola'];
   const j = jogador(s, d.quem);
-  return <li className={d.tipo}>{j ? <Rosto n={j.avatar} cor={COR[j.cor]} t={34} /> : <span />}<Sinal {...{ [Sinal === Emblema ? 'id' : 'nome']: nome }} t={22} /><span>{children}</span></li>;
+  return <li className={d.tipo}>{j && !j.coroa ? <Rosto n={j.avatar} cor={COR[j.cor]} t={34} /> : <span />}<Sinal {...{ [Sinal === Emblema ? 'id' : 'nome']: nome }} t={22} /><span>{children}</span></li>;
 }
 
 /** De onde vêm os pontos: uma conta com desenhos. */
@@ -697,7 +702,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   const emPe = useEmPe();
   const assistindo = euId == null;
   const eu = jogador(s, euId) || PLATEIA;
-  const cores = useMemo(() => Object.fromEntries(s.jogadores.map((j) => [j.id, COR[j.cor]])), [s.jogadores]);
+  const cores = useMemo(() => Object.fromEntries([...s.jogadores.map((j) => [j.id, COR[j.cor]]), ...Object.entries(COROAS).map(([id, c]) => [id, c.cor])]), [s.jogadores]);
+  const vitoria = VITORIAS[modoVitoria(s)];
+  const porPontos = modoVitoria(s) === 'pontos';
   const decide = quemDecide(s);
   const minha = !assistindo && decide === euId && !ocupado;
   const meuTurno = s.turno.jogador === euId && minha && !s.pendente;
@@ -850,8 +857,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     if (s.fim) return assistindo ? <b>{s.diario.at(-1)?.texto}</b> : null;
     const quem = jogador(s, decide);
     const ini = s.ilhas[ilhaInicial];
-    if (escolhendo && ini) return <><b>{ini.nome}:</b> 1 caveira, vale 1 ponto e rende 1 carta por turno. Toque em outra ilha para comparar.</>;
-    if (escolhendo) return <><b>Escolha onde começar.</b> Toque em uma ilha de 1 caveira. Perto de outras ilhas e longe da Tempestade é melhor.</>;
+    if (escolhendo && ini) return <><b>{ini.nome}:</b> 1 caveira, vale 1 ponto e rende {rendeDe(ini)} por turno{s.regioes && `, na região ${s.regioes[ini.regiao].nome}`}. Toque em outra ilha para comparar.</>;
+    if (escolhendo) return <><b>Escolha onde começar.</b>{!porPontos && ` Nesta partida: ${objetivoDe(s)}`} Toque em uma ilha de 1 caveira. Perto de outras ilhas e longe da Tempestade é melhor.</>;
+    if (eu.fora) return <><b>Você ficou sem navio e sem ilha e saiu da partida.</b> Fique para ver quem vence ou volte ao porto em Sair.</>;
     if (!minha) {
       const ult = s.diario.at(-1);
       if (ult?.tipo === 'turno' && !s.pendente) return ult.texto; // o texto do motor já começa com "Vez de X."
@@ -881,7 +889,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     return <>{tirou} Os movimentos do dado acabaram.{sobra > 0 && ' Outro navio seu ainda anda com o mastro.'}</>;
   };
   const venci = Boolean(s.fim?.vencedores.includes(euId));
-  const podio = s.fim ? [...s.fim.placar].sort((a, b) => b.pontos - a.pontos) : [];
+  const podio = s.fim ? podioDe(s) : [];
   const sobra = Math.max(0, ...frota.map((n) => movimentosDe(s, n)));
   const deitado = emPe && s.colunas > linhasDe(s);
   const recolhida = emPe && gosto.mapao && !s.fim && !['escolha', 'naufrago'].includes(s.fase);
@@ -892,17 +900,19 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     <div className={`mesa ${emPe ? 'em-pe' : ''} ${s.fase !== 'escolha' && !vezMinha ? 'vez-alheia' : ''} ${recolhida ? 'recolhida' : ''}`}>
       <ol className="placar" aria-label="Placar">
         {s.jogadores.map((j) => {
-          const t = pontosDoLado(s, j.id);
+          const { feito: t, de: meta } = progresso(s, j.id);
           return (
-            <li key={j.id} className={j.id === decide ? 'vez' : ''} style={{ '--cor': COR[j.cor] }}>
+            <li key={j.id} className={`${j.id === decide ? 'vez' : ''} ${j.fora ? 'saiu' : ''}`} style={{ '--cor': COR[j.cor] }}>
               <Rosto n={j.avatar} cor={COR[j.cor]} t={46} />
               <b className="nome">{gosto.marcas && `${s.jogadores.indexOf(j) + 1}. `}{j.id === euId ? 'Você' : j.nome}</b>
-              <strong aria-label={`${t} de ${s.meta} pontos`}>{t}<small>/{s.meta}</small></strong>
+              <strong aria-label={`${t} de ${meta} ${vitoria.unidade[1]}`}>{t}<small>/{meta}</small></strong>
               <small className="tem"><Icone nome="navio" t={20} />{j.frota ?? naviosDe(s, j.id).length}<span className="sr"> {(j.frota ?? naviosDe(s, j.id).length) === 1 ? 'navio' : 'navios'}, </span><Icone nome="ilha" t={20} />{ilhasDe(s, j.id).length}<span className="sr"> {ilhasDe(s, j.id).length === 1 ? 'ilha' : 'ilhas'}, </span><Icone nome="saque" t={20} />{j.saque}<span className="sr"> {j.saque === 1 ? 'Ponto' : 'Pontos'} de Saque, </span><Icone nome="carta" t={20} />{cartasDe(j)}<span className="sr"> {cartasDe(j) === 1 ? 'carta' : 'cartas'} na mão</span></small>
               {s.equipes > 0 && <em className="equipe">Equipe {j.equipe + 1}: {pontos(s, j.id)} seus</em>}
-              <span className="meta" aria-hidden="true"><Regua n={t} de={s.meta} cor={COR[j.cor]} /></span>
+              <span className="meta" aria-hidden="true"><Regua n={t} de={meta} cor={COR[j.cor]} /></span>
               {emTratado(s, j.id) && j.id !== euId && <span className="selo"><span>em </span>paz</span>}
-              <button type="button" className="limpo conta-pontos" aria-label={`De onde vêm os pontos de ${j.id === euId ? 'Você' : j.nome}`} onClick={() => setAba('pontos')} />
+              {j.recompensa > 0 && <span className="premio" title={`Procurado: ${j.recompensa} Ouro por um navio dele`}><Icone nome="ouro" t={16} />{j.recompensa}<span className="sr"> Ouro de recompensa</span></span>}
+              {j.fora && <span className="selo fora">saiu</span>}
+              <button type="button" className="limpo conta-pontos" aria-label={`${porPontos ? 'De onde vêm os pontos' : 'O objetivo e a situação'} de ${j.id === euId ? 'Você' : j.nome}`} onClick={() => setAba('pontos')} />
             </li>
           );
         })}
@@ -942,7 +952,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             <span className={`c-recurso saque ${eu.saque ? '' : 'zero'} ${eu.saque > 1 ? 'duas' : ''} ${eu.saque > 2 ? 'tres' : ''}`}><Icone nome="saque" t={44} /><b>{eu.saque}</b><small>Ponto</small></span></button>
           <span className="molde" hidden><Verso tipo="recurso" /></span>
         </div>}
-        <Bordo s={s} eu={euId} />
+        <Bordo s={s} eu={euId} aoObjetivo={() => setAba('pontos')} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
         {s.fase === 'naufrago' && meuTurno && !rolando
           ? <>{noticia && <p className="dica noticia" aria-live="polite">{noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
@@ -997,28 +1007,32 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {aba === 'saque' && <Janela titulo="Seus Pontos de Saque" fechar={() => setAba(null)}><div className="cofre">{Array.from({ length: eu.saque }, (_, i) => <CartaPonto key={i} />)}</div><p className="nota">{eu.saque === 1 ? 'Esta carta vale 1 ponto.' : `São ${eu.saque} cartas: ${eu.saque} pontos.`} Você ganha outra ao afundar um navio rival, enterrar 5 Ouro{s.opcoes?.missoes ? ', cumprir uma missão' : ''} ou achar o Saque lendário.</p></Janela>}
       {aba === 'conversa' && <Janela titulo="Conversa da mesa" fechar={() => setAba(null)}>{conversa}</Janela>}
       {aba === 'pontos' && (
-        <Janela titulo="Pontos" fechar={() => setAba(null)}>
+        <Janela titulo={porPontos ? 'Pontos' : vitoria.nome} fechar={() => setAba(null)}>
+          {!porPontos && <p className="objetivo"><b>{objetivoDe(s)}</b> {vitoria.resumo}</p>}
           <ul className="contas">
             {s.jogadores.map((j) => {
               const [t, n] = [pontos(s, j.id), j.frota ?? naviosDe(s, j.id).length];
+              const x = porPontos ? { feito: t, de: s.meta } : progresso(s, j.id);
               return (
-                <li key={j.id}><Rosto n={j.avatar} cor={COR[j.cor]} t={52} /><b>{j.id === euId ? 'Você' : j.nome}</b><strong>{t}<small> de {s.meta}</small></strong>
-                  <Regua n={t} de={s.meta} cor={COR[j.cor]} />
+                <li key={j.id}><Rosto n={j.avatar} cor={COR[j.cor]} t={52} /><b>{j.id === euId ? 'Você' : j.nome}</b><strong>{x.feito}<small> de {porPontos ? s.meta : naUnidade(s, x.de)}</small></strong>
+                  <Regua n={x.feito} de={x.de} cor={COR[j.cor]} rotulo={`${x.feito} de ${naUnidade(s, x.de)}`} />
                   <span className="parcelas"><Parcela icone="navio" n={n}>{n === 1 ? 'navio' : 'navios'}</Parcela>+<Parcela icone="ilha" n={t - n - j.saque}>das ilhas</Parcela>+<Parcela icone="saque" n={j.saque}>Saque</Parcela></span>
-                  <small>{s.equipes > 0 && `Com a equipe: ${pontosDoLado(s, j.id)}. `}{j.id === euId ? `Faltam ${Math.max(0, s.meta - pontosDoLado(s, j.id))}.` : `Tem ${nCartas(cartasDe(j))} na mão.`}</small></li>
+                  <small>{s.equipes > 0 && `Com a equipe: ${pontosDoLado(s, j.id)}. `}{j.fora ? 'Saiu da partida.' : j.id === euId ? porPontos ? `Faltam ${Math.max(0, s.meta - pontosDoLado(s, j.id))}.` : faltaPara(s, j.id) : `Tem ${nCartas(cartasDe(j))} na mão.`}</small></li>
               );
             })}
           </ul>
-          <p className="nota">Você ganha ponto com cada navio no mar, cada ilha conquistada, cada navio rival afundado e cada 5 Ouro enterrados. Vence quem chegar a {s.meta}.{s.vulcao != null && ' A Ilha do Vulcão vale 2 pontos.'}</p>
+          <ComoEstaOMar s={s} eu={euId} />
+          <p className="nota">Você ganha ponto com cada navio no mar, cada ilha conquistada, cada navio rival afundado e cada 5 Ouro enterrados. {porPontos ? `Vence quem chegar a ${s.meta}.` : 'Nesta partida os pontos só desempatam.'}{s.vulcao != null && ' A Ilha do Vulcão vale 2 pontos.'}</p>
         </Janela>
       )}
       {aba === 'regras' && (
         <Janela titulo="Ajuda" className="larga" fechar={() => setAba(null)}>
           <div className="regras">
+            {!porPontos && <><h3>Como se vence esta partida</h3><p><b>{objetivoDe(s)}</b> {vitoria.resumo}</p></>}
             <h3>Seu turno em 4 passos</h3>
             <ol className="legendas do-turno"><li><Icone nome="carta" t={40} />Suas ilhas rendem cartas.</li><li><Icone nome="mastro" t={40} />Construa, se quiser.</li><li><Traco nome="dado" t={40} />Role o dado.</li><li><Icone nome="navio" t={40} />Navegue, ataque, cave, negocie e construa na ordem que quiser. Depois encerre o turno.</li></ol>
             <h3>O que é cada coisa no mapa</h3>
-            <ul className="legendas mar">{[...NO_MAPA, ...(s.vulcao != null ? [VULCAO] : [])].map(([x, desenho]) => <Verbete key={x} texto={x}><svg viewBox="-20 -20 40 40" aria-hidden="true">{desenho}</svg></Verbete>)}</ul>
+            <ul className="legendas mar">{[...NO_MAPA, ...(s.vulcao != null ? [VULCAO] : []), ...legendaDosModos(s)].map(([x, desenho]) => <Verbete key={x} texto={x}><svg viewBox="-20 -20 40 40" aria-hidden="true">{desenho}</svg></Verbete>)}</ul>
             <h3>Peças</h3>
             <ul className="legendas">{Object.entries(efeitos(s)).map(([k, x]) => <Verbete key={k} texto={x}><Icone nome={k === 'enterrar' ? 'saque' : k} t={40} /></Verbete>)}</ul>
             {guardada && !s.fim && <p><Link to="/tutorial">Aprender jogando (tutorial)</Link>. Sua partida fica guardada em Continuar partida até você começar outra.</p>}
@@ -1035,11 +1049,11 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
       {s.fim && quieto && !assistindo && !filme && !vemFilme && (
         <Janela titulo={venci ? 'Vitória!' : 'Fim de partida'} className={`larga fim ${venci ? 'venceu' : 'perdeu'}`}>
           <div className="desfecho">
-            <Cartaz n={jogador(s, s.fim.vencedores[0]).avatar} nome={s.fim.vencedores.map((id) => jogador(s, id).nome).join(' e ')} premio={`${pontosDoLado(s, s.fim.vencedores[0])} pontos`} />
+            <Cartaz n={jogador(s, s.fim.vencedores[0]).avatar} nome={s.fim.vencedores.map((id) => jogador(s, id).nome).join(' e ')} premio={porPontos ? `${pontosDoLado(s, s.fim.vencedores[0])} pontos` : vitoria.nome} />
             {venci && <Lacre />}
             <div>
               <p><b>{venci ? 'O mar é seu, capitão.' : `Você ficou em ${podio.findIndex((x) => x.id === euId) + 1}º lugar.`}</b> {s.diario.at(-1).texto}{s.fim.motivo === 'tempo' ? ' O tempo acabou.' : ''}</p>
-              <ol className="final">{podio.map((x, i) => { const j = jogador(s, x.id); return <li key={x.id} className={x.id === euId ? 'eu' : ''}><i>{i + 1}</i><Rosto n={j.avatar} cor={COR[j.cor]} t={38} /><span>{j.nome}</span><b>{x.pontos}</b></li>; })}</ol>
+              <ol className="final">{podio.map((x, i) => { const j = jogador(s, x.id); return <li key={x.id} className={x.id === euId ? 'eu' : ''}><i>{i + 1}</i><Rosto n={j.avatar} cor={COR[j.cor]} t={38} /><span>{j.nome}{j.fora && <small> saiu antes do fim</small>}</span><b>{porPontos ? x.pontos : naUnidade(s, progresso(s, x.id).feito)}</b></li>; })}</ol>
             </div>
           </div>
           {fimExtra}

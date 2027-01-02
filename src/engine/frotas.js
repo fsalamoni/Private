@@ -11,7 +11,7 @@ import { porChegada } from './vitoria.js';
 export const ehCoroa = (id) => typeof id === 'string' && Object.hasOwn(COROAS, id);
 /** Um "jogador" de mentira, sempre novo, para quem pergunta pelo dono de um navio da Coroa. */
 export const comoJogador = (id) => ({
-  id, nome: COROAS[id].nome, avatar: 7, coroa: true, ia: true, saque: 0, mao: { madeira: 0, ferro: 0, rum: 0, ouro: 0 }, missoes: [], visual: { casco: COROAS[id].casco },
+  id, nome: COROAS[id].nome, cor: id, avatar: 7, coroa: true, ia: true, saque: 0, mao: { madeira: 0, ferro: 0, rum: 0, ouro: 0 }, missoes: [], visual: { casco: COROAS[id].casco },
 });
 
 /** Quantos navios desta classe o mapa deve ter. O modo Galeão do tesouro sempre tem um galeão, mesmo com as frotas desligadas. */

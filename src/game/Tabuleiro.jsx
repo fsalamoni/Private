@@ -1,8 +1,11 @@
 /** O mapa em SVG. Só desenha e avisa qual casa foi tocada; quem decide é a Mesa. */
 import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
-import { coord, linhasDe } from '../engine/engine.js';
+import { coord, jogador, linhasDe } from '../engine/engine.js';
+import { COROAS } from '../engine/modos.js';
+import { COR_REGIAO, nomeDoNavio, SeloCarga, SeloCoroa, SeloFrota, SeloRecurso } from './Modos.jsx';
 import { paleta, Tema } from './Tema.jsx';
 import { Simbolo, velaDe } from './visuais.jsx';
+import { NOME_RECURSO } from './pecas.jsx';
 import { ajustar, useAjustes } from './som.js';
 
 const Cena3D = lazy(() => import('./Cena3D.jsx'));
@@ -119,6 +122,13 @@ export const Terra = memo(({ s, deitado, semMata }) => {
   );
 });
 
+/** Mancha no mar em volta das ilhas de cada região. Não muda durante a partida. */
+const Regioes = memo(({ s, deitado }) => s.regioes.map((r) => (
+  <g key={r.id} filter="url(#costa)" opacity=".62" pointerEvents="none">
+    {r.ilhas.flatMap((i) => s.ilhas[i].casas).map((c) => { const [x, y] = projetar(s, c, deitado); return <rect key={c} x={x - 12} y={y - 12} width={U + 24} height={U + 24} rx="14" fill={COR_REGIAO[r.id]} />; })}
+  </g>
+)), (a, b) => a.s.casas === b.s.casas && a.deitado === b.deitado);
+
 /** Com o 3D ligado (`base`), sobra a ficha: dono, seleção, vidas e canhões. O casco vem da Cena3D. */
 const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }) => (base ? (
   <g className="navio-arte">
@@ -146,14 +156,17 @@ const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }
   </g>
 ));
 
-/** Número de cada capitão sobre navios e ilhas, para não depender da cor. Fica por cima do 3D. */
-const Marcas = ({ s, cores, p, vb }) => {
+/** Por cima do 3D: a bandeira dos navios das Coroas, a carga do tesouro e, com `numeros`, o número de cada capitão, para não depender da cor. */
+const Marcas = ({ s, cores, p, vb, numeros }) => {
   const n = (id) => s.jogadores.findIndex((j) => j.id === id) + 1;
   const marca = (chave, x, y, dono) => <g key={chave} transform={`translate(${x} ${y})`}><circle r="8" fill="#0a1822" stroke={cores[dono]} strokeWidth="2" /><text y="4">{n(dono)}</text></g>;
   return (
     <svg className="marcas" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} aria-hidden="true">
-      {s.ilhas.filter((i) => i.dono).map((i) => { const [x, y] = p(i.casas[0]); return marca(`i${i.id}`, x + 6, y + 30, i.dono); })}
-      {s.navios.filter((v) => v.casa != null).map((v) => { const [x, y] = p(v.casa); return marca(v.id, x + 34, y + 6, v.dono); })}
+      {numeros && s.ilhas.filter((i) => i.dono).map((i) => { const [x, y] = p(i.casas[0]); return marca(`i${i.id}`, x + 6, y + 30, i.dono); })}
+      {s.navios.filter((v) => v.casa != null && (v.classe || v.carga)).map((v) => { const [x, y] = p(v.casa); return (
+        <g key={`s${v.id}`} transform={`translate(${x} ${y})`}>{v.classe && <g transform="translate(34 5)"><SeloFrota sigla={COROAS[v.dono].sigla} cor={cores[v.dono]} /></g>}{v.carga && <g transform="translate(7 5)"><SeloCarga /></g>}</g>
+      ); })}
+      {numeros && s.navios.filter((v) => v.casa != null && !v.classe).map((v) => { const [x, y] = p(v.casa); return marca(v.id, x + 34, y + 6, v.dono); })}
     </svg>
   );
 };
@@ -168,14 +181,14 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
   const H = (deitado ? s.colunas : LINHAS) * U;
   const M = 18;
   const p = (c) => projetar(s, c, deitado);
-  const visual = (id) => s.jogadores.find((j) => j.id === id)?.visual;
+  const visual = (id) => jogador(s, id)?.visual;
   const casas = useMemo(() => s.casas.map((_, i) => i), [s.casas]);
   const rot = (i, lado) => (lado ? LETRAS[i] : i + 1);
   const nome = (c) => {
     const n = s.navios.find((x) => x.casa === c);
     const ilha = s.casas[c] >= 0 ? s.ilhas[s.casas[c]] : s.ilhas.find((i) => i.portos.includes(c));
-    const dono = n && s.jogadores.find((j) => j.id === n.dono).nome;
-    return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}` : ''}${n ? `, navio de ${dono}` : ''}`;
+    const regiao = ilha && s.regioes?.[ilha.regiao];
+    return `${coord(s, c)}${ilha ? `, ${s.casas[c] >= 0 ? '' : 'porto de '}${ilha.nome}${ilha.recurso ? `, rende ${NOME_RECURSO[ilha.recurso]}` : ''}${regiao ? `, região ${regiao.nome}` : ''}` : ''}${n ? `, ${nomeDoNavio(s, n)}${n.carga ? ' com a carga do tesouro' : ''}` : ''}`;
   };
   const [tx, ty] = s.tempestade == null ? [0, 0] : p(s.tempestade);
   const desenho = useRef(null);
@@ -202,6 +215,7 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
       )))}
       <path d={[...Array(Math.round(W / U) - 1).keys()].map((i) => `M${(i + 1) * U} 0V${H}`).join('') + [...Array(Math.round(H / U) - 1).keys()].map((i) => `M0 ${(i + 1) * U}H${W}`).join('')}
         stroke="#d5f1f5" strokeOpacity=".1" fill="none" />
+      {s.regioes && <Regioes s={s} deitado={deitado} />}
       <Terra s={s} deitado={deitado} semMata={tresD && mata} />
       <Tema s={s} eu={eu} p={p} u={U} semMata={tresD && mata} />
 
@@ -215,6 +229,17 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
               <g transform="translate(2.500 -27) scale(.5)"><Simbolo visual={visual(i.dono)} cor="#14202a" /></g></g>}
             <rect x={-w / 2} y="-7" width={w} height="14" rx="7" fill="#7a1f18" stroke={cor || '#ffe7a6'} strokeWidth="1.500" />
             {Array.from({ length: i.caveiras }, (_, k) => <Caveira key={k} x={(k - (i.caveiras - 1) / 2) * 10} y={0} />)}
+          </g>
+        );
+      })}
+
+      {/* fora de `base`: aparecem também na vista 3D livre */}
+      {s.ilhas.filter((i) => i.recurso || i.id === s.coroa).map((i) => {
+        const [x, y] = p(i.casas[0]);
+        return (
+          <g key={i.id} pointerEvents="none">
+            {i.recurso && <g transform={`translate(${x + 31} ${y + 34})`}><SeloRecurso nome={i.recurso} cor={s.regioes ? COR_REGIAO[i.regiao] : undefined} /></g>}
+            {i.id === s.coroa && <g transform={`translate(${x + 10} ${y + 5})`}><SeloCoroa /></g>}
           </g>
         );
       })}
@@ -265,7 +290,7 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
             onClick={() => aoTocar(c)}><title>{nome(c)}</title></rect>
         );
       })}
-      {marcas && livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
+      {livre && <Marcas s={s} cores={cores} p={p} vb={vb} numeros={marcas} />}
     </svg>
     {tresD && <Suspense fallback={null}><Cena3D s={s} eu={eu} cores={cores} deitado={deitado} vb={vb} aoPronto={setPronto} aoMata={setMata} livre={livre} svg={desenho} aoCasa={tocar3d} /></Suspense>}
     {tresD && pronto && (
@@ -274,7 +299,7 @@ export default function Tabuleiro({ s, cores, eu, deitado: emPe, selecionado, pa
     )}
     {livre && <button type="button" className="vista centro" onClick={() => { desenho.current?.parentNode.querySelector('.cena3d')?.dispatchEvent(new Event('recentrar')); aoCentrar?.(); }}>Centralizar</button>}
     {livre && <p className="vista-dica">Arraste para girar. Dois dedos ou a roda do mouse aproximam.</p>}
-    {marcas && !livre && <Marcas s={s} cores={cores} p={p} vb={vb} />}
+    {!livre && <Marcas s={s} cores={cores} p={p} vb={vb} numeros={marcas} />}
     </div>
   );
 }

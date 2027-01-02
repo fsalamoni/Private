@@ -8,6 +8,7 @@ import { CORES, MODOS } from '../engine/data.js';
 import { visualValido } from '../engine/premios.js';
 import { JanelaAparencia, Pertences } from '../game/aparencia.jsx';
 import { Janela, Traco } from '../game/pecas.jsx';
+import { comoVence } from '../engine/modos.js';
 import { EscolhaCapitao, FichaCapitao, resumoVariedade } from '../game/Variedade.jsx';
 import { Bandeira, Busto } from '../game/visuais.jsx';
 import { Denunciar } from './Capitao.jsx';
@@ -18,7 +19,7 @@ const PRONTAS = ['Boa sorte a todos!', 'Bom jogo!', 'Aceita uma troca?', 'Trégu
 const ritmo = (p) => (p.tempoTurno >= 86400 ? 'por turnos, 1 dia por jogada' : `${Math.round(p.tempoTurno / 60) || 1} min por jogada`);
 
 /** As regras da sala em uma linha, iguais na lista e na espera. */
-export const regrasDaSala = (p) => `${MODOS[p.modo].nome}, até ${p.meta} pontos, ${ritmo(p)}${p.minutos ? `, partida de ${p.minutos} minutos` : ''}${resumoVariedade(p) && `, com ${resumoVariedade(p)}`}`;
+export const regrasDaSala = (p) => `${MODOS[p.modo].nome}, ${comoVence(p.regras?.vitoria, p.meta)}, ${ritmo(p)}${p.minutos ? `, partida de ${p.minutos} minutos` : ''}${resumoVariedade(p) && `, com ${resumoVariedade(p)}`}`;
 
 /** O código da sala ou do torneio em uma folha, com o botão de chamar gente. */
 export const Codigo = ({ codigo, copiou, enviar }) => <div className="codigo folha graduada"><span>Código</span><b>{codigo}</b><button type="button" onClick={enviar}>{copiou ? 'Convite copiado' : 'Enviar convite'}</button></div>;

@@ -1,6 +1,7 @@
 import { CARTAS_RECURSO, MODOS, TESOUROS } from '../engine/data.js';
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, TAMANHOS } from '../engine/extras.js';
-import { chance, custosDe, limitesDe, textoCusto } from '../engine/regras.js';
+import { FROTAS, MODOS_REGIAO, modoVitoria, PROCURADO, VITORIAS } from '../engine/modos.js';
+import { chance, custosDe, mudancas, limitesDe, textoCusto } from '../engine/regras.js';
 import { useEffect, useRef, useState } from 'react';
 import { CartaEvento, CartaMissao, CartaPonto, CartaRecurso, CartaTesouro } from '../game/cartas.jsx';
 import { Custo, Dado, Icone, NOME_RECURSO, Regua, Traco } from '../game/pecas.jsx';
@@ -29,7 +30,7 @@ const PECAS = [
 ];
 const CAPITULOS = {
   comeco: ['Começo', 'leme'], turno: ['Seu turno', 'dado'], construcao: ['Construção', 'navio'], combate: ['Combate', 'sabres'], dados: ['Os dados e o que soma neles', 'dado'], cartas: ['As cartas', 'mapa'], negociacao: ['Negociação', 'tripulacao'],
-  tesouros: ['Tesouros', 'rota'], tempestade: ['Tempestade', 'bussola'], naufrago: ['Sem navios', 'luneta'], modos: ['Outros modos', 'bandeira'], origem: ['O que vem do manual e o que foi criado', 'pena'], variedades: ['Variedades', 'coroa'],
+  tesouros: ['Tesouros', 'rota'], tempestade: ['Tempestade', 'bussola'], naufrago: ['Sem navios', 'luneta'], modos: ['Outros modos', 'bandeira'], origem: ['O que vem do manual e o que foi criado', 'pena'], variedades: ['Variedades', 'coroa'], vitorias: ['Outras vitórias, regiões e frotas', 'rota'],
 };
 const Capitulo = ({ id, children }) => <section id={`regra-${id}`}><h2><Traco nome={CAPITULOS[id][1]} t={30} />{CAPITULOS[id][0]}</h2>{children}</section>;
 /** A conta de um lado da batalha em desenho. O texto ao lado já diz o mesmo, por isso o leitor de tela pula. */
@@ -71,12 +72,14 @@ export default function Regras({ embutida, regras }) {
   const conta = useConta();
   const s = { regras: embutida ? regras : conta?.config.regras };
   const Fora = embutida ? 'div' : 'main';
+  const fora = mudancas(s.regras);
   return (
     <Fora className={embutida ? 'regras' : 'pagina regras'}>
       {!embutida && <h1>Regras</h1>}
       <Indice embutida={embutida} />
       <div className={embutida ? 'livro' : 'livro folha graduada'}>
-      <p className="abre">Vence na hora quem somar {MODOS.livre.meta} Pontos de Saque. Cada navio no mar vale 1, cada ilha com sua bandeira vale 1 e cada Carta de Ponto de Saque vale 1. Navios afundam e ilhas trocam de dono, mas as cartas são suas para sempre.</p>
+      {fora.length > 0 && <p className="abre valendo-agora"><b>{embutida ? 'Nesta partida' : 'Valendo agora'}:</b> {fora.join('. ')}. O texto abaixo é o do jogo padrão.</p>}
+      <p className="abre">{modoVitoria(s) === 'pontos' ? 'Vence' : 'No jogo padrão, vence'} na hora quem somar {MODOS.livre.meta} Pontos de Saque. Cada navio no mar vale 1, cada ilha com sua bandeira vale 1 e cada Carta de Ponto de Saque vale 1. Navios afundam e ilhas trocam de dono, mas as cartas são suas para sempre.</p>
 
       <Capitulo id="comeco">
       <p>Todos rolam um dado. O maior resultado escolhe primeiro uma ilha de 1 caveira, e a escolha segue no sentido anti-horário. Você começa com a ilha, um navio no porto e 3 cartas. Quem escolheu por último joga primeiro, e a partida segue no sentido horário.</p>
@@ -163,7 +166,7 @@ export default function Regras({ embutida, regras }) {
       <Capitulo id="origem">
       <p><b>Do manual:</b> o objetivo e os pontos, o tabuleiro, o turno, a navegação, os custos e limites de construção, o combate com canhões e caveiras, o empate do atacante, o comércio, as ameaças, os subornos e tratados, a caça ao X, a Tempestade, o capitão sem navio, o duelo, as equipes, a meta ajustável e a partida por tempo.</p>
       <p><b>Criado para o jogo e presente em toda partida:</b> a lista das cartas de Tesouro, a divisão das cartas de recurso por tipo, o desenho das placas do mapa, os nomes das ilhas e o desempate quando o tempo acaba (mais pontos, depois mais Cartas de Ponto de Saque, depois mais navios).</p>
-      <p><b>Criado para o jogo e opcional:</b> tudo o que está em Variedades, além da campanha, dos torneios, da IA, das conquistas e do ranking.</p>
+      <p><b>Criado para o jogo e opcional:</b> tudo o que está em Variedades e em Outras vitórias, regiões e frotas, além da campanha, dos torneios, da IA, das conquistas e do ranking.</p>
       <h3>Onde o jogo faz diferente do manual</h3>
       <div className="rolagem"><table className="dobra"><thead><tr><th>Assunto</th><th>No manual</th><th>No jogo</th></tr></thead>
         <tbody>{DIFERENCAS.map(([a, m, j]) => <tr key={a}><th scope="row">{a}</th><td data-r="No manual">{m}</td><td data-r="No jogo">{j}</td></tr>)}</tbody></table></div>
@@ -186,6 +189,18 @@ export default function Regras({ embutida, regras }) {
       <h3>Missões secretas</h3>
       <p>Cada capitão recebe uma missão que só ele vê. Quem cumpre ganha 1 Carta de Ponto de Saque e recebe outra missão, até {MAX_MISSOES} por partida. Feitos contam a partir do momento em que a missão chega.</p>
       <ul className="grade">{Object.keys(MISSOES).map((m) => <li key={m}><CartaMissao missao={m} /></li>)}</ul>
+      </Capitulo>
+
+      <Capitulo id="vitorias">
+      <p>Ficam desligados. Só quem administra o jogo liga, para todos. Quando valem, a mesa mostra o objetivo e quanto falta. <Nosso /></p>
+      <h3>Como se vence</h3>
+      <ul>{Object.entries(VITORIAS).filter(([k]) => k !== 'pontos').map(([k, x]) => <li key={k}><b>{x.nome}.</b> {x.resumo}</li>)}</ul>
+      <p>Esses modos têm um limite de rodadas. Se ninguém cumprir o objetivo até lá, vence quem estiver mais perto; no empate, quem tiver mais pontos. Quem sai da partida entrega as cartas a quem o derrubou.</p>
+      <h3>O que as ilhas rendem</h3>
+      <ul>{Object.entries(MODOS_REGIAO).filter(([k]) => k !== 'nao').map(([k, x]) => <li key={k}><b>{x.nome}.</b> {x.resumo}</li>)}</ul>
+      <h3>Navios das Coroas</h3>
+      <p>Navegam sozinhos no começo de cada rodada, a partir da segunda. Não têm pontos, não negociam e não conquistam ilhas. Qualquer capitão pode atacá-los.</p>
+      <ul>{Object.values(FROTAS).map((x) => <li key={x.nome}><b>{x.nome}.</b> {x.resumo} Tem {x.vidas} vidas e {x.canhoes} {x.canhoes === 1 ? 'canhão' : 'canhões'}.</li>)}<li><b>Procurado.</b> {PROCURADO}</li></ul>
       </Capitulo>
       </div>
     </Fora>

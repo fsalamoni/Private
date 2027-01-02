@@ -57,7 +57,7 @@ test('no jogo do manual nada disto existe no estado', () => {
 for (const [nome, regras, mais] of [
   ['ilhas', vence('ilhas')], ['coroa', vence('coroa')], ['dominacao', vence('dominacao', { parte: 60 })], ['eliminacao', vence('eliminacao')],
   ['regioes', vence('regioes')], ['tesouro', vence('tesouro')], ['pontos com tudo ligado', TUDO], ['ilhas com tudo ligado', { ...TUDO, ...vence('ilhas') }],
-  ['dominacao em duplas', vence('dominacao', { parte: 60 }), { modo: '2x2' }], ['tesouro no hexágono', { ...vence('tesouro'), ...TUDO, grade: 'hexagonal' }],
+  ['dominacao em duplas', vence('dominacao', { parte: 60 }), { modo: '2x2' }], ['eliminacao na névoa', { ...TUDO, ...vence('eliminacao') }, { mapa: 'nevoa' }], ['tesouro no hexágono', { ...vence('tesouro'), ...TUDO, grade: 'hexagonal' }],
 ]) {
   test(`a partida por ${nome} acaba, sem perder nem criar cartas`, () => {
     for (let k = 1; k <= 2; k += 1) {

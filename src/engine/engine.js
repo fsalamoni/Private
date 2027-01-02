@@ -17,7 +17,7 @@ import { contarFeito } from './premios.js';
 import { chance, custosDe, lerRegras, limitesDe, porDados, textoNaRegra } from './regras.js';
 import { comoJogador, ehCoroa, navegarFrotas, partiu, quantos, saquear } from './frotas.js';
 import { dividirMapa } from './regioes.js';
-import { modoVitoria } from './modos.js';
+import { FROTAS, modoVitoria } from './modos.js';
 import { limiteDe, porChegada, progresso, regiaoDoLado, temEliminacao } from './vitoria.js';
 
 const LADO = 6;
@@ -488,6 +488,7 @@ export function novaPartida({
     const meio = (i) => ilhas.reduce((t, o) => t + distancia(s, i.casas[0], o.casas[0]), 0);
     const alvo = ilhas.sort((a, b) => Math.min(b.caveiras, 2) - Math.min(a.caveiras, 2) || meio(a) - meio(b))[0];
     s.coroa = alvo.id;
+    if (alvo.id !== s.vulcao) alvo.nome = 'Ilha da Coroa';
     s.posse = null;
   }
   if (missoes) for (const j of s.jogadores) novaMissao(s, j, rand);
@@ -695,7 +696,7 @@ function ferir(s, n, premiado) {
     }
     dono.recompensa = 0;
   }
-  anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premio.length ? `. ${quem.nome} ganhou ${premio.join(' e ')}` : ''}.`, { quem: dono.id, por: quem?.id ?? null, casa: n.casa, ...(n.classe && { classe: n.classe }) });
+  anotar(s, 'afundou', `${n.classe ? FROTAS[n.classe].nome : `Um navio de ${dono.nome}`} afundou${premio.length ? `. ${quem.nome} ganhou ${premio.join(' e ')}` : ''}.`, { quem: dono.id, por: quem?.id ?? null, casa: n.casa, ...(n.classe && { classe: n.classe }) });
   return true;
 }
 
@@ -828,7 +829,7 @@ function conferirNaufragio(s, rand) {
 function dadosDoAlvo(s, alvo) {
   if (alvo.navio != null) {
     const n = s.navios.find((x) => x.id === alvo.navio);
-    return { dono: n.dono, nome: `um navio de ${jogador(s, n.dono).nome}`, casa: n.casa };
+    return { dono: n.dono, nome: n.classe ? FROTAS[n.classe].nome : `um navio de ${jogador(s, n.dono).nome}`, casa: n.casa };
   }
   const i = s.ilhas[alvo.ilha];
   return { dono: i.dono, nome: i.nome, casa: i.casas[0] };

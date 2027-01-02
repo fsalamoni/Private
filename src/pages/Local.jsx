@@ -4,7 +4,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CORES, MODOS } from '../engine/data.js';
 import { MAPAS, TAMANHOS } from '../engine/extras.js';
 import { jogador } from '../engine/engine.js';
-import { feitosLocais, guardarVisual, meusMapas, rostoLocal, visualLocal } from '../core/aparelho.js';
+import { comoVence, modoVitoria } from '../engine/modos.js';
+import { feitosLocais, guardarVisual, lembrado, meusMapas, rostoLocal, visualLocal } from '../core/aparelho.js';
 import { cadaUmSeuNavio, capituloEmJogo, comecar, partidaSalva, revancheLocal, useLocal } from '../game/local.js';
 import { JanelaAparencia, Pertences } from '../game/aparencia.jsx';
 import { NovasConquistas } from '../game/visuais.jsx';
@@ -22,6 +23,8 @@ export const NIVEIS = { 1: 'Grumete', 2: 'Contramestre', 3: 'Capitão' };
 /** Modo, quantos capitães, pontos e tempo. `rostos` são os retratos de quem já está na mesa. */
 function ComoJogar({ v, mudar, turno, rostos = [12, 1, 2, 7, 4, 15] }) {
   const m = MODOS[v.modo];
+  const regras = lembrado('regras') || {}; // as que o admin deixou valendo
+  const porPontos = modoVitoria({ regras }) === 'pontos';
   const set = (x) => mudar({ ...v, ...x });
   const time = (i) => (m.equipes ? i % m.equipes : i);
   return (
@@ -49,10 +52,11 @@ function ComoJogar({ v, mudar, turno, rostos = [12, 1, 2, 7, 4, 15] }) {
         })}
       </div>
       <div className="campos">
-        <div className="passo-conta" role="group" aria-label="Pontos para vencer"><b>Pontos para vencer</b>
+        {porPontos ? <div className="passo-conta" role="group" aria-label="Pontos para vencer"><b>Pontos para vencer</b>
           <button type="button" className="mini" aria-label="Menos 1 ponto" disabled={v.meta <= 5} onClick={() => set({ meta: v.meta - 1 })}>−</button>
           <output>{v.meta}</output>
           <button type="button" className="mini" aria-label="Mais 1 ponto" disabled={v.meta >= 25} onClick={() => set({ meta: v.meta + 1 })}>+</button></div>
+          : <p className="passo-conta"><b>Como se vence</b><span>{comoVence(regras.vitoria)}</span></p>}
         <label>Tempo de partida<select value={v.minutos} onChange={(e) => set({ minutos: Number(e.target.value) })}><option value="0">Sem limite</option>{[20, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} minutos</option>)}</select></label>
         {turno && <label>Tempo por jogada<select value={v.tempoTurno} onChange={(e) => set({ tempoTurno: Number(e.target.value) })}><option value="60">1 minuto</option><option value="120">2 minutos</option><option value="300">5 minutos</option><option value="86400">1 dia (por turnos)</option></select></label>}
       </div>
@@ -118,6 +122,8 @@ export function Nova() {
   const ir = useNavigate();
   const [q] = useSearchParams();
   const { perfil } = useConta();
+  const regras = lembrado('regras') || {};
+  const porPontos = modoVitoria({ regras }) === 'pontos';
   const [v, setV] = useState(() => {
     const meu = meusMapas()[q.get('mapa')]; // veio do editor
     return {
@@ -169,7 +175,7 @@ export function Nova() {
         </div>
         <QualMar v={v} mudar={setV} />
         <div className="zarpar">
-          <p><b>{v.vagas} capitães, {MODOS[v.modo].nome.toLowerCase()}</b><small>{[MAPAS[v.mapa].nome, resumoVariedade({ ...v, mapa: null, tamanho: v.tamanho || (v.vagas === 2 ? 'pequeno' : 'medio') })].filter(Boolean).join(', ')}. Vence quem fizer {v.meta} pontos.</small></p>
+          <p><b>{v.vagas} capitães, {MODOS[v.modo].nome.toLowerCase()}</b><small>{[MAPAS[v.mapa].nome, resumoVariedade({ ...v, mapa: null, tamanho: v.tamanho || (v.vagas === 2 ? 'pequeno' : 'medio'), regras })].filter(Boolean).join(', ')}. {porPontos ? `Vence quem fizer ${v.meta} pontos.` : `Vitória: ${comoVence(regras.vitoria)}.`}</small></p>
           <button className="forte" type="submit">Zarpar</button>
           {erro && <p className="aviso" role="alert">{erro}</p>}
         </div>

@@ -5,15 +5,15 @@
 
 // ---------------------------------------------------------------- vitória: { modo, parte, ilhas, rodadas, regioes, cargas, limite }
 
-/** `resumo` aparece na escolha; `icone` é o desenho do placar; `usa` diz quais números o modo lê. */
+/** `resumo` aparece na escolha; `unidade` é o que se conta; `icone` é o desenho do placar; `usa` diz quais números o modo lê. */
 export const VITORIAS = {
-  pontos: { nome: 'Pontos', icone: 'saque', resumo: 'O jogo do manual: vence quem chegar primeiro aos pontos da partida.', usa: [] },
-  ilhas: { nome: 'Conquista de ilhas', icone: 'ilha', resumo: 'Vence na hora quem tiver o número combinado de ilhas.', usa: ['ilhas', 'limite'] },
-  coroa: { nome: 'Ilha da Coroa', icone: 'ilha', resumo: 'Uma ilha marcada no mapa. Vence quem a conquistar e segurar por algumas rodadas.', usa: ['rodadas', 'limite'] },
-  dominacao: { nome: 'Dominação total', icone: 'ilha', resumo: 'Vence quem dominar as ilhas do mapa. Quem ficar sem navio e sem ilha sai da partida.', usa: ['parte', 'limite'] },
-  eliminacao: { nome: 'Eliminação', icone: 'navio', resumo: 'Quem ficar sem navio e sem ilha sai da partida. Vence o último no mar.', usa: ['limite'] },
-  regioes: { nome: 'Senhor das regiões', icone: 'ilha', resumo: 'Vence quem dominar regiões inteiras ao mesmo tempo. O mapa vem dividido em regiões.', usa: ['regioes', 'limite'] },
-  tesouro: { nome: 'Galeão do tesouro', icone: 'ouro', resumo: 'Um galeão espanhol carregado cruza o mapa. Vence quem tomar a carga e levá-la a um porto próprio. Rival que vencer o navio no caminho fica com ela.', usa: ['cargas', 'limite'] },
+  pontos: { nome: 'Pontos', unidade: ['ponto', 'pontos'], icone: 'saque', resumo: 'O jogo do manual: vence quem chegar primeiro aos pontos da partida.', usa: [] },
+  ilhas: { nome: 'Conquista de ilhas', unidade: ['ilha', 'ilhas'], icone: 'ilha', resumo: 'Vence na hora quem tiver o número combinado de ilhas.', usa: ['ilhas', 'limite'] },
+  coroa: { nome: 'Ilha da Coroa', unidade: ['rodada', 'rodadas'], icone: 'ilha', resumo: 'Uma ilha marcada no mapa. Vence quem a conquistar e segurar por algumas rodadas.', usa: ['rodadas', 'limite'] },
+  dominacao: { nome: 'Dominação total', unidade: ['ilha', 'ilhas'], icone: 'ilha', resumo: 'Vence quem dominar as ilhas do mapa. Quem ficar sem navio e sem ilha sai da partida.', usa: ['parte', 'limite'] },
+  eliminacao: { nome: 'Eliminação', unidade: ['rival', 'rivais'], icone: 'navio', resumo: 'Quem ficar sem navio e sem ilha sai da partida. Vence o último no mar.', usa: ['limite'] },
+  regioes: { nome: 'Senhor das regiões', unidade: ['região', 'regiões'], icone: 'ilha', resumo: 'Vence quem dominar regiões inteiras ao mesmo tempo. O mapa vem dividido em regiões.', usa: ['regioes', 'limite'] },
+  tesouro: { nome: 'Galeão do tesouro', unidade: ['carga', 'cargas'], icone: 'ouro', resumo: 'Um galeão espanhol carregado cruza o mapa. Vence quem tomar a carga e levá-la a um porto próprio. Rival que vencer o navio no caminho fica com ela.', usa: ['cargas', 'limite'] },
 };
 
 /** Números que o admin ajusta: [mínimo, máximo, nome, explicação]. */
@@ -96,19 +96,24 @@ export function lerFrotas(v) {
 // ---------------------------------------------------------------- o que muda, em frases
 
 const conta = (k, um, varios) => `${k} ${k === 1 ? um : varios}`;
-/** Uma frase por troca em relação ao manual. Recebe as três partes já conferidas. */
-export function mudancasDosModos({ vitoria: v, regioes, frotas }) {
+/** Como se vence, em poucas palavras: "até 10 pontos", "Ilha da Coroa (segurar por 5 rodadas)". */
+export function comoVence(vitoria, meta) {
+  const v = vitoria || VITORIA_PADRAO;
+  if (v.modo === 'pontos') return `até ${meta} pontos`;
   const alvo = {
     ilhas: () => conta(v.ilhas, 'ilha', 'ilhas'), coroa: () => `segurar por ${conta(v.rodadas, 'rodada', 'rodadas')}`,
     dominacao: () => (v.parte === 100 ? 'todas as ilhas' : `${v.parte}% das ilhas`), regioes: () => conta(v.regioes, 'região', 'regiões'),
     tesouro: () => conta(v.cargas, 'carga entregue', 'cargas entregues'), eliminacao: () => 'o último no mar',
-  }[v.modo];
-  return [
-    alvo && `Vitória: ${VITORIAS[v.modo].nome} (${alvo()}), até a rodada ${v.limite}`,
-    regioes.modo === 'ilhas' && 'Cada ilha rende sempre o mesmo recurso',
-    regioes.modo === 'regioes' && `Mapa em regiões com recurso próprio${regioes.bonus ? ` e ${conta(regioes.bonus, 'carta', 'cartas')} a mais por região completa` : ''}`,
-    frotas.patrulha && conta(frotas.patrulha, 'patrulha britânica', 'patrulhas britânicas'),
-    frotas.galeao && conta(frotas.galeao, 'galeão espanhol', 'galeões espanhóis'),
-    frotas.procurado && 'Recompensa pela cabeça de quem saqueia (Procurado)',
-  ].filter(Boolean);
+  }[v.modo]();
+  return `${VITORIAS[v.modo].nome} (${alvo})`;
 }
+/** Regiões, recursos e frotas ligados, uma frase por um. */
+export const marDiferente = ({ regioes, frotas }) => [
+  regioes?.modo === 'ilhas' && 'Cada ilha rende sempre o mesmo recurso',
+  regioes?.modo === 'regioes' && `Mapa em regiões com recurso próprio${regioes.bonus ? ` e ${conta(regioes.bonus, 'carta', 'cartas')} a mais por região completa` : ''}`,
+  frotas?.patrulha > 0 && conta(frotas.patrulha, 'patrulha britânica', 'patrulhas britânicas'),
+  frotas?.galeao > 0 && conta(frotas.galeao, 'galeão espanhol', 'galeões espanhóis'),
+  frotas?.procurado && 'Recompensa pela cabeça de quem saqueia (Procurado)',
+].filter(Boolean);
+/** O que muda em relação ao manual, uma frase por troca. Recebe as três partes já conferidas. */
+export const mudancasDosModos = (r) => [r.vitoria.modo !== 'pontos' && `Vitória: ${comoVence(r.vitoria)}, até a rodada ${r.vitoria.limite}`, ...marDiferente(r)].filter(Boolean);

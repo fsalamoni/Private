@@ -9,6 +9,7 @@ import { useConta } from '../core/conta.jsx';
 import { RECURSOS } from '../engine/data.js';
 import { ehManual, FAIXAS, lerRegras, MANUAL, mudancas, NOME_PECA, PECAS, PRECO_MAXIMO, textoCusto } from '../engine/regras.js';
 import { Icone, Janela, NOME_RECURSO } from '../game/pecas.jsx';
+import ModosAdmin from './ModosAdmin.jsx';
 import { jogarTeste, partidaSalva } from '../game/local.js';
 
 const LIMITES = [['navios', 'navio', 'Navios por frota'], ['canhoes', 'canhao', 'Canhões por navio'], ['mastros', 'mastro', 'Mastros por navio'], ['vidas', 'vida', 'Vidas de cada navio']];
@@ -56,6 +57,8 @@ export default function RegrasAdmin() {
       <ul className="precos limites">{LIMITES.map(([k, icone, t]) => (
         <li key={k}><label><span><Icone nome={icone} t={30} />{t}</span><select value={r.limites[k]} onChange={(e) => mudar({ limites: { ...r.limites, [k]: Number(e.target.value) } })}>{ate(...FAIXAS[k])}</select></label><small>No manual: {MANUAL.limites[k]}</small></li>
       ))}</ul>
+
+      <ModosAdmin r={r} mudar={mudar} />
 
       {(falta || erro) && <p className="aviso" role="alert">{falta || erro}</p>}{msg && <p role="status">{msg}</p>}
       <div className="fileira">

@@ -17,7 +17,7 @@ from malha import Malha, rgb
 from palco import conta, nos, principal
 
 PI = math.pi
-MADEIRAS = (*pecas.MADEIRA, *pecas.TABUA, pecas.ESCURA, '#9a6b3c', '#86592f', '#c89a62', '#6b4526', '#f0cf94', '#d9ac66')
+MADEIRAS = (*pecas.MADEIRA, *pecas.TABUA, pecas.ESCURA, '#9a6b3c', '#86592f', '#c89a62', '#6b4526', '#f0cf94', '#d9ac66', '#a0642f', '#b0733a', '#c48b4e')
 GRUPOS = {'madeira': MADEIRAS, 'ouro': (pecas.OURO, '#d99a22', '#ffd66b', '#f7c94f', '#e0a22a', '#ffd05a', '#ffc93c', '#ffdd70', '#f2a91e', '#e9b23c'),
           'ferro': (pecas.FERRO, '#8494a3', '#74838f', '#93a4b2', '#8e9aa4', '#23282e'), 'vidro': ('#2f7d52', '#e5384f', '#35b0e6', '#3fcf7f')}
 PELE = ('#a33a55', '#8c2c4a', '#b04a60', '#f0b39a', '#f7cdb4', '#ffe3d0', '#b0596a')
@@ -270,7 +270,26 @@ def tentaculo(nome, pts, grosso, semente):
     return m
 
 
+def barril(m, g):
+    """Barril de aduelas curvas com quatro aros: 2,4 de altura e 1,14 de raio."""
+    raio = lambda z: 1.14 - 0.3 * ((z - 1.2) / 1.2) ** 2
+    n, zs = 16, np.linspace(0, 2.4, 15)
+    for i in range(n):
+        ini, a0 = len(m.f), 2 * PI * i / n
+        us = ((0, -0.03), (0.06, 0), (0.5, 0.012), (0.94, 0), (1, -0.03))
+        _grade(m, [[g @ Vector(((raio(z) + d) * math.cos(a0 + 2 * PI * u / n), (raio(z) + d) * math.sin(a0 + 2 * PI * u / n), z)) for u, d in us] for z in zs],
+               pecas.MADEIRA[(i * 3) % 4], fora=lambda c: g @ Vector((0, 0, (g.inverted() @ c).z)), varia=0)
+        veio(m, ini, Vector((0, 0, 1)), g)
+    for z in (0.14, 0.62, 1.62, 2.1): _torno(m, [(raio(z), z), (raio(z) + 0.05, z + 0.01), (raio(z + 0.17) + 0.05, z + 0.16), (raio(z + 0.17), z + 0.17)], pecas.FERRO, lados=48, m=g, liso=True)
+    for z, s in ((2.3, 1), (0.1, -1)):
+        for i in range(7):  # tampa de tábuas
+            y = -0.78 + 0.26 * i
+            m.caixa((0, y, z), (2 * math.sqrt(max(0.05, 0.84 ** 2 - y * y)), 0.25, 0.06), pecas.TABUA[i % 4], m=g)
+    _torno(m, [(0.74, 2.3), (0.74, 2.4), (0.84, 2.4)], pecas.ESCURA, lados=48, m=g, liso=True)
+
+
 pecas.moeda, pecas.ouro, pecas.por_palmeira, cenario.tentaculo = moeda, ouro, palmeira, tentaculo
+pecas.por_barril, cenario.por_barril_deitado = barril, lambda m, g: barril(m, g @ Matrix.Scale(2.1, 4))
 
 
 def moeda_solta():

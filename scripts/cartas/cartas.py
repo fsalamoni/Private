@@ -322,7 +322,7 @@ def tesouro_forja():
     barra = videos.Malha('barra')
     barra.caixa((0, 0, 0), (2.2, 0.3, 0.2), '#ff8a2a')
     o = p.peca([barra], 0.5, -0.6, z + 2.1, 0.15)[0]
-    fino.pinta(o, videos.material('quente', '#ff7a1c', 7))
+    fino.pinta(o, videos.material('quente', '#ff6a1c', 2.2))
     b = gente(p, c.altura, 5, -1.5, -0.2, -0.45, dict(GOLPE, braco_e=(-0.95, 0.1, 0), antebraco_e=(-0.3, 0, 0)))
     fino.na_mao(p, b, fino.martelo(), giro=(-1.2, 0, 0), k=1.1)
     s = random.Random(3)
@@ -332,9 +332,8 @@ def tesouro_forja():
         f = lambda q: Vector((0.9 + math.cos(a) * v * q, -0.6 + math.sin(a) * v * q, z + 2.25 + s_alto * q - 2.6 * q * q))
         s_alto = s.uniform(1, 4.4)
         riscos.append([f(k), f(k + 0.05), f(k + 0.1)])
-    fino.vento(p, riscos, '#ffb04a', 0.035, 1)
-    videos.material('vento')
-    fino.principal(fino.bpy.data.materials['vento']).inputs['Emission Strength'].default_value = 14
+    fino.vento(p, riscos, '#ff9a3a', 0.022, 1)
+    fino.principal(fino.bpy.data.materials['vento']).inputs['Emission Strength'].default_value = 2.4
     p.ponto((0.9, -1.4, z + 3.0), '#ff8a3a', 420, 0.5)
     # fogueira de tábuas ao lado
     f = videos.Malha('fogueira')
@@ -344,8 +343,8 @@ def tesouro_forja():
         l = videos.Malha('lingua')
         l.torno([(0, 0), (0.42, 0.35), (0.34, 0.9), (0.12, 1.6), (0, 2.1)], '#ffb04a')
         o = p.peca([l], 4.3 + math.cos(i * 2.1) * 0.35, 0.8 + math.sin(i * 2.1) * 0.35, z + 0.25, i, 0.7 + 0.12 * (i % 3))[0]
-        fino.pinta(o, videos.material(f'chama{i % 2}', ('#ff7a1c', '#ffc23c')[i % 2], 5))
-    p.ponto((4.3, -0.2, z + 1.8), '#ff8a3a', 500, 0.8)
+        fino.pinta(o, videos.material(f'chama{i % 2}', ('#ff5a14', '#ff9c2c')[i % 2], 1.8))
+    p.ponto((4.3, -0.4, z + 1.8), '#ff7a30', 260, 0.8)
     p.peca(pecas.ferro(), -4.6, 0.6, z - 0.05, 0.4, 0.3)
     p.camera(lambda t: ((1.2, -10.8, z + 2.9), (0.4, 0, z + 1.9)), 37)
     neblina(nev, 900)
@@ -360,10 +359,10 @@ def tesouro_barris():
     z = c.altura(0, 0)
     barril(p, -2.6, 0.6, z - 0.15, 1.75, 0.4)
     barril(p, 2.3, 1.0, z - 0.1, 1.75, 1.9)
-    barril(p, -1.9, -2.4, z + 1.55, 1.7, -0.75, PI / 2)
+    barril(p, -1.2, -3.0, z + 1.5, 1.6, 0.9, PI / 2)
     p.peca(fino.caneca(), 3.1, -2.5, c.altura(3.1, -2.5), -0.4, 0.62)
     p.peca(pecas.rum(), 4.7, -1.5, c.altura(4.7, -1.5) - 0.05, 0.3, 0.36)
-    p.camera(lambda t: ((1.5, -13.5, z + 4.6), (0.4, 0, z + 1.75)), 38)
+    p.camera(lambda t: ((2.5, -15.5, z + 5), (0.5, -0.3, z + 1.8)), 37)
     neblina(nev, 900)
     return p, 0
 
@@ -405,14 +404,14 @@ def navio_em(hora, nome, rumo=0.6, olho=(10, -44, 6), alvo=(0, 0, 12), lente=32,
 
 def tesouro_vela():
     """Vela de seda: a chalupa com o pano novo, quase luz, cheio de vento."""
-    p, mar, nev, n = navio_em('tarde', '01_chalupa', 0.45, (4, -40, 4), (0, 0, 13.5), 35, astro=(0.1, 1, 0.3), luz=0.15)
+    p, mar, nev, n = navio_em('tarde', '01_chalupa', 0.45, (4, -46, 4), (0.5, 0, 14.5), 29, astro=(0.1, 1, 0.3), luz=0.15)
     for m in fino.bpy.data.materials:
         if m.name.startswith('velame'):
             b = fino.principal(m)
             b.inputs['Emission Strength'].default_value = 0.55
             b.inputs['Sheen Weight'].default_value = 1
             b.inputs['Roughness'].default_value = 0.35
-    fino.vento(p, [[(-34 + i * 4, -8 + i * 2, 11 + i * 4), (-20 + i * 4, -7, 14 + i * 3.6), (-4 + i * 3, -9, 12 + i * 4), (16, -8, 15 + i * 3.4), (30, -6, 13 + i * 4)] for i in range(4)], raio=0.16)
+    fino.vento(p, [[(-34 + i * 4, -8 + i * 2, 11 + i * 4), (-20 + i * 4, -7, 14 + i * 3.6), (-4 + i * 3, -9, 12 + i * 4), (16, -8, 15 + i * 3.4), (30, -6, 13 + i * 4)] for i in (0, 3)], raio=0.1, forca=0.35)
     neblina(nev, 900)
     return p, 1
 
@@ -449,16 +448,16 @@ def tesouro_carpinteiro():
     p, nev, z = conves('noite', astro=(-0.35, 1, 0.3), luz=0.9)
     b = gente(p, lambda x, y: z, 11, 1.4, 0.2, -0.75, dict(GOLPE, braco_e=(-1.0, 0.1, 0), antebraco_e=(-0.3, 0, 0)))
     fino.fantasma(b)
-    fino.na_mao(p, b, fino.martelo(), giro=(-1.2, 0, 0), k=1.15)
+    fino.na_mao(p, b, fino.martelo(), giro=(-1.6, 0, 0), k=0.95)
     m = videos.Malha('bancada')
     for i in range(3): m.caixa((3.4, -1.1 + i * 0.45, z + 1.42), (3.0, 0.42, 0.14), pecas.TABUA[i], giro=(0, 0, 0.1))
     for x in (2.3, 4.5):
         for s in (-1, 1): m.tubo([(x, -0.7 + s * 0.55, z), (x, -0.7 + s * 0.15, z + 1.4)], 0.09, pecas.MADEIRA[1])
     for i in range(5): m.caixa((-0.3 + i * 0.1, -1.9 + i * 0.1, z + 0.08 + i * 0.15), (2.6, 0.5, 0.13), pecas.MADEIRA[i % 4], giro=(0, 0, 0.3 + 0.12 * (i % 2)))
     p.peca([m])
-    p.ponto((1.9, -1.2, z + 2.6), '#6ff0dc', 230, 0.8)
+    p.ponto((1.9, -1.2, z + 2.6), '#5fd8ff', 200, 0.8)
     p.ponto((-2.5, -4.2, z + 4.5), '#8fb2ff', 200, 1.5)
-    p.camera(lambda t: ((1.7, -4.5, z + 2.35), (1.95, 0.6, z + 1.75)), 20)
+    p.camera(lambda t: ((1.6, -4.5, z + 2.5), (1.95, 0.6, z + 2.0)), 17)
     neblina(nev, 900)
     return p, 0
 
@@ -467,7 +466,7 @@ def tesouro_vento():
     """Vento de popa: o brigue voa sobre a água, velas cheias e espuma na proa."""
     p, mar, nev, n = navio_em('dia', '03_brigue', -0.5, (26, -40, 4.5), (1, 0, 11.5), 30, astro=(-0.7, 1, 0.5), ondas=0.8, anda=11, estado={'arfa': 0.07, 'aderna': -0.08})
     videos.Particulas(p, videos.gota(), videos.material('agua_solta', None, 0.1, 0.4), sum((videos.respingo(0.3 + i * 0.1, tuple(n.matriz(1) @ Vector((12, s, 0.5))), 60, 11, 0.8, random.Random(i), (0.1, 0.34)) for i, s in enumerate((-2, 2, -2.5, 2.5))), []))
-    fino.vento(p, [[(-44, 10 + i, 7 + i * 5), (-26, 4, 9 + i * 5), (-8, -7, 7 + i * 5), (12, -14, 10 + i * 4.6), (24, -16, 8 + i * 5)] for i in range(4)], raio=0.17)
+    fino.vento(p, [[(-44, 10 + i, 7 + i * 5), (-26, 4, 9 + i * 5), (-8, -7, 7 + i * 5), (12, -14, 10 + i * 4.6), (24, -16, 8 + i * 5)] for i in (0, 2, 3)], raio=0.11, forca=0.4)
     neblina(nev, 900)
     return p, 1
 

@@ -13,7 +13,9 @@ import {
 import { Bordo, CartaEvento } from './Variedade.jsx';
 import Tabuleiro from './Tabuleiro.jsx';
 import Cinema, { useCinema } from './Cinema.jsx';
-import { Contador, Custo, Dado3D as Dado, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
+import { peleDe, useDadosNoMapa } from './dados.js';
+import { Contador, Custo, Dado as FaceDado, Dado3D, Icone, Janela, NOME_RECURSO, Rosto } from './pecas.jsx';
+import { Papel } from './visuais.jsx';
 import { ajustar, musica, querCalma, semCartas, tocar, useAjustes, vibrar } from './som.js';
 import { Controles } from '../pages/Ajustes.jsx';
 import Regras from '../pages/Regras.jsx';
@@ -41,12 +43,13 @@ function useAgora(ligado) {
 
 /** Som e vibração de cada linha nova do diário. Os atrasos acompanham os tiros e o baú da Cena3D. */
 const SOM_DE = {
-  dado: () => tocar('dado'),
-  sorte: () => tocar('dado'),
-  batalha: (d, eu) => {
+  // dado que rola no mapa faz o próprio barulho, batida por batida (dados3d.js)
+  dado: (d, eu, noMapa) => { if (!noMapa) tocar('dado'); },
+  sorte: (d, eu, noMapa) => { if (!noMapa) tocar('dado'); },
+  batalha: (d, eu, noMapa) => {
     tocar('canhao'); tocar('canhao', 380);
     tocar(d.venceu ? 'explosao' : 'agua', 450); tocar(d.venceu ? 'agua' : 'explosao', 830);
-    tocar('dado', 750);
+    if (!noMapa) tocar('dado', 750);
     if (eu && [d.quem, d.rival].includes(eu)) vibrar([60, 300, 90]); // `eu` pode faltar (plateia)
   },
   afundou: (d, eu) => { tocar('afundou', 1000); if (d.quem === eu) vibrar([200, 80, 200]); },
@@ -69,12 +72,12 @@ const SOM_DE = {
   roubo: () => tocar('carta'),
   fim: (d, eu, s) => tocar(!eu || s.fim?.vencedores.includes(eu) ? 'vitoria' : 'derrota', 400), // plateia ouve a fanfarra
 };
-function useSons(s, eu) {
+function useSons(s, eu, noMapa) {
   const ouvido = useRef(s.seq);
   useEffect(() => {
     const novos = s.diario.filter((d) => d.seq > ouvido.current);
     ouvido.current = s.seq;
-    novos.slice(-4).forEach((d) => SOM_DE[d.tipo]?.(d, eu, s));
+    novos.slice(-4).forEach((d) => SOM_DE[d.tipo]?.(d, eu, noMapa));
   }, [s, eu]);
   useEffect(() => { musica(true); return () => musica(false); }, []);
 }
@@ -152,7 +155,7 @@ function useVoo(mao, pausado) {
 }
 
 const GRANDES = ['batalha', 'tesouro', 'tempestade', 'sorte', 'dado', 'evento', 'missao', 'erupcao', 'kraken'];
-const DURA = { tesouro: 3600, batalha: 3000, dado: 1100, evento: 2600 };
+const DURA = { tesouro: 3600, batalha: 3600, dado: 1500, evento: 2600 };
 /**
  * Mostra batalhas, tesouros, Tempestade e dados, um de cada vez. O que é comigo (`espera`) fica até o toque;
  * o resto some sozinho. Com `pausado` (vídeo passando) o relógio não anda, para o vídeo não comer o cartão.
@@ -180,17 +183,32 @@ function useAcontecimentos(s, eu, pausado) {
   return [fila[0], () => setFila((f) => f.slice(1))];
 }
 
-function Acontecimento({ d, s, eu, dispensar }) {
+/** true enquanto um dado rola no mapa: o resultado não aparece escrito antes de ele parar. */
+function useRolando(s, noMapa) {
+  const visto = useRef(s.seq);
+  const [rola, setRola] = useState(false);
+  useLayoutEffect(() => {
+    if (noMapa && s.diario.some((d) => d.seq > visto.current && ['dado', 'sorte', 'batalha'].includes(d.tipo))) setRola(true);
+    visto.current = s.seq;
+  }, [s, noMapa]);
+  useEffect(() => { if (!rola) return undefined; const t = setTimeout(() => setRola(false), 1250); return () => clearTimeout(t); }, [rola]);
+  return rola;
+}
+
+/** `noMapa`: os dados estão rolando na cena 3D. O cartão espera eles pararem e mostra só as faces e a conta. */
+function Acontecimento({ d, s, eu, dispensar, noMapa }) {
+  const Dado = noMapa ? FaceDado : Dado3D;
+  if (noMapa && d.tipo === 'dado') return <span className="sr">{d.texto}</span>;
   const carta = d.tipo === 'tesouro' && TESOUROS.find((t) => t.id === d.carta);
   const toque = d.espera && <small className="toque">Toque para continuar.</small>;
   return (
-    <button type="button" className={`acontecimento ${d.tipo}`} onClick={dispensar} autoFocus={d.espera}>
+    <button type="button" className={`acontecimento ${d.tipo}${noMapa && ['batalha', 'sorte'].includes(d.tipo) ? ' no-mapa' : ''}`} onClick={dispensar} autoFocus={d.espera}>
       {d.tipo === 'batalha' && (
         <>
           <span className="lados">
-            <span><Dado n={d.ataque[0]} cor="#c8322a" atraso={700} /><b>+{d.ataque[1]} <small>de canhão</small></b><small>{jogador(s, d.quem).nome}</small></span>
+            <span><Dado n={d.ataque[0]} pele={peleDe(s, d.quem, 'atacar')} atraso={700} /><b>{d.ataque[0]} + {d.ataque[1]} <small>{d.ataque[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.ataque[0] + d.ataque[1]}</b><small><Papel nome="atacar" /> {jogador(s, d.quem).nome}</small></span>
             <em>{d.ataque[0] + d.ataque[1]} × {d.defesa[0] + d.defesa[1]}</em>
-            <span><Dado n={d.defesa[0]} cor="#1c2630" atraso={800} /><b>+{d.defesa[1]} <small>{d.ilha != null ? 'de caveira' : 'de canhão'}</small></b><small>{d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
+            <span><Dado n={d.defesa[0]} pele={peleDe(s, d.rival, 'defender')} atraso={800} /><b>{d.defesa[0]} + {d.defesa[1]} <small>{d.ilha != null ? (d.defesa[1] === 1 ? 'caveira' : 'caveiras') : d.defesa[1] === 1 ? 'canhão' : 'canhões'}</small> = {d.defesa[0] + d.defesa[1]}</b><small><Papel nome="defender" /> {d.ilha != null ? s.ilhas[d.ilha].nome : jogador(s, d.rival).nome}</small></span>
           </span>
           <strong>{d.venceu ? 'O ataque venceu' : 'A defesa venceu'}</strong>
         </>
@@ -201,8 +219,8 @@ function Acontecimento({ d, s, eu, dispensar }) {
           <span className={`carta-tesouro ${carta.tom}${carta.fx.saque ? ' rara' : ''}`}><Icone nome="xis" t={30} /><strong>{carta.titulo}</strong><i>{carta.historia}</i><span>{carta.efeito}</span><small>{d.quem === eu ? 'Você cavou. A carta vale na hora e não fica na mão.' : `${jogador(s, d.quem).nome} cavou`}</small>{toque}</span>
         </span>
       )}
-      {d.tipo === 'sorte' && <><span className="lados"><Dado n={d.dados[0]} cor="#1b6a86" /><Dado n={d.dados[1]} cor="#1b6a86" atraso={90} /></span><strong>{d.texto}</strong></>}
-      {d.tipo === 'dado' && <><Dado n={d.dado} cor="#1b6a86" /><span className="sr">{d.texto}</span></>}
+      {d.tipo === 'sorte' && <><span className="lados">{d.dados.map((n, i) => <Dado key={i} n={n} pele={peleDe(s, d.quem, 'sorte')} atraso={i * 90} />)}</span><strong>{d.texto}</strong></>}
+      {d.tipo === 'dado' && <><Dado n={d.dado} pele={peleDe(s, d.quem, 'navegar')} /><span className="sr">{d.texto}</span></>}
       {d.tipo === 'evento' && <CartaEvento id={d.evento} />}
       {['tempestade', 'missao', 'erupcao', 'kraken'].includes(d.tipo) && <strong>{d.texto}</strong>}
       {!carta && toque}
@@ -586,7 +604,9 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
   useEffect(() => { aoEsperar?.(parado); return () => aoEsperar?.(false); }, [parado, aoEsperar]);
   const [noticia, limparNoticia] = useNoticia(s, euId, eu.mao);
   const gosto = useAjustes();
-  useSons(s, euId);
+  const noMapa = useDadosNoMapa();
+  const rolando = useRolando(s, noMapa);
+  useSons(s, euId, noMapa);
   const naMao = useVoo(eu.mao, Boolean(filme || acont?.espera)) || eu.mao; // o número de cada monte só sobe quando a carta pousa
   const agora = useAgora(Boolean(prazo || s.terminaEm) && !s.fim);
   const palco = useRef(null);
@@ -646,7 +666,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
     const el = palco.current;
     const acabou = eraMinha.current && !vezMinha;
     eraMinha.current = vezMinha;
-    if (!el || !navio || acabou) return;
+    if (!el || !navio || acabou || el.querySelector('.tabuleiro-caixa.livre')) return; // na Vista 3D quem anda é a câmera: rolar a página tiraria a batalha da tela
     el.querySelector(`[data-casa="${navio.casa}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: querCalma() ? 'auto' : 'smooth' });
   }, [zoom, navio?.id, vezMinha]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -750,7 +770,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
 
       <section className="palco" ref={palco}>
         <div style={{ width: `${zoom * 100}%`, height: zoom > 1 ? 'auto' : '100%' }}>
-          <Tabuleiro s={s} cores={cores} eu={euId} deitado={emPe && s.colunas > linhasDe(s)} selecionado={navio?.id} passos={modo ? null : passosVisiveis}
+          <Tabuleiro s={s} cores={cores} eu={euId} deitado={emPe && s.colunas > linhasDe(s)} selecionado={navio?.id} passos={modo || rolando ? null : passosVisiveis}
             alvos={casasAlvo} xs={xs} livres={livres} aoTocar={tocar} foco={foco} />
         </div>
       </section>
@@ -767,7 +787,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         <button type="button" onClick={aoSair}>Sair</button>
       </div>
 
-      {acont && !filme && <Acontecimento key={acont.seq} d={acont} s={s} eu={euId} dispensar={dispensar} />}
+      {acont && !filme && <Acontecimento key={acont.seq} d={acont} s={s} eu={euId} dispensar={dispensar} noMapa={noMapa} />}
 
       <section className="convés" aria-label={assistindo ? 'O que está acontecendo' : 'Suas ações'}>
         {/* Só este miolo rola: o botão principal fica embaixo, fora dele, e não cobre nada. */}
@@ -778,7 +798,7 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
         </div>}
         <Bordo s={s} eu={euId} />
         {(erro || erroExterno) && <p className="aviso" role="alert">{erro || erroExterno}</p>}
-        {s.fase === 'naufrago' && meuTurno
+        {rolando ? <p className="dica"><b>Rolando…</b></p> : s.fase === 'naufrago' && meuTurno
           ? <>{(porque || noticia) && <p className="dica noticia" aria-live="polite">{porque || noticia}</p>}<Naufrago s={s} eu={eu} agir={agir} apagado={apagado} negociaCom={negociaCom} setJanela={setJanela} /></>
           : <p className="dica" aria-live="polite">{noticia && !porque && <span className="noticia">{noticia} </span>}{porque || dica()}</p>}
 

@@ -91,14 +91,31 @@ export const BANDEIRAS = {
   coroa: { nome: 'Coroa', pede: 'podio', d: 'M1.500 6l5.500 4.500L12 2.500l5 8L22.500 6l-3 12h-15zM4.500 19.500h15v3h-15z' },
 };
 
+/**
+ * Visuais do dado, todos livres. `fundo` é a cor da pedra (a foto fica em public/dados/<id>.webp), `pinta` a das pintas e `um` a da
+ * caveira no lugar do 1. Quem não escolhe joga com a cor da função: pérola navega, sangue ataca, obsidiana defende, ouro é a sorte.
+ */
+export const DADOS = {
+  perola: { nome: 'Pérola', fundo: '#efe6d2', pinta: '#2b1409', um: '#b3201a', metal: 0, aspero: 0.34 },
+  sangue: { nome: 'Sangue', fundo: '#8e120e', pinta: '#fff0cc', um: '#fff0cc', metal: 0, aspero: 0.3 },
+  obsidiana: { nome: 'Obsidiana', fundo: '#14171b', pinta: '#f0bd4e', um: '#f0bd4e', metal: 0.1, aspero: 0.24 },
+  ouro: { nome: 'Ouro', fundo: '#c99a1c', pinta: '#4a1206', um: '#4a1206', metal: 0.35, aspero: 0.36 },
+  safira: { nome: 'Safira', fundo: '#1a3fae', pinta: '#ffffff', um: '#ffe27a', metal: 0.05, aspero: 0.2 },
+  esmeralda: { nome: 'Esmeralda', fundo: '#2a7a58', pinta: '#fff6d8', um: '#ffe27a', metal: 0, aspero: 0.3 },
+  gelo: { nome: 'Gelo', fundo: '#a9cfdc', pinta: '#0c2c44', um: '#0c2c44', metal: 0, aspero: 0.16 },
+  ametista: { nome: 'Ametista', fundo: '#5b2391', pinta: '#ffe9b0', um: '#ffe9b0', metal: 0, aspero: 0.22 },
+  nebulosa: { nome: 'Nebulosa', fundo: '#2b2150', pinta: '#ffffff', um: '#ffcf6b', metal: 0.05, aspero: 0.26 },
+  relampago: { nome: 'Relâmpago', fundo: '#171025', pinta: '#d9c4ff', um: '#d9c4ff', metal: 0.05, aspero: 0.24 },
+};
+
 export const VISUAL_PADRAO = { vela: 'lona', bandeira: 'caveira' };
 
 export const liberado = (item, feitos) => !item.pede || conquistou(CONQUISTAS.find((c) => c.id === item.pede), feitos);
 
-/** Devolve um visual válido: o que não existe ou ainda não foi liberado volta ao padrão. */
+/** Devolve um visual válido: o que não existe ou ainda não foi liberado volta ao padrão. Dado sem escolha continua ausente. */
 export function visualValido(v, feitos) {
   const um = (lista, id, padrao) => (Object.hasOwn(lista, id || '') && liberado(lista[id], feitos) ? id : padrao);
-  return { vela: um(VELAS, v?.vela, VISUAL_PADRAO.vela), bandeira: um(BANDEIRAS, v?.bandeira, VISUAL_PADRAO.bandeira) };
+  return { vela: um(VELAS, v?.vela, VISUAL_PADRAO.vela), bandeira: um(BANDEIRAS, v?.bandeira, VISUAL_PADRAO.bandeira), ...(Object.hasOwn(DADOS, v?.dado || '') && { dado: v.dado }) };
 }
 
 // ---------------------------------------------------------------- temporadas

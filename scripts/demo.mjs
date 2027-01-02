@@ -19,6 +19,7 @@ await rm('dist-demo', { recursive: true, force: true });
 await mkdir('dist-demo');
 // os vídeos vão ao lado do arquivo, não dentro dele: a demonstração só baixa o clipe que for passar
 await cp('public/videos', 'dist-demo/videos', { recursive: true });
+await cp('public/dados', 'dist-demo/dados', { recursive: true });
 await cp('public/personagens', 'dist-demo/personagens', { recursive: true });
 await cp('public/modelos/personagens', 'dist-demo/modelos/personagens', { recursive: true });
 await writeFile('dist-demo/index.html', `<!DOCTYPE html>

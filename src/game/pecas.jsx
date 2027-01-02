@@ -1,6 +1,8 @@
 /** Peças pequenas usadas em várias telas: ícones, cartas, contadores e a janela de diálogo. */
 import { useEffect, useRef } from 'react';
 import { RECURSOS } from '../engine/data.js';
+import { DADOS } from '../engine/premios.js';
+import { fotoDado } from './dados.js';
 import { PERSONAGENS } from './personagens.js';
 
 export const NOME_RECURSO = { madeira: 'Madeira', ferro: 'Ferro', rum: 'Rum', ouro: 'Ouro' };
@@ -29,12 +31,16 @@ export const Custo = ({ c }) => (
   ))}</span>
 );
 
-const Dado = ({ n, cor }) => {
+/** Face do dado. `pele` é um visual de DADOS. */
+const Dado = ({ n, pele }) => {
+  const { fundo, pinta, um } = DADOS[pele];
   const P = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
   return (
     <svg className="dado" viewBox="0 0 40 40" role="img" aria-label={`dado: ${n}`}>
-      <rect x="1.500" y="1.500" width="37" height="37" rx="9" fill={cor} stroke="#fff" strokeOpacity=".5" />
-      {P[n].map((i) => <circle key={i} cx={10 + (i % 3) * 10} cy={10 + Math.floor(i / 3) * 10} r="3.600" fill="#fff" />)}
+      <rect x="1.500" y="1.500" width="37" height="37" rx="9" fill={fundo} />
+      <image href={fotoDado(pele)} x="1.500" y="1.500" width="37" height="37" style={{ clipPath: 'inset(0 round 9px)' }} />
+      <rect x="1.500" y="1.500" width="37" height="37" rx="9" fill="none" stroke="#fff" strokeOpacity=".5" />
+      {P[n].map((i) => <circle key={i} cx={10 + (i % 3) * 10} cy={10 + Math.floor(i / 3) * 10} r={n === 1 ? 5 : 3.600} fill={n === 1 ? um : pinta} stroke={fundo} strokeWidth="1" strokeOpacity=".6" />)}
     </svg>
   );
 };
@@ -44,10 +50,10 @@ export { Dado };
 const GIRO = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 const FACES = ['rotateY(0deg)', 'rotateY(90deg)', 'rotateX(90deg)', 'rotateX(-90deg)', 'rotateY(-90deg)', 'rotateY(180deg)'];
 /** Dado que cai rolando e para no número sorteado. */
-export const Dado3D = ({ n, cor, atraso = 0 }) => (
+export const Dado3D = ({ n, pele, atraso = 0 }) => (
   <span className="dado3d" role="img" aria-label={`dado: ${n}`}>
     <span className="cubo" aria-hidden="true" style={{ '--rx': `${GIRO[n][0]}deg`, '--ry': `${GIRO[n][1]}deg`, animationDelay: `${atraso}ms` }}>
-      {FACES.map((t, i) => <span key={t} style={{ transform: `${t} translateZ(28px)` }}><Dado n={i + 1} cor={cor} /></span>)}
+      {FACES.map((t, i) => <span key={t} style={{ transform: `${t} translateZ(28px)` }}><Dado n={i + 1} pele={pele} /></span>)}
     </span>
   </span>
 );

@@ -147,7 +147,17 @@ if J.get('item') or J.get('bicho'):
     img.pixels.foreach_set(px.ravel()); img.pack(); bpy.data.images.remove(peq)
     uvs = o.data.uv_layers[0]
     for l in uvs.data: l.uv = l.uv * K
-    bm = bmesh.new(); uv = bm.loops.layers.uv.new(uvs.name); pesos = bm.verts.layers.int.new('osso')
+    def malha_nova():
+        global bm, uv, pesos
+        bm = bmesh.new(); uv = bm.loops.layers.uv.new(uvs.name); pesos = bm.verts.layers.int.new('osso')
+    def fecha(nome):
+        global EXTRA
+        bm.normal_update()
+        me = bpy.data.meshes.new(nome); bm.to_mesh(me); bm.free()
+        me.materials.append(o.data.materials[0])
+        for pol in me.polygons: pol.use_smooth = True
+        EXTRA += sum(len(p.vertices) - 2 for p in me.polygons)
+        return me
     OSSO = [0]  # índice em ossos do osso que leva o que for desenhado a seguir
     def pinta(faces, cor):
         for f in faces:
@@ -168,7 +178,7 @@ if J.get('item') or J.get('bicho'):
         vs = bmesh.ops.create_uvsphere(bm, u_segments=7, v_segments=5, radius=1, matrix=Matrix.Translation(c) @ Matrix.Diagonal((*e, 1)))['verts']
         pinta({f for v in vs for f in v.link_faces}, cor)
     if J.get('item'):
-        OSSO[0] = NOMES.index('antebraco_d'); h = j('mao', -1)
+        malha_nova(); h = j('mao', -1)
         def de(y, z=0.0): return (h.x, h.y - y, h.z + z)
         if J['item'] == 'sabre':
             fita([(de(-0.05), 0.014, 0.014), (de(0.045), 0.014, 0.014)], COURO)
@@ -176,8 +186,13 @@ if J.get('item') or J.get('bicho'):
             fita([(de(0.06), 0.036, 0.011), (de(0.17, 0.012), 0.04, 0.011), (de(0.28, 0.04), 0.039, 0.009), (de(0.36, 0.08), 0.024, 0.006), (de(0.4, 0.105), 0.005, 0.003)], ACO)  # larga para não sumir de longe
         else:
             fita([(de(-0.05), 0.011, 0.011), (de(0.16, 0.02), 0.011, 0.011), (de(0.19, 0.025), 0.035, 0.012), (de(0.24, 0.035), 0.045, 0.014), (de(0.29, 0.045), 0.03, 0.01)], MADEIRA)
-    if J.get('bicho'):  # pousado no ombro esquerdo, olhando para a frente (-Y)
-        OSSO[0] = NOMES.index('tronco'); om = j('ombro', 1)
+        # O que vai na mão é um objeto à parte, `acessorio`, filho do osso antebraco_d, para a cena poder escondê-lo (ao cavar, por exemplo).
+        ac = bpy.data.objects.new('acessorio', fecha('acessorio')); bpy.context.scene.collection.objects.link(ac)
+        ac.data.attributes.remove(ac.data.attributes['osso'])
+        ac.parent, ac.parent_type, ac.parent_bone = arm, 'BONE', 'antebraco_d'
+        bpy.context.view_layer.update(); ac.matrix_world = Matrix.Identity(4)
+    if J.get('bicho'):  # pousado no ombro esquerdo, olhando para a frente (-Y); fica na malha do corpo, preso ao tronco
+        malha_nova(); OSSO[0] = NOMES.index('tronco'); om = j('ombro', 1)
         topo = max((v.co.z for v in o.data.vertices if abs(v.co.x - om.x) < 0.03 and abs(v.co.y - om.y) < 0.05 and v.co.z < om.z + 0.12), default=om.z)
         B = Vector((om.x + J.get('bicho_x', 0.0), om.y, topo - 0.008))
         def em(x, y, z): return B + Vector((x, y, z))
@@ -205,11 +220,7 @@ if J.get('item') or J.get('bicho'):
                 tubo([em(l * 0.036, -0.005, 0.095), em(l * 0.05, -0.03, 0.055), em(l * 0.04, -0.045, 0.02)], 0.011, MADEIRA)
                 tubo([em(l * 0.03, 0.0, 0.03), em(l * 0.04, -0.045, 0.02), em(l * 0.04, -0.05, 0.0)], 0.013, MADEIRA)
             tubo([em(0, 0.035, 0.02), em(0, 0.08, 0.0), em(0, 0.11, 0.05), em(0, 0.1, 0.11), em(0, 0.075, 0.12)], 0.008, MADEIRA)
-    bm.normal_update()
-    pecas = bpy.data.meshes.new('pecas'); bm.to_mesh(pecas); bm.free()
-    pecas.materials.append(o.data.materials[0])
-    for pol in pecas.polygons: pol.use_smooth = True
-    EXTRA = sum(len(p.vertices) - 2 for p in pecas.polygons)
+        pecas = fecha('pecas')
 
 def reduz(alvo):  # corta o corpo para que corpo e peças somem `alvo` triângulos
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)

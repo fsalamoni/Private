@@ -35,13 +35,16 @@ float ruido(vec2 p) {
   return mix(mix(sorte(i), sorte(i + vec2(1.0, 0.0)), f.x), mix(sorte(i + vec2(0.0, 1.0)), sorte(i + vec2(1.0, 1.0)), f.x), f.y);
 }`;
 
-/** Mar aberto. `centro` é o meio do tabuleiro; as ondas morrem longe dele, onde a névoa cobre. */
-export function criarOceano({ fundo, raso, ceu, centro, leve }) {
+/**
+ * Mar aberto. `centro` é o meio do tabuleiro; as ondas morrem longe dele, onde a névoa cobre.
+ * `caixa` é o retângulo do tabuleiro: ali dentro este mar não é desenhado, senão as cristas furam o mar do mapa.
+ */
+export function criarOceano({ fundo, raso, ceu, centro, caixa, leve }) {
   const uniforms = {
     t: { value: 0 },
     fundo: { value: new Color(fundo) }, raso: { value: new Color(raso) }, ceu: { value: new Color(ceu) },
     sol: { value: new Vector3(-0.45, 0.62, -0.64).normalize() },
-    meio: { value: new Vector2(centro.x, centro.z) },
+    meio: { value: new Vector2(centro.x, centro.z) }, canto: { value: new Vector2(caixa.x, caixa.y) }, lado: { value: new Vector2(caixa.w, caixa.h) },
     nevoaCor: { value: new Color(ceu) }, nevoaPerto: { value: 900 }, nevoaLonge: { value: 3200 },
   };
   const material = new ShaderMaterial({
@@ -61,11 +64,13 @@ export function criarOceano({ fundo, raso, ceu, centro, leve }) {
       }`,
     fragmentShader: `
       uniform float t; uniform vec3 fundo; uniform vec3 raso; uniform vec3 ceu; uniform vec3 sol;
-      uniform vec3 nevoaCor; uniform float nevoaPerto; uniform float nevoaLonge;
+      uniform vec3 nevoaCor; uniform float nevoaPerto; uniform float nevoaLonge; uniform vec2 canto; uniform vec2 lado;
       varying vec3 vMundo; varying float vAlto; varying float vForca;
       ${ONDAS}
       ${RUIDO}
       void main() {
+        vec2 dentro = (vMundo.xz - canto) / lado;
+        if (dentro == clamp(dentro, 0.0, 1.0)) discard;
         vec2 inc;
         mar(vMundo.xz, t, vForca, inc);
         // marolas finas por cima das ondas grandes
@@ -81,9 +86,12 @@ export function criarOceano({ fundo, raso, ceu, centro, leve }) {
         vec3 cor = mix(fundo, raso, clamp(0.18 + vAlto * 0.09, 0.0, 0.5)); // a crista deixa passar mais luz
         cor = mix(cor, ceu * 1.25, rasante * 0.55);
         float brilho = pow(max(dot(reflect(-sol, n), olho), 0.0), 140.0);
-        cor += vec3(1.0, 0.93, 0.78) * brilho * 0.5;
-        float espuma = smoothstep(2.5, 3.5, vAlto + a * 0.7) * smoothstep(0.3, 0.8, ruido(vMundo.xz * 0.09 + t * 0.25));
-        cor = mix(cor, vec3(0.93, 0.97, 0.98), espuma * 0.5);
+        cor += vec3(1.0, 0.93, 0.78) * brilho * 0.3;
+        // espuma em fios finos no alto da onda, esticados no sentido dela; mancha cheia parecia nuvem
+        vec2 q = vec2(dot(vMundo.xz, vec2(0.96, 0.28)), dot(vMundo.xz, vec2(-0.28, 0.96)));
+        float fio = (1.0 - abs(2.0 * ruido(q * vec2(0.16, 0.05) + t * 0.12) - 1.0)) * (1.0 - abs(2.0 * ruido(q * vec2(0.34, 0.13) - t * 0.17) - 1.0));
+        float espuma = smoothstep(1.9, 3.6, vAlto + a * 0.5) * smoothstep(0.5, 0.95, fio);
+        cor = mix(cor, vec3(0.93, 0.97, 0.98), espuma * 0.55);
         float longe = smoothstep(nevoaPerto, nevoaLonge, distance(cameraPosition, vMundo));
         gl_FragColor = vec4(mix(cor, nevoaCor, longe), 1.0);
         #include <colorspace_fragment>
@@ -158,7 +166,8 @@ export function criarMarDoMapa({ terra, nx, ny, larg, alt, fundo, raso, ceu }) {
         float rede = pow(1.0 - min(r1, r2), 8.0);
         cor += vec3(0.75, 0.95, 0.9) * rede * (0.04 + 0.3 * (1.0 - fundura));
         cor = mix(cor, ceu * 1.3, rasante * 0.4);
-        cor += vec3(1.0, 0.94, 0.8) * pow(max(dot(reflect(-sol, n), olho), 0.0), 220.0) * 0.45;
+        // brilho largo e manso, quebrado por um ruído fino: o reflexo duro virava uma trama de risquinhos
+        cor += vec3(1.0, 0.94, 0.8) * pow(max(dot(reflect(-sol, n), olho), 0.0), 40.0) * (0.06 + 0.22 * smoothstep(0.62, 0.95, ruido(chao * 0.5 + t * 0.5)));
         // espuma: renda que vem do mar para a praia e uma linha branca na beira
         float costa = smoothstep(0.12, 0.47, m);
         float vai = sin(m * 30.0 - t * 1.4 + ruido(chao * 0.07) * 5.0);

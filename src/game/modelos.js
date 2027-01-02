@@ -7,9 +7,12 @@ import { Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Materiais que cada cópia pode tingir sem mudar as outras. Os demais são compartilhados. */
-const PROPRIOS = ['pintura', 'vela', 'bandeira'];
+const PROPRIOS = ['pintura', 'vela', 'bandeira', 'velame'];
 const baixados = new Map(); // arquivo → Promise
 const nos = new Map(); // nome → nós que formam a miniatura
+
+/** A pintura das figuras já traz luz e sombra: parte dela brilha por conta própria, para não escurecer na cena. */
+function acender(m, quanto) { m.metalness = 0; m.roughness = 1; m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = quanto; }
 
 /** Lê os bytes de um arquivo. Alguns servidores já entregam o .gz aberto, por isso a conferência. */
 export async function lerGlb(bytes) {
@@ -21,6 +24,7 @@ export async function lerGlb(bytes) {
 
 export async function abrir(arquivo, bytes) {
   const { scene } = await lerGlb(bytes);
+  if (arquivo.startsWith('navios/')) scene.traverse((o) => { if (o.material?.map) acender(o.material, 0.4); });
   if (arquivo.startsWith('navio')) { nos.set(arquivo, scene.children); return; }
   // "forte_bandeira" e "bau_tampa" acompanham "forte" e "bau"
   const nomes = scene.children.map((o) => o.name);
@@ -37,10 +41,8 @@ export function pessoa(nome, leve) {
   if (!gente.has(arq)) {
     const p = fetch(`${globalThis.VIDEOS ? '' : '/'}${arq}`) // a demonstração leva a pasta ao lado dela
       .then((r) => { if (!r.ok) throw new Error(`Modelo ${arq}: ${r.status}`); return r.arrayBuffer(); }).then(lerGlb).then((glb) => {
-        // a pintura da figura já traz luz e sombra: metade dela brilha por conta própria, para o pirata não escurecer na cena
         glb.scene.traverse((o) => {
-          const m = o.material;
-          if (m?.map) { m.metalness = 0; m.roughness = 1; m.emissiveMap = m.map; m.emissive.set('#ffffff'); m.emissiveIntensity = 0.5; }
+          if (o.material?.map) acender(o.material, 0.5);
         });
         return glb;
       });
@@ -50,14 +52,15 @@ export function pessoa(nome, leve) {
   return gente.get(arq);
 }
 
-/** Baixa os arquivos que faltam: 'navio' (abertura), 'navio-mapa', 'ilhas' e 'pecas'. Rejeita se algum falhar. */
+/** Baixa os arquivos que faltam: 'navio' (abertura), 'navio-mapa', 'navios/03_brigue', 'ilhas' e 'pecas'. Rejeita se algum falhar. */
 export function carregar(...arquivos) {
   return Promise.all(arquivos.map((a) => {
     if (!baixados.has(a)) {
       const embutido = globalThis.MODELOS?.[a]; // a demonstração de um arquivo só traz os modelos em base64
       const p = (embutido
         ? Promise.resolve(Uint8Array.from(atob(embutido), (c) => c.charCodeAt(0)).buffer)
-        : fetch(`/modelos/${a}.glb.gz`).then((r) => {
+        : fetch(`${globalThis.VIDEOS ? '' : '/'}modelos/${a}.glb.gz`) // a demonstração leva a pasta ao lado dela
+          .then((r) => {
           if (!r.ok) throw new Error(`Modelo ${a}: ${r.status}`);
           return r.arrayBuffer();
         })).then((b) => abrir(a, b));
@@ -79,6 +82,6 @@ export function copia(nome) {
     const m = o.material?.name;
     if (PROPRIOS.includes(m)) o.material = meus[m] ||= o.material.clone();
   });
-  g.userData.materiais = meus; // { pintura, vela, bandeira }, só os que existem
+  g.userData.materiais = meus; // { pintura, vela, bandeira, velame }, só os que existem
   return g;
 }

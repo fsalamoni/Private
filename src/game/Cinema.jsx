@@ -7,10 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { querCalma, useAjustes } from './som.js';
 
-import { TITULO, videosDe } from './videos.js';
-
-// No site os vídeos saem de /videos; a demonstração diz em VIDEOS a pasta ao lado dela, para só baixar o clipe que for passar.
-const fonte = (nome, ext) => `${globalThis.VIDEOS ?? '/videos/'}${nome}.${ext}`;
+import { fonte, TITULO, videosDe } from './videos.js';
 
 /** Decide o vídeo da vez a partir do diário. Devolve `[nome, fechar]`; `nome` é null quando não há nada passando. */
 export function useCinema(s, eu) {

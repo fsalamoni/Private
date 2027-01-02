@@ -5,7 +5,7 @@
 import { carregar, copia } from './modelos.js';
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace,
+  Box3, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3,
 } from 'three';
 
 const L = 28; // comprimento
@@ -103,11 +103,18 @@ const SOMBRA = new MeshBasicMaterial({ color: '#04121d', transparent: true, opac
 
 const peca = (g, m, x = 0, y = 0, z = 0) => { const o = new Mesh(g, m); o.position.set(x, y, z); return o; };
 
+// Onde ficam as coisas enquanto o modelo não chega, ou quando ele não traz os pontos vazios.
+const RESERVA = {
+  conves: [0, 5.4, 0], amurada_b: [0, 6.2, -4.5], amurada_e: [0, 6.2, 4.5],
+  boca_b1: [-4, 4.6, -6.5], boca_b2: [4, 4.6, -6.5], boca_e1: [-4, 4.6, 6.5], boca_e2: [4, 4.6, 6.5],
+};
+
 /**
  * Cria o navio. `montar({ mastros, canhoes, vidas })` refaz só o que muda durante a partida.
+ * `arquivo` é o modelo de public/modelos e `reserva` o que entra se ele não baixar.
  * `pano` e `faixa` são a cor da vela e da listra; por padrão, pano claro com a cor do dono.
  */
-export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arquivo = 'navio-mapa') {
+export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arquivo = 'navio-mapa', reserva = null) {
   const g = geometrias();
   const raiz = new Group(); // posição no mapa
   const corpo = new Group(); // balanço, adernamento e afundamento
@@ -135,29 +142,34 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arqu
   let pronto = null;
   let estado = null;
   let vivo = true;
-  carregar(arquivo).then(() => {
+  let meio = L / 2; // meio comprimento do casco
+  const vestir = (nome) => carregar(nome).then(() => {
     if (!vivo) return;
-    pronto = copia(arquivo);
-    const { pintura, vela, bandeira } = pronto.userData.materiais;
+    pronto = copia(nome);
+    const { pintura, vela, velame, bandeira } = pronto.userData.materiais;
     pintura.color.set(cor); bandeira.color.set(cor);
-    Object.assign(vela, { side: DoubleSide, alphaTest: 0.4 });
+    Object.assign(pintura, { emissive: new Color(cor), emissiveIntensity: 0.35 }); Object.assign(bandeira, { emissive: new Color(cor), emissiveIntensity: 0.35, side: DoubleSide }); // a cor do dono se lê de longe
+    if (vela) Object.assign(vela, { side: DoubleSide, alphaTest: 0.4 });
+    if (velame) { velame.color.set(corPano); velame.emissive.set(corPano); velame.side = DoubleSide; } // a vela escolhida tinge o pano pintado
+    const c = new Box3().setFromObject(pronto.getObjectByName('casco'));
+    meio = (c.max.x - c.min.x) / 2;
     corpo.clear(); corpo.add(pronto);
     feito = '';
     if (estado) montar(estado);
-  }, () => {});
+  });
+  vestir(arquivo).catch(() => reserva && vestir(reserva)).catch(() => {});
 
   function montarPronto({ mastros, canhoes, vidas }) {
     const dano = 3 - Math.max(1, Math.min(3, vidas));
     const { vela } = pronto.userData.materiais;
-    vela.map = pano(corPano, faixa, dano, !mastros, true);
-    vela.needsUpdate = true;
+    if (vela) { vela.map = pano(corPano, faixa, dano, !mastros, true); vela.needsUpdate = true; } // os navios das figuras já vêm pintados
     const quanto = { mastreacao: mastros, bandeira: mastros, canhoes, dano };
     bandeiras.length = 0;
     pronto.children.forEach((o) => {
       const m = /^(mastreacao|bandeira|canhoes|dano)_(\d)/.exec(o.name);
       if (!m) return;
       o.visible = Number(m[2]) === Math.min(quanto[m[1]], 2);
-      if (o.visible && m[1] === 'bandeira') bandeiras.push(o);
+      if (o.visible && m[1] === 'bandeira') { bandeiras.push(o); if (!vela) o.scale.setScalar(1.5); } // casco pintado: a bandeira maior diz de quem é
     });
   }
 
@@ -213,14 +225,33 @@ export function criarNavio({ cor, pano: corPano = '#fffaf0', faixa = cor }, arqu
 
   /** Velas translúcidas (`op` de 0,1 a 1), para deixar ver quem luta no convés. */
   function velar(op) {
-    [tecido, pronto?.userData.materiais.vela].forEach((m) => {
-      if (!m) return;
+    const { vela, velame } = pronto?.userData.materiais || {};
+    const panos = [tecido, vela, velame].filter(Boolean);
+    panos.forEach((m) => {
       m.transparent = op < 1 || m === tecido; m.opacity = op; m.depthWrite = op === 1;
       if (m.alphaTest) m.alphaTest = 0.4 * op; // o recorte dos rasgos acompanha, senão a vela some de vez
     });
+    // pano translúcido é desenhado depois do mar; sem isso a água passa por cima e a vela some
+    raiz.traverse((o) => { if (panos.includes(o.material)) o.renderOrder = op < 1 ? 5 : 0; });
   }
 
-  return { raiz, corpo, sombra, montar, balancar, velar, descartar: () => {
+  /**
+   * Lugar no mundo de um ponto do navio (conves, amurada_b, boca_e1...), já com o balanço do mar.
+   * `ao` anda pelo comprimento do casco, de -1 (popa) a 1 (proa). b é bombordo e e é estibordo.
+   */
+  function ponto(nome, ao = 0) {
+    const v = pronto?.getObjectByName(nome)?.position.clone() || new Vector3(...RESERVA[nome]);
+    v.x += ao * meio;
+    corpo.updateWorldMatrix(true, false);
+    return corpo.localToWorld(v);
+  }
+  /** 'b' ou 'e': o bordo que está virado para o ponto `x`, `z` do mapa. */
+  function bordo(x, z) {
+    const perto = (l) => { const p = ponto(`amurada_${l}`); return (p.x - x) ** 2 + (p.z - z) ** 2; };
+    return perto('b') < perto('e') ? 'b' : 'e';
+  }
+
+  return { raiz, corpo, sombra, montar, balancar, velar, ponto, bordo, tamanho: () => meio * 2 * raiz.scale.x, canhoes: () => Math.min(estado?.canhoes ?? 0, 2), descartar: () => {
       vivo = false;
       tinta.dispose(); tecido.dispose(); flamula.dispose();
       if (pronto) Object.values(pronto.userData.materiais).forEach((m) => m.dispose()); // a geometria é de todas as cópias

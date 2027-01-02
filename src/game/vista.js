@@ -5,7 +5,7 @@
  * e estendido sobre o relevo, então nada de informação se perde ao trocar de vista.
  */
 import {
-  AdditiveBlending, BackSide, DodecahedronGeometry, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  AdditiveBlending, BackSide, DodecahedronGeometry, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, FrontSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { linhasDe } from '../engine/engine.js';
@@ -171,7 +171,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   })();
   const aves = [];
   let oceano = null; let marMapa = null; let agulha = null; let pano = null; let barbatana = null;
-  let chamas = []; let juntas = []; let boias = []; let tentaculos = []; let navioF = null;
+  let chamas = []; let juntas = []; let boias = []; let tentaculos = [];
   let flocos = null; let brumas = []; let fechado = [1.5, 5];
   let leve = false; // aparelho simples: menos partículas e mar mais calmo
   let quadros = 0;
@@ -187,8 +187,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   let pecas = false;
   carregar('cenario').then(() => { cen = true; feito = ''; if (estado && ligada) montar(estado, deitado, vb, pecas); }, () => {});
   // navio fantasma rondando ao longe
-  const fantasma = criarNavio({ cor: '#2b3038', pano: '#a9c4bd', faixa: '#2b3038' });
-  fantasma.montar({ mastros: 3, canhoes: 2, vidas: 3 });
+  const fantasma = criarNavio({ cor: '#1f5f55', pano: '#ffffff' }, 'navios/06_fantasma.leve');
+  fantasma.montar({ mastros: 2, canhoes: 2, vidas: 3 });
   fantasma.raiz.scale.setScalar(2.6);
   mundo.add(fantasma.raiz);
   let terreno = new Group();
@@ -214,7 +214,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   const potes = new Map();
   const tinta3 = (cor, dupla = false) => {
     const k = `${cor}${dupla}`;
-    if (!potes.has(k)) potes.set(k, new MeshStandardMaterial({ color: cor, flatShading: true, roughness: 0.8, side: dupla ? DoubleSide : undefined }));
+    if (!potes.has(k)) potes.set(k, new MeshStandardMaterial({ color: cor, flatShading: true, roughness: 0.8, side: dupla ? DoubleSide : FrontSide }));
     return potes.get(k);
   };
   const caveira3 = () => { // crânio com o rosto virado para cima e para a frente, para contar de qualquer ângulo
@@ -388,7 +388,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       // mar aberto até o horizonte
       const cor = paleta(s.mapa);
       oceano?.descartar();
-      oceano = criarOceano({ fundo: cor.mar[2], raso: cor.mar[0], ceu: (CLIMA[s.mapa] || {}).nevoa || cor.mar[1], centro: { x: cx, z: cz }, leve });
+      oceano = criarOceano({ fundo: cor.mar[2], raso: cor.mar[0], ceu: (CLIMA[s.mapa] || {}).nevoa || cor.mar[1], centro: { x: cx, z: cz }, caixa, leve });
       oceano.malhas.forEach((m) => { m.userData.fixo = true; terreno.add(m); });
       marMapa.malha.userData.fixo = true;
 
@@ -424,8 +424,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         terreno.add(haste, luz, halo);
         return halo;
       });
-      boias = []; tentaculos = []; navioF = null;
-      fantasma.raiz.visible = !cen;
+      boias = []; tentaculos = [];
       if (cen) {
         const por = (nome, x, z, escala, giro = 0, y = 0, boia = false) => {
           const o = copia(nome); o.position.set(x, y, z); o.scale.setScalar(escala); o.rotation.y = giro; terreno.add(o);
@@ -456,7 +455,6 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         const moedas2 = copia('moedas'); moedas2.position.set(28, 1, -12);
         jangada.add(tabuas, mapa, luneta, moedas, moedas2);
         terreno.add(jangada);
-        navioF = por('navio_fantasma', 0, 0, 1.5);
       }
 
       // kraken: tentáculos articulados saindo do mar
@@ -789,17 +787,14 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     {
       const t = agora * 0.05 + 2; const rx = vb.w / 2 + 210; const rz = vb.h / 2 + 190;
       fantasma.raiz.position.set(centro.x + Math.cos(t) * rx, 0, centro.z + Math.sin(t) * rz);
-      fantasma.raiz.rotation.y = Math.atan2(-Math.sin(t) * rx, Math.cos(t) * rz);
+      fantasma.raiz.rotation.y = Math.atan2(-Math.cos(t) * rz, -Math.sin(t) * rx);
       fantasma.balancar(agora, 1.3, 3);
-      if (navioF) {
-        navioF.position.set(fantasma.raiz.position.x, Math.sin(agora * 0.9) * 1.2, fantasma.raiz.position.z);
-        navioF.rotation.set(0, Math.atan2(-Math.cos(t) * rz, -Math.sin(t) * rx), Math.sin(agora * 0.7) * 0.05);
-      }
     }
     aves.forEach((a) => {
       const { raio, vel, fase, alto } = a.userData;
       const t = agora * vel + fase;
       a.position.set(centro.x + Math.cos(t) * raio * 1.5, alto + Math.sin(t * 2.3) * 6, centro.z + Math.sin(t) * raio);
+      a.visible = a.position.distanceTo(camera.position) > 190; // de perto a gaivota passava na frente da câmera como um papel enorme
       if (a.isSprite) { a.scale.set(16, 8 * (0.55 + 0.45 * Math.sin(agora * 7 + fase)), 1); return; } // bater de asas
       a.rotation.y = Math.atan2(-Math.cos(t) * raio, -Math.sin(t) * raio * 1.5);
       const bate = Math.sin(agora * 7 + fase) * 0.6;
@@ -814,10 +809,11 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     get mexendo() { return dedos.size > 0 || Math.abs(alvo.dist - atual.dist) > 2 || Math.abs(alvo.az - atual.az) + Math.abs(alvo.el - atual.el) > 0.01 || Math.abs(alvo.x - atual.x) + Math.abs(alvo.z - atual.z) > 2; },
     /** Chega perto de um ponto do mapa por alguns segundos (batalha, tesouro) e volta sozinha. */
     /** Aproxima a câmera de um ponto por `seg` segundos. `perto` é a fração do recuo; `rumo` é o ângulo da linha entre dois navios, para a câmera pegar os dois de lado. */
-    focar(x, z, seg = 2.6, perto = 0.42, rumo = null) {
+    /** Aproxima a câmera de um lance. `perto` é a distância na medida da cena (casa = 40), igual em mar pequeno e gigantesco. */
+    focar(x, z, seg = 2.6, perto = 200, rumo = null) {
       if (!ligada || dedos.size || querCalma()) return;
       volta ??= { ...alvo };
-      Object.assign(alvo, { x, z, dist: recuo * perto, el: 0.6 });
+      Object.assign(alvo, { x, z, dist: Math.min(recuo, perto / Math.min(1, camera.aspect)), el: 0.6 });
       if (rumo != null) { // o giro mais curto até um dos quatro ângulos de três quartos
         const giros = [0.8, -0.8, Math.PI + 0.8, Math.PI - 0.8].map((a) => { const d = rumo + Math.PI / 2 + a - alvo.az; return Math.atan2(Math.sin(d), Math.cos(d)); });
         alvo.az += giros.reduce((m, d) => (Math.abs(d) < Math.abs(m) ? d : m));

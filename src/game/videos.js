@@ -1,3 +1,6 @@
+// No site os vídeos saem de /videos; a demonstração diz em VIDEOS a pasta ao lado dela, para só baixar o clipe que for passar.
+export const fonte = (nome, ext) => `${globalThis.VIDEOS ?? '/videos/'}${nome}.${ext}`;
+
 /**
  * Qual vídeo de public/videos cabe em cada acontecimento do diário.
  * Devolve os candidatos do mais marcante para o menos: a mesa passa o primeiro que ainda não

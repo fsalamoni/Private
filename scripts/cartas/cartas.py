@@ -403,17 +403,44 @@ def navio_em(hora, nome, rumo=0.6, olho=(10, -44, 6), alvo=(0, 0, 12), lente=32,
 
 
 def tesouro_vela():
-    """Vela de seda: a chalupa com o pano novo, quase luz, cheio de vento."""
-    p, mar, nev, n = navio_em('tarde', '01_chalupa', 0.45, (4, -46, 4), (0.5, 0, 14.5), 29, astro=(0.1, 1, 0.3), luz=0.15)
-    for m in fino.bpy.data.materials:
-        if m.name.startswith('velame'):
-            b = fino.principal(m)
-            b.inputs['Emission Strength'].default_value = 0.55
-            b.inputs['Sheen Weight'].default_value = 1
-            b.inputs['Roughness'].default_value = 0.35
-    fino.vento(p, [[(-34 + i * 4, -8 + i * 2, 11 + i * 4), (-20 + i * 4, -7, 14 + i * 3.6), (-4 + i * 3, -9, 12 + i * 4), (16, -8, 15 + i * 3.4), (30, -6, 13 + i * 4)] for i in (0, 3)], raio=0.1, forca=0.35)
+    """Vela de seda: o pano carmim de barra dourada, aberto de frente e cheio de vento, com o grumete segurando o cabo."""
+    p, mar, nev = cena('dia', astro=(0.8, 1, 0.5), luz=0.1)
+    L, A, N, M, H = 15.5, 12.5, 120, 96, 5  # largura, altura e malha do pano; altura do convés sobre o mar
+    def pano(u, v):  # u de -1 a 1, v de 0 (verga) a 1 (barra)
+        cheio = (1 - abs(u) ** 2.4) * math.sin(PI * min(1, v * 0.86 + 0.04)) ** 0.8
+        prega = 0.24 * math.sin(u * 17 + 2.2 * math.sin(v * 3)) * (0.35 + (1 - v) ** 2 + 0.6 * v ** 3)
+        return Vector((u * L / 2 * (0.9 + 0.1 * v), -4.0 * cheio + prega, 16.2 - A * v + 1.1 * v ** 3 * (1 - u * u)))
+    m = videos.Malha('seda')
+    fino._grade(m, [[pano(2 * i / N - 1, k / M) for i in range(N + 1)] for k in range(M + 1)], '#ffffff', fora=lambda c: c + Vector((0, 50, 0)), varia=0)
+    o = p.peca([m], 0, 0, H)[0]
+    o.data.materials.clear()
+    for nome, cor in (('seda', '#c2184a'), ('barra', '#f2b53a')):
+        mat = videos.material(nome, cor, 0.1, 0.36)
+        q = fino.principal(mat)
+        q.inputs['Sheen Weight'].default_value, q.inputs['Sheen Roughness'].default_value, q.inputs['Coat Weight'].default_value = 1.0, 0.3, 0.0
+        o.data.materials.append(mat)
+    def barra(f):  # faixa dourada rente à borda
+        k, i = divmod(f, N)
+        b = min(i, N - 1 - i, k, M - 1 - k)
+        return b < 5 or b == 7
+    o.data.polygons.foreach_set('material_index', [int(barra(f)) for f in range(len(o.data.polygons))])
+    o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
+    m = fino.Malha('mastro')
+    m.tubo([(0, 0.9, 0), (0, 0.9, 19)], [0.55, 0.4], pecas.MADEIRA[1], lados=16)
+    m.tubo([(-9.2, 0.3, 16.5), (0, 0.3, 16.6), (9.2, 0.3, 16.5)], [0.2, 0.42, 0.2], pecas.MADEIRA[2], lados=16)
+    for s in (-1, 1): m.pedra((s * 9.3, 0.3, 16.5), (0.36,) * 3, pecas.OURO, rugas=0)
+    for i in range(13): m.torno([(0.47, -0.14), (0.58, 0), (0.47, 0.14)], '#e9d3a0', m=Matrix.Translation(((i - 6) * 1.25, 0.3, 16.5)) @ Matrix.Rotation(PI / 2, 4, 'Y'))
+    for s in (-1, 1): m.tubo([pano(s, 1), (s * 11, 4.9, 1.6)], 0.08, '#e9d3a0', lados=8)
+    fino.tabuas(m, -16, 16, -9, 5, larg=1.3)
+    m.caixa((0, -2, -0.6), (32, 14, 0.6), pecas.ESCURA)
+    m.caixa((0, 5, 1.5), (32, 0.5, 0.35), pecas.MADEIRA[0])
+    for i in range(21): m.tubo([(-15 + i * 1.5, 5, 0), (-15 + i * 1.5, 5, 1.4)], 0.13, pecas.MADEIRA[2], lados=8)
+    p.peca([m], 0, 0, H)
+    gente(p, lambda x, y: H, 10, -7.2, -2.6, -1.0, dict(ALEGRE, braco_d=(-0.4, 0.5, 0), cabeca=(-0.25, 0, -0.2)))
+    p.sol(Vector((0.5, -0.9, 0.35)), '#ffe6c4', 1.5, 0.2)
+    p.camera(lambda t: ((3.5, -27, H + 7), (-0.1, 0, H + 8.5)), 37)
     neblina(nev, 900)
-    return p, 1
+    return p, 0
 
 
 def tesouro_bronze():
@@ -477,14 +504,14 @@ def tesouro_dedos():
     c = praia(p, mar)
     mato(p, c)
     z = c.altura(0, 0)
-    b = gente(p, c.altura, 14, 1.9, -1.0, -0.95, dict(tronco=(0.25, 0, 0), cabeca=(-0.1, 0, 0.35), braco_d=(-1.5, 0.3, 0), antebraco_d=(-1.1, 0, 0), braco_e=(-1.5, -0.5, 0), antebraco_e=(-1.4, 0, 0)), (0.75, -0.4))
-    p.peca(fino.saco(0.72), 2.35, -1.95, z + 0.75, 0.4)
+    b = gente(p, c.altura, 14, 0.5, -2.6, -1.0, dict(tronco=(0.25, 0, 0), cabeca=(-0.1, 0, 0.35), braco_d=(-1.5, 0.3, 0), antebraco_d=(-1.1, 0, 0), braco_e=(-1.5, -0.5, 0), antebraco_e=(-1.4, 0, 0)), (0.75, -0.4))
+    p.peca(fino.saco(0.66), 1.0, -3.5, z + 0.8, 0.4)
     d = Pirata(p, 8)
-    p.passos.append(lambda t: d.pose((0.1, 0.5, z + 0.5), -0.1, (0.12, -0.12), inclina=-PI / 2, cabeca=(0, 0, 0.5), braco_d=(-0.55, 0.15, 0), antebraco_d=(-1.3, 0, 0), braco_e=(-0.1, -0.5, 0)))
-    espalha(p, 34, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.uniform(-2.5, 2), -1.9 - abs(s.gauss(0, 0.5))))
-    p.peca(pecas.rum(), -4.3, -0.9, c.altura(-4.3, -0.9) - 0.05, 0.4, 0.24)
+    p.passos.append(lambda t: d.pose((0.6, 0.6, z + 0.5), -0.12, (0.12, -0.12), inclina=-PI / 2, cabeca=(0, 0, 0.5), braco_d=(-0.55, 0.15, 0), antebraco_d=(-1.3, 0, 0), braco_e=(-0.1, -0.5, 0)))
+    espalha(p, 34, lambda s: (lambda x, y: (x, y, c.altura(x, y) + 0.05))(s.uniform(-2.4, 0.3), -2.4 - abs(s.gauss(0, 0.5))))
+    p.peca(pecas.rum(), 2.9, -0.2, c.altura(2.9, -0.2) - 0.05, 0.4, 0.2)
     p.ponto((0.5, -5, z + 5), '#ffd0a0', 420, 1.4)
-    p.camera(lambda t: ((0.1, -10.5, z + 4.2), (-0.3, 0, z + 1.35)), 37)
+    p.camera(lambda t: ((0.2, -9.6, z + 3.2), (0.0, -1.5, z + 1.62)), 50)
     neblina(nev, 900)
     return p, 0
 
@@ -599,11 +626,11 @@ def tesouro_ressaca():
     z = c.altura(0, 0)
     d = Pirata(p, 8)
     p.passos.append(lambda t: d.pose((1.9, -0.7, z + 0.5), 0.2, (0.3, -0.1), inclina=-PI / 2, cabeca=(0, 0, 0.5), braco_d=(-0.55, 0.15, 0), antebraco_d=(-1.3, 0, 0), braco_e=(-0.1, -0.5, 0)))
-    barril(p, 3.9, 1.6, z - 0.1, 1.25, 0.5)
-    for i, (x, y, deita, giro) in enumerate(((-3.1, 0.4, 0, 0), (1.9, -2.3, 1.5, 1.2), (-1.3, -2.6, 1.5, -1.2), (3.2, -0.9, 0, 1), (-3.7, -0.9, 0, 2))):
+    barril(p, 2.3, 1.9, z - 0.1, 1.0, 0.5)
+    for i, (x, y, deita, giro) in enumerate(((-2.1, 0.9, 0, 0), (1.5, -2.0, 1.5, 1.2), (-1.0, -2.3, 1.5, -1.2), (-2.8, 0.1, 0, 2))):
         o = p.peca(pecas.rum())[0]
         o.matrix_world = Matrix.Translation((x, y, c.altura(x, y) + (0.4 if deita else -0.05))) @ Matrix.Rotation(giro, 4, 'Z') @ Matrix.Rotation(deita, 4, 'X') @ Matrix.Scale(0.21, 4)
-    p.camera(lambda t: ((0.2, -8.6, z + 5.2), (0.1, -0.2, z + 0.75)), 38)
+    p.camera(lambda t: ((-0.6, -6.6, z + 4.6), (-0.1, -0.7, z + 0.6)), 46)
     neblina(nev, 900)
     return p, 0
 

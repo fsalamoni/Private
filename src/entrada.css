@@ -72,8 +72,19 @@
 .dez li { --c: #2b949a; display: grid; justify-items: center; align-content: end; gap: 4px; padding-top: 10px; background: var(--c); } .dez li + li { border-left: 2px solid var(--contorno); } .dez .ilha { --c: #e9a640; } .dez .saque { --c: #b8323a; }
 .dez svg { width: min(44px, 90%); height: auto; } .dez b { width: 100%; text-align: center; background: var(--trapo2); color: var(--tinta); border-top: 2px solid var(--contorno); } .dez li:nth-child(even) b { background: var(--tinta); color: var(--trapo2); } .dez li:last-child b { background: var(--latao); color: var(--tinta); }
 @media (max-width: 560px) { .dez { grid-template-columns: repeat(5, 1fr); } .dez li:nth-child(n + 6) { border-top: 2px solid var(--contorno); } .dez li:nth-child(6) { border-left: 0; } }
-.passos { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px 24px; }
-.passos li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; } .passos h3 { margin-bottom: 2px; } .passos p { margin: 0; line-height: 1.35; }
+/* apresentação: filme da partida, três imagens e o capitão em 3D */
+.filme-partida :is(video, img) { display: block; width: 100%; height: auto; border: 3px solid var(--contorno); border-radius: 6px; box-shadow: 0 4px var(--contorno); background: #0b2a36; }
+.filme-partida > div { margin-bottom: 16px; } .filme-partida p { line-height: 1.45; max-width: 52ch; }
+.como { list-style: none; margin: 0 0 26px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 22px; }
+.como img { display: block; width: 100%; height: auto; border: 3px solid var(--contorno); border-radius: 6px; box-shadow: 0 4px var(--contorno); } .como h3 { margin: 14px 0 2px; font-size: 1.3rem; } .como p { margin: 0; line-height: 1.4; }
+.convoca { background: #0b2a36; border-block: 3px solid var(--contorno); } .convoca .pagina { max-width: 1152px; padding-block: 22px 30px; } .convoca p { line-height: 1.45; }
+.giro { position: relative; height: min(360px, 84vw); margin-bottom: 20px; } .giro > .retrato-mar { position: absolute; inset: 0; width: 100%; height: 100%; }
+.giro canvas { position: absolute; inset: 0; border: 3px solid var(--contorno); border-radius: 4px; background: repeating-conic-gradient(from 4deg at 50% 110%, #ffdd95 0 9deg, #f7c877 0 18deg); width: 100%; height: 100%; opacity: 0; transition: opacity .4s; touch-action: pan-y; cursor: grab; } .giro canvas:active { cursor: grabbing; }
+.giro.pronto canvas { opacity: 1; } .giro.pronto > .retrato-mar { visibility: hidden; }
+@media (min-width: 821px) {
+  .filme-partida { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 36px; align-items: center; } .filme-partida > div { margin: 0; }
+  .convoca .pagina { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 36px; align-items: center; } .giro { height: 440px; margin: 0; }
+}
 
 /* início: vitrine de cartas */
 .vitrine { background: var(--fundo); border-block: 3px solid var(--contorno); overflow: hidden; } .vitrine .pagina { max-width: 1152px; padding-block: 30px 34px; }

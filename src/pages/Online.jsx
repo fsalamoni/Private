@@ -14,6 +14,8 @@ import { Opcoes } from './Local.jsx';
 
 const HEX = Object.fromEntries(CORES.map((c) => [c.id, c.hex]));
 
+const SALA = { nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false };
+
 function Salas() {
   const { fb, uid, config, convidado } = useConta();
   const ir = useNavigate();
@@ -34,10 +36,12 @@ function Salas() {
     const c = onSnapshot(query(p, where('publica', '==', true), where('status', '==', 'jogando'), limit(12)), ler(setAoVivo), () => {});
     return () => { a(); b(); c(); };
   }, [fb, uid]);
-  const abrir = (r) => r && ir(`/sala/${r.id}`, { replace: Boolean(convite) });
+  const chamar = q.get('abrir') === '1' && !convidado; // "Chamar amigos", na página de entrada
+  const abrir = (r) => r && ir(`/sala/${r.id}`, { replace: Boolean(convite) || chamar });
   const entrar = (c) => fazer(() => fb.partida({ op: 'entrar', codigo: c })).then(abrir);
   const tentou = useRef(false);
   useEffect(() => { if (convite.length === 6 && !tentou.current) { tentou.current = true; entrar(convite); } }, [convite]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (chamar && !tentou.current) { tentou.current = true; fazer(() => fb.partida({ op: 'criar', ...SALA, publica: false, tempoTurno: config.tempoTurno || 120 })).then(abrir); } }, [chamar]); // eslint-disable-line react-hooks/exhaustive-deps
   const linha = (p, botao) => (
     <li key={p.id}>
       <div><b>{p.nome}</b><small>{regrasDaSala(p)}</small></div>
@@ -54,7 +58,7 @@ function Salas() {
       <div className="cais">
         {!convidado && <section className="cais-principal"><div><h2>Tripulação à espera</h2><p>A partida rápida coloca você na sala aberta mais cheia, ou abre uma nova se não houver nenhuma.</p><div className="botoes">
         <button type="button" className="forte" disabled={config.manutencao || ocupado} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then(abrir)}>Partida rápida</button>
-        <button type="button" disabled={config.manutencao} onClick={() => setNova({ nome: '', publica: true, modo: 'livre', vagas: 4, meta: 10, minutos: 0, tempoTurno: config.tempoTurno || 120, mapa: 'classico', desenho: null, capitaes: false, eventos: false, missoes: false })}>Criar sala</button></div></div><Busto n={1} /></section>}
+        <button type="button" disabled={config.manutencao} onClick={() => setNova({ ...SALA, tempoTurno: config.tempoTurno || 120 })}>Criar sala</button></div></div><Busto n={1} /></section>}
         <form className="bilhete folha graduada" onSubmit={(e) => { e.preventDefault(); entrar(codigo); }}>
           <label htmlFor="codigo">Código da sala</label>
           <input id="codigo" className="letras" placeholder="ABC123" value={codigo} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />

@@ -212,7 +212,8 @@ table { border-collapse: collapse; width: 100%; font-size: .9375rem; } th, td { 
 .janela .janela-dentro > header h2 { margin: 0; padding: 6px 0; font-size: 1.65rem; }
 .janela-corpo:focus-visible { outline-offset: -3px; } .janela-corpo > .custo { display: flex; font-size: 1.125rem; } .janela-corpo > * + .nota { margin-top: 12px; }
 .janela-corpo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 18px 18px; } .janela-corpo > :last-child { margin-bottom: 0; }
-.janela-dentro > footer { flex: none; display: flex; justify-content: flex-end; padding: 12px 18px 14px; border-top: 2px solid var(--traco); }
+/* a camada do pé evita que, no celular, uma fila que corre para o lado roube o toque dos botões */
+.janela-dentro > footer { position: relative; z-index: 1; flex: none; display: flex; justify-content: flex-end; padding: 12px 18px 14px; border-top: 2px solid var(--traco); }
 .janela .botoes { justify-content: flex-end; margin-top: 14px; } .janela-dentro > footer > .botoes { margin: 0; }
 .janela-corpo .botoes:last-child { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 10px 0 14px; background: var(--trapo); } /* botões de formulário, ou os que vêm antes do pé: também não saem da vista */
 .folha :is(.novas li, .alvo) { background: var(--marcado); }

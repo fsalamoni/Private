@@ -13,7 +13,7 @@ import { Busto, Vazio } from '../game/visuais.jsx';
 import { Numeros } from './Capitao.jsx';
 
 /** Por que a conta foi pedida, conforme a página de onde a pessoa veio. */
-const PORQUE = [[/^\/sala|^\/salas/, 'Entre para jogar com outras pessoas.'], [/^\/torneio/, 'Entre para ver e disputar torneios.'], [/^\/amigos/, 'Entre para adicionar amigos.'], [/^\/(ranking|capitao)/, 'Entre para ver o ranking e os capitães.'], [/^\/admin/, 'Entre com a conta da equipe.']];
+const PORQUE = [[/abrir=1/, 'Entre para abrir a sua sala e mandar o convite. Quem você chamar entra pelo link.'], [/^\/sala|^\/salas/, 'Entre para jogar com outras pessoas.'], [/^\/torneio/, 'Entre para ver e disputar torneios.'], [/^\/amigos/, 'Entre para adicionar amigos.'], [/^\/(ranking|capitao)/, 'Entre para ver o ranking e os capitães.'], [/^\/admin/, 'Entre com a conta da equipe.']];
 
 /** Quem foi chamado para uma sala joga só com um nome. */
 function SoComNome({ entrar, ocupado, erro }) {
@@ -44,7 +44,7 @@ function Entrar() {
   if (c.convidado && entrouAgora) return <Navigate to={de} replace />;
   const fazer = async (f) => { setErro(''); setMsg(''); setOcupado(true); try { await f(); } catch (e) { setErro(e.message); } finally { setOcupado(false); } };
   if (!c.carregando && !c.fb) return <Exige />;
-  if (/^\/salas/.test(de) && c.config.convidados && !c.pessoa && !comConta) {
+  if (/^\/salas/.test(de) && !/abrir=1/.test(de) && c.config.convidados && !c.pessoa && !comConta) {
     return (
       <main className="pagina"><div className="entrada folha graduada">
         <span className="entrada-arte" aria-hidden="true"><Rosa t={300} /><Busto n={1} /></span>

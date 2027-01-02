@@ -8,7 +8,7 @@ import {
   AdditiveBlending, BackSide, IcosahedronGeometry, InstancedMesh, Object3D, BoxGeometry, Color, Path, Shape, ShapeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, NormalBlending, Points, PointsMaterial, Raycaster, ConeGeometry, CylinderGeometry, DoubleSide, FrontSide, Fog, SphereGeometry, TorusGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
   NoColorSpace, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, Vector4,
 } from 'three';
-import { linhasDe } from '../engine/engine.js';
+import { casaEm, medidas, projetar, U } from './grade.js';
 import { criarMarDoMapa, criarOceano } from './agua.js';
 import { carregar, copia, juntar, vento } from './modelos.js';
 import { criarNavio } from './navio3d.js';
@@ -16,7 +16,6 @@ import { querCalma, semCena } from './som.js';
 import { criarTempo } from './tempo.js';
 import { paleta } from './Tema.jsx';
 
-const U = 40; // lado da casa, igual ao do Tabuleiro
 const R = 8; // pontos de relevo por casa
 const ALTO = 13; // morro mais alto
 const FUNDO = 11; // fundo do mar longe das ilhas
@@ -316,20 +315,19 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
 
   function montar(s, emPe, caixa, prontas, cores) {
     estado = s; deitado = emPe; vb = caixa; pecas = prontas; tintas = cores ?? tintas;
-    const chave = `${cen}|${leve}|${s.mapa}|${emPe}|${s.casas.join('')}|${prontas}`;
+    const meio = (c) => projetar(s, c, emPe).map((v) => v + U / 2);
+    const chave = `${cen}|${leve}|${s.mapa}|${s.grade}|${emPe}|${s.casas.join('')}|${prontas}`;
     if (chave !== feito) {
       feito = chave;
-      const cols = emPe ? linhasDe(s) : s.colunas;
-      const lins = emPe ? s.colunas : linhasDe(s);
-      const nx = cols * R + 1;
-      const ny = lins * R + 1;
-      const terra = (cx, cy) => cx >= 0 && cy >= 0 && cx < cols && cy < lins && s.casas[emPe ? cx * s.colunas + cy : cy * s.colunas + cx] >= 0;
+      const [W, H] = medidas(s, emPe);
+      const nx = (W / U) * R + 1;
+      const ny = (H / U) * R + 1;
+      const casaDe = (i, j) => casaEm(s, (i * U) / R, (j * U) / R, emPe); // i e j contam pontos do relevo
+      const terra = (i, j) => s.casas[casaDe(i, j)] >= 0;
       let f = new Float32Array(nx * ny);
       for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
         // vértice na divisa de casas conta a média das vizinhas
-        const a = Math.floor((i - 0.5) / R); const b = Math.floor((i + 0.5) / R);
-        const c = Math.floor((j - 0.5) / R); const d = Math.floor((j + 0.5) / R);
-        f[j * nx + i] = (terra(a, c) + terra(b, c) + terra(a, d) + terra(b, d)) / 4;
+        f[j * nx + i] = (terra(i - 0.5, j - 0.5) + terra(i + 0.5, j - 0.5) + terra(i - 0.5, j + 0.5) + terra(i + 0.5, j + 0.5)) / 4;
       }
       for (let passo = 0; passo < 14; passo += 1) { // borra para a encosta ficar suave
         const g = new Float32Array(nx * ny);
@@ -349,7 +347,9 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const morro = (i, j) => 0.55 + 0.5 * Math.sin(i * 0.21 + 1.3) * Math.cos(j * 0.25 + 0.7) + 0.45 * (0.5 + 0.5 * Math.sin((i + j) * 0.11 + 2.1));
       // no meio de cada casa o morro vira um platô, para a ficha de caveira não deitar na encosta
       const pico = (i, j) => {
-        const ci = (Math.floor(i / R) + 0.5) * R; const cj = (Math.floor(j / R) + 0.5) * R;
+        const casa = casaDe(i, j);
+        if (casa == null) return morro(i, j);
+        const [ci, cj] = meio(casa).map((v) => (v / U) * R);
         const perto = 1 - suave(0.22, 0.46, Math.hypot(i - ci, j - cj) / R);
         return morro(i, j) * (1 - perto) + morro(ci, cj) * perto;
       };
@@ -366,8 +366,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         o.geometry.dispose();
       });
       terreno = new Group();
-      const W = cols * U; const H = lins * U;
-      const geo = new PlaneGeometry(W, H, cols * R, lins * R);
+      const geo = new PlaneGeometry(W, H, nx - 1, ny - 1);
       geo.rotateX(-Math.PI / 2); geo.translate(W / 2, 0, H / 2);
       const pos = geo.attributes.position;
       // chão de verdade: areia no fundo e na praia, mata no alto, rocha onde é íngreme
@@ -406,9 +405,10 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const gelo = s.mapa === 'gelo';
       if (prontas) for (let k = 0; k < h.length; k += 1) {
         const i = k % nx; const j = Math.floor(k / nx);
-        const [ci, cj, dz] = [Math.floor(i / R), Math.floor(j / R), ((j / R) % 1) - 0.5];
-        if (h[k] < 0.5 || Math.hypot(((i / R) % 1) - 0.5, dz) < 0.3) continue;
-        if (Math.abs(dz) < 0.32 && placas.has(emPe ? ci * s.colunas + cj : cj * s.colunas + ci)) continue;
+        const casa = casaDe(i, j);
+        if (h[k] < 0.5 || casa == null) continue;
+        const [mx, mz] = meio(casa); const dz = j / R - mz / U;
+        if (Math.hypot(i / R - mx / U, dz) < 0.3 || (Math.abs(dz) < 0.32 && placas.has(casa))) continue;
         const sorte = acaso(k * 1.37) * (leve ? 1.4 : 1);
         const nome = h[k] < 2.4 || gelo ? (sorte < 0.07 ? 'pedrinha' : h[k] > 1.5 && !gelo && sorte < 0.3 ? 'capim' : null)
           : sorte < 0.42 ? 'capim' : sorte < 0.53 ? 'samambaia' : sorte < 0.62 ? 'moita' : sorte < 0.64 ? 'bananeira' : sorte < 0.67 ? 'pedrinha' : null;
@@ -631,8 +631,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       mundo.remove(marcasX);
       marcasX = new Group();
       if (prontas) s.xs.forEach((c, i) => {
-        const r = Math.floor(c / s.colunas); const k = c % s.colunas;
-        const x = (emPe ? r : k) * U + U / 2 + (i % 3) * 4; const z = (emPe ? k : r) * U + U / 2;
+        const [mx, z] = meio(c); const x = mx + (i % 3) * 4;
         const o = copia('x_marca');
         o.position.set(x, altura(x, z) + 0.6, z); o.scale.setScalar(1.25); o.rotation.y = 0.3 + i;
         marcasX.add(o);
@@ -641,7 +640,6 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     }
 
     // fichas de caveira, barreiras e a tromba d'água da tempestade, em volume
-    const meio = (c) => { const r = Math.floor(c / s.colunas); const k = c % s.colunas; return [(emPe ? r : k) * U + U / 2, (emPe ? k : r) * U + U / 2]; };
     const km = `${feito}|${s.muros}|${s.tempestade != null}|${s.ilhas.map((i) => (i.tipo === 'recurso' ? `${tintas[i.dono] ?? ''}${i.caveiras}` : '')).join(',')}`;
     if (km !== chaveM) {
       chaveM = km;
@@ -673,7 +671,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         });
         if (!prontas) [3.2, 6.6].forEach((y) => { const t = new Mesh(FORMA.caixa, tinta3('#e2c78a')); t.scale.set(32, 1.5, 1.5); t.position.y = y; cerca.add(t); });
         cerca.position.set((ax + bx) / 2, 0, (az + bz) / 2);
-        if (ax !== bx) cerca.rotation.y = Math.PI / 2;
+        cerca.rotation.y = Math.PI / 2 - Math.atan2(bz - az, bx - ax); // de través entre as duas casas
+        if (s.grade === 'hexagonal') cerca.scale.x = 0.68; // o lado do hexágono é mais curto
         marcas.add(cerca);
       });
       juntar(marcas); // dezenas de caveiras e estacas iguais; a tromba gira e fica de fora
@@ -811,9 +810,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const p = noChao(e);
     if (!p) return;
     if (p.casa != null) { aoCasa(p.casa); return; }
-    const a = Math.floor(p.x / U); const b = Math.floor(p.z / U);
-    const [lin, col] = deitado ? [a, b] : [b, a];
-    if (lin >= 0 && col >= 0 && col < estado.colunas && lin < linhasDe(estado)) aoCasa(lin * estado.colunas + col);
+    const casa = casaEm(estado, p.x, p.z, deitado);
+    if (casa != null) aoCasa(casa);
   };
   const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
   const duplo = () => { volta = null; pousou = false; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: deLado, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
@@ -827,8 +825,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (!ligada || !estado) return;
     if (zoom <= 1) { duplo(); return; }
     if (mudou) volta = null;
-    const r = Math.floor(casa / estado.colunas); const c = casa % estado.colunas;
-    Object.assign(volta || alvo, { x: (deitado ? r : c) * U + U / 2, z: (deitado ? c : r) * U + U / 2 }, mudou && { dist: 520 / zoom, el: 0.65 });
+    const [x, z] = projetar(estado, casa, deitado).map((v) => v + U / 2);
+    Object.assign(volta || alvo, { x, z }, mudou && { dist: 520 / zoom, el: 0.65 });
     canvas.dataset.mexida = '';
   });
   canvas.addEventListener('recentrar', duplo); // botão do Tabuleiro; toque duplo não serve, porque o primeiro toque já joga
@@ -846,8 +844,8 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (volta && agora > fimFoco) {
       Object.assign(alvo, volta); volta = null;
       if (pouso() && canvas.dataset.mexida == null && alvo.dist > POUSO) { // quem via o mar todo volta para perto do próprio navio, com os passos dele à vista
-        const casa = Number(pouso()); const r = Math.floor(casa / estado.colunas); const c = casa % estado.colunas;
-        Object.assign(alvo, { dist: POUSO, x: (deitado ? r : c) * U + U / 2, z: (deitado ? c : r) * U + U / 2 });
+        const [x, z] = projetar(estado, Number(pouso()), deitado).map((v) => v + U / 2);
+        Object.assign(alvo, { dist: POUSO, x, z });
         pousou = true; canvas.dataset.mexida = '';
       }
     }

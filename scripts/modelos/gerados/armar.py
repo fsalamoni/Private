@@ -249,11 +249,6 @@ def contido(f, nome):
         pose = f(t)
         for n in list(pose):
             if 'braco' in n: pose[n] = tuple(x * J.get('braco_k', 0.18) for x in pose[n])
-        if nome == 'lutar':  # bote para a frente e volta
-            bote = max(0, math.sin(2 * math.pi * t - 0.6)) ** 2
-            pose['anda'] = -0.16 * bote
-            pose['raiz'] = (0.3 * bote, 0, 0)
-        if nome == 'comemorar': pose['sobe'] = pose.get('sobe', 0) * 2.2
         return pose
     return g
 P.ANIMACOES = {n: (contido(f, n), d, l) for n, (f, d, l) in P.ANIMACOES.items()}
@@ -271,10 +266,12 @@ if len(a) > 4:  # fotos das poses para conferir
     cam.rotation_euler = (alvo - cam.location).to_track_quat('-Z', 'Y').to_euler(); sol.rotation_euler = cam.rotation_euler
     cena.render.resolution_x, cena.render.resolution_y = 420, 520
     cena.view_settings.view_transform = 'Standard'
-    for k, (an, t) in enumerate((('parado', 0.25), ('andar', 0.25), ('lutar', 0.3), ('comemorar', 0.25), ('cavar', 0.25), ('pular', 0.5), ('cair', 1.0))):
-        P.posar(arm, getattr(P, an)(t))
-        cena.render.filepath = f'{a[4]}{k}.png'
-        bpy.ops.render.render(write_still=True)
+    cena.render.resolution_x, cena.render.resolution_y = 300, 370
+    for k, an in enumerate(('parado', 'andar', 'lutar', 'comemorar', 'cavar', 'pular', 'cair')):
+        for i in range(8):
+            P.posar(arm, getattr(P, an)(i / 8 + (0.04 if an in ('pular', 'cair') else 0)))
+            cena.render.filepath = f'{a[4]}{k * 8 + i:02d}.png'
+            bpy.ops.render.render(write_still=True)
     P.posar(arm, {})
 
 P.animar(arm)

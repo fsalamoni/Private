@@ -11,6 +11,7 @@ import Regras from './pages/Regras.jsx';
 
 const Online = lazy(() => import('./pages/Online.jsx'));
 const Contas = lazy(() => import('./pages/Contas.jsx'));
+const Porto = lazy(() => import('./pages/Porto.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const Ajustes = lazy(() => import('./pages/Ajustes.jsx'));
 const Capitao = lazy(() => import('./pages/Capitao.jsx'));
@@ -60,7 +61,7 @@ export default function App() {
               <Route path="/replay" element={<Replay />} />
               <Route path="/replay/:id" element={<Replay />} />
               <Route path="/entrar" element={<Contas tela="entrar" />} />
-              <Route path="/perfil" element={<Contas tela="perfil" />} />
+              <Route path="/perfil" element={<Porto />} />
               <Route path="/capitao/:id" element={<Capitao />} />
               <Route path="/ajustes" element={<Ajustes />} />
               <Route path="/privacidade" element={<Contas tela="privacidade" />} />

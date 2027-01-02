@@ -85,6 +85,11 @@ input.letras.letras { text-align: center; font-size: 1.5rem; font-weight: 700; l
 /* perfil */
 .medidas { margin: 0 0 24px; } .medidas > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 2px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--sup2); } .medidas dt { font-weight: 700; line-height: 1.2; } .medidas dd { margin: 0; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 2px 12px; align-items: center; } .medidas b { grid-row: span 2; font: 700 1.9rem/1 var(--texto); text-align: right; } .medidas .regua { align-self: end; } .medidas small { align-self: start; line-height: 1.2; }
 @media (max-width: 480px) { .medidas > div { grid-template-columns: minmax(0, 1fr); } .medidas b { text-align: left; } }
+.meu-porto > .abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; margin-bottom: 14px; border: 0; background: linear-gradient(var(--traco) 0 0) 0 calc(100% - 7px) / 100% 2px no-repeat; } .meu-porto > .abas > a { flex: none; white-space: nowrap; }
+.meu-porto :is(.regua, form) + .fileira { margin-top: 14px; }
+.meu-porto > .quem { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .quem .busto { width: 84px; } .quem h1 { margin: 0; overflow-wrap: anywhere; } .quem p { margin: 2px 0 0; }
+.pontos-mesa { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .9375rem; } .pontos-mesa b { font-weight: 700; }
+.por-mapa { width: 100%; max-width: 560px; border-collapse: collapse; margin-bottom: 26px; } .por-mapa :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--sup2); text-align: right; } .por-mapa :is(th, td):first-child { text-align: left; padding-left: 0; }
 .perfil details { margin-top: 12px; } .perfil h2 + .medidas { margin-top: -6px; }
 @media (max-width: 820px) { .com-cartaz { grid-template-columns: minmax(0, 1fr); gap: 26px; } .pagina.com-cartaz .cartaz { width: min(100%, 280px); } }
 
@@ -130,3 +135,4 @@ input.letras.letras { text-align: center; font-size: 1.5rem; font-weight: 700; l
 }
 @media (max-width: 760px) and (max-height: 720px) { .com-guia .dica { display: none; } .licao p { font-size: .875rem; } }
 @media (max-width: 760px) { .janela .novas { gap: 6px; margin-bottom: 8px; } .janela .novas li { padding: 6px 10px; gap: 8px; font-size: .875rem; line-height: 1.2; } .janela .novas svg { width: 22px; height: 22px; } .janela .final { margin-bottom: 10px; } .janela .final li { padding: 4px 0; } } /* fim de partida com três conquistas cabe sem rolar no celular */
+.meus-mares { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 14px; } .meus-mares > li { margin: 0; border: 2px solid var(--contorno); border-radius: 3px; overflow: hidden; background: var(--sup); } .meus-mares .carta-mar { height: 130px; } .meus-mares b { display: block; padding: 6px 10px 8px; overflow-wrap: anywhere; }

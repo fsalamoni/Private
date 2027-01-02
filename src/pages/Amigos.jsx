@@ -10,7 +10,8 @@ const Pessoa = ({ p, id, children }) => (
   <li><Busto n={p.avatar} /><div><b><Link to={`/capitao/${id}`}>{p.nome}</Link></b><small>{p.lema || `${p.vitorias || 0} ${p.vitorias === 1 ? 'vitória' : 'vitórias'} online`}</small></div><Bandeira visual={p.visual} t={30} /><span className="fileira">{children}</span></li>
 );
 
-function Lista() {
+/** Sem título nem moldura: a página e a aba Tripulação dão os seus. */
+export function ListaDeAmigos() {
   const { fb, uid, perfil } = useConta();
   const [q, setQ] = useSearchParams();
   const amigos = useAmigos();
@@ -49,8 +50,7 @@ function Lista() {
   const ja = de((a) => a.estado === 'amigos');
 
   return (
-    <main className="pagina estreita">
-      <h1>Amigos</h1>
+    <>
       {erro && <p className="aviso" role="alert">{erro}</p>}
       {convite && relacao(convite.uid)?.estado !== 'amigos' && (
         <ul className="postos"><Pessoa p={convite} id={convite.uid}>{adicionar(convite)}<button type="button" onClick={() => { setConvite(null); setQ({}); }}>Agora não</button></Pessoa></ul>
@@ -71,8 +71,8 @@ function Lista() {
       </form>
       {achados && (achados.length ? <ul className="postos">{achados.map((p) => <Pessoa key={p.uid} id={p.uid} p={p}>{adicionar(p)}</Pessoa>)}</ul> : <p>Ninguém com esse nome.</p>)}
       {enviados.length > 0 && <><h2>Pedidos enviados</h2><ul className="postos">{enviados.map((a) => <Pessoa key={a.uid} id={a.uid} p={a.perfil}><small>Esperando resposta</small></Pessoa>)}</ul></>}
-    </main>
+    </>
   );
 }
 
-export default function Amigos() { return <Exige conta><Lista /></Exige>; }
+export default function Amigos() { return <Exige conta><main className="pagina estreita"><h1>Amigos</h1><ListaDeAmigos /></main></Exige>; }

@@ -1,11 +1,11 @@
 /**
- * O progresso que acompanha a conta: campanha, mapas desenhados, conquistas contra a IA e preferências.
+ * O progresso que acompanha a conta: campanha, mapas desenhados, conquistas e diário contra a IA, e preferências.
  * O jogo sempre lê e grava no aparelho, então funciona sem conta e sem internet. Com conta, o que está aqui
  * se junta ao que está em perfis/{uid}/guardado/jogo, e os dois lados ficam iguais. Só a própria pessoa lê.
  */
 import { useSyncExternalStore } from 'react';
 import { ajustar, pessoais } from '../game/som.js';
-import { aoMudar, lembrado, lembrar, novoAparelho, todosOsMapas } from './aparelho.js';
+import { aoMudar, diarioLocal, lembrado, lembrar, novoAparelho, todosOsMapas } from './aparelho.js';
 
 // ---------------------------------------------------------------- juntar
 
@@ -23,9 +23,11 @@ export function juntar(a, b) {
   }
   const mapas = new Map();
   for (const m of [...(a.mapas || []), ...(b.mapas || [])]) if (!mapas.has(m.id) || m.em > mapas.get(m.id).em) mapas.set(m.id, m);
+  const diario = new Map([...(a.diario || []), ...(b.diario || [])].map((p) => [p.id, p])); // partida terminada não muda
   return {
     campanha: Math.max(a.campanha || 0, b.campanha || 0),
     feitos,
+    diario: [...diario.values()].sort((x, y) => y.em - x.em || (x.id < y.id ? -1 : 1)).slice(0, 50),
     // ponytail: teto de 200, contando os apagados; passar disso pede um documento por mapa
     mapas: [...mapas.values()].sort((x, y) => y.em - x.em).slice(0, 200).sort((x, y) => (x.criado || 0) - (y.criado || 0) || (x.id < y.id ? -1 : 1)),
     ajustes: (b.ajustes?.em ?? -1) > (a.ajustes?.em ?? -1) ? b.ajustes : a.ajustes || {},
@@ -38,7 +40,7 @@ export const iguais = (a, b) => impressao(a) === impressao(b);
 
 // ---------------------------------------------------------------- aparelho
 
-export const lerLocal = () => ({ campanha: lembrado('campanha:v1') || 0, feitos: lembrado('feitosPor') || {}, mapas: todosOsMapas(), ajustes: pessoais() });
+export const lerLocal = () => ({ campanha: lembrado('campanha:v1') || 0, feitos: lembrado('feitosPor') || {}, mapas: todosOsMapas(), diario: diarioLocal(), ajustes: pessoais() });
 
 let versao = 0;
 const telas = new Set();
@@ -48,7 +50,7 @@ export const useGuardado = () => useSyncExternalStore((f) => { telas.add(f); ret
 function gravarLocal(x) {
   const antes = lerLocal();
   if (iguais(antes, x)) return;
-  lembrar('campanha:v1', x.campanha); lembrar('feitosPor', x.feitos); lembrar('mapas:v1', x.mapas);
+  lembrar('campanha:v1', x.campanha); lembrar('feitosPor', x.feitos); lembrar('mapas:v1', x.mapas); lembrar('diario', x.diario || []);
   if (!iguais(antes.ajustes, x.ajustes)) ajustar({ ...x.ajustes });
   versao += 1;
   telas.forEach((f) => f());
@@ -62,7 +64,7 @@ export function adotarDono(uid) {
     lembrar(`guardado-${dono}`, lerLocal());
     novoAparelho();
     const espera = lembrado(`guardado-${uid}`);
-    gravarLocal({ campanha: 0, feitos: {}, mapas: [], ...espera, ajustes: espera?.ajustes || { ...pessoais(), em: 0 } });
+    gravarLocal({ campanha: 0, feitos: {}, mapas: [], diario: [], ...espera, ajustes: espera?.ajustes || { ...pessoais(), em: 0 } });
   }
   lembrar('dono', uid);
 }

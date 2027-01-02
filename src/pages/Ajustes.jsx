@@ -9,7 +9,7 @@ import { Icone, Janela, Traco } from '../game/pecas.jsx';
 import { ajustar, querCalma, useAjustes } from '../game/som.js';
 
 /** Grupo de ajustes: título com medalhão e uma placa por assunto. */
-const Grupo = ({ nome, icone, children }) => <section><h3><Traco nome={icone} />{nome}</h3>{children}</section>;
+const Grupo = ({ nome, icone, children }) => <section><h2><Traco nome={icone} />{nome}</h2>{children}</section>;
 const TEXTO = { normal: 'Normal', grande: 'Grande', maior: 'Maior' };
 
 /** Os mesmos controles na página e na janela de Ajustes da mesa. */
@@ -24,7 +24,7 @@ export function Controles({ children }) {
     : caixa(k, t, nota));
   return (
     <div className="controles">
-      <Grupo nome="Som" icone="tripulacao">
+      <Grupo nome="Som" icone="sino">
         {caixa('som', 'Sons do jogo')}{caixa('musica', 'Música e som do mar')}{caixa('vibra', 'Vibração no celular')}</Grupo>
       <Grupo nome="Imagem" icone="luneta">
         {caixa('tresD', 'Navios e efeitos em 3D', 'Se o jogo ficar lento, desligue.')}</Grupo>

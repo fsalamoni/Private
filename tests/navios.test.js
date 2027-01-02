@@ -47,3 +47,10 @@ test('cada navio tem a versão detalhada e a leve, com as peças das melhorias e
     }
   }
 });
+
+test('cada capitão tem o seu casco, escolhido ou pelo lugar na mesa', async () => {
+  const { NAVIOS, cascoDe } = await import('../src/game/navios.js');
+  const s = { jogadores: [{}, { visual: { casco: 6 } }, { visual: {} }] };
+  assert.equal(NAVIOS.length, 8);
+  assert.deepEqual(s.jogadores.map((j) => cascoDe(s, j)), [0, 6, 2]);
+});

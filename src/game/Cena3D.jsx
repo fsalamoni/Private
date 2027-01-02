@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import {
-  AdditiveBlending, AmbientLight, AnimationMixer, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LoopOnce, Mesh,
+  AdditiveBlending, AmbientLight, AnimationMixer, BasicShadowMap, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, LoopOnce, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, OrthographicCamera, RingGeometry, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three';
 import { PERSONAGENS } from './personagens.js';
@@ -15,6 +15,7 @@ import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
 import { carregar, copia, pessoa } from './modelos.js';
 import { criarNavio } from './navio3d.js';
+import { cascoDe, NAVIOS } from './navios.js';
 import { querCalma, useAjustes } from './som.js';
 import { projetar, U } from './Tabuleiro.jsx';
 import { paleta } from './Tema.jsx';
@@ -60,6 +61,7 @@ function criarCena(canvas, aoMata, aoCasa) {
   const contra = new DirectionalLight('#8fd0ff', 0.9); // contraluz fria: recorta velas e casco contra o mar
   contra.position.set(90, 60, -80);
   cena.add(contra);
+  const simples = matchMedia('(pointer: coarse)').matches; // celular e tablet: navios na versão leve
   let qualidade = 1; // cai para 0.5 se o aparelho não mantiver o ritmo
 
   const navios = new Map(); // id → { modelo, alvo, yaw, fase, dono, vidas, afunda }
@@ -147,34 +149,45 @@ function criarCena(canvas, aoMata, aoCasa) {
   /**
    * Bordada: um tiro por boca de canhão ao longo do costado, cada um com clarão, fumaça soprada
    * para o alvo, bala com rastro e, no fim, lascas e fogo (acerto) ou coluna d'água (erro).
-   * `quem` é o navio que atira (leva o coice) e `bocas` quantos tiros saem.
+   * `quem` é o navio que atira: leva o coice e o tiro sai dos canhões que ele comprou (sem canhão, da amurada).
+   * `bocas` é quantos tiros saem e `vitima` o navio que recebe, para a bala bater ao longo do casco dele.
    */
-  function salva(de, para, acerta, quem = null, bocas = 3) {
+  function salva(de, para, acerta, quem = null, bocas = 3, vitima = null) {
     const [ax, az] = de;
     const longe = Math.hypot(para[0] - ax, para[1] - az) || 1;
     const rx = (para[0] - ax) / longe; const rz = (para[1] - az) / longe; // rumo do tiro
     for (let i = 0; i < bocas; i += 1) {
       depois(i * 130 + Math.random() * 60, () => {
-        const ao = (bocas > 1 ? i / (bocas - 1) - 0.5 : 0) * 16; // posição da boca ao longo do casco
-        const ox = ax - rz * ao + rx * 5; const oz = az + rx * ao + rz * 5;
-        faisca(ox, 6, oz, { cor: '#fff3c4', n: 1, forca: 0, sobe: 0, vida: 0.14, tam: 12, cresce: 0.8, soma: true }); // clarão
-        faisca(ox + rx * 2, 6, oz + rz * 2, { cor: '#ffb43a', n: 5, forca: 7, sobe: 3, vida: 0.3, tam: 4, soma: true });
-        for (let k = 1; k <= 3; k += 1) faisca(ox + rx * k * 3, 6.5, oz + rz * k * 3, { cor: '#e6e1d8', n: 2, forca: 3, sobe: 5, vida: 1.3, tam: 4 + k, cresce: 2.2 });
+        const ao = (bocas > 1 ? i / (bocas - 1) - 0.5 : 0) * 16; // sem navio (forte), as bocas se espalham ao longo do muro
+        let ox = ax - rz * ao + rx * 5; let oz = az + rx * ao + rz * 5; let oy = 6;
+        if (quem) {
+          const m = quem.modelo; const b = m.bordo(para[0], para[1]); const n = m.canhoes();
+          const p = n ? m.ponto(`boca_${b}${(i % n) + 1}`) : m.ponto(`amurada_${b}`, (i - (bocas - 1) / 2) * 0.35);
+          ox = p.x; oy = p.y; oz = p.z;
+        }
+        faisca(ox, oy, oz, { cor: '#fff3c4', n: 1, forca: 0, sobe: 0, vida: 0.14, tam: 12, cresce: 0.8, soma: true }); // clarão
+        faisca(ox + rx * 2, oy, oz + rz * 2, { cor: '#ffb43a', n: 5, forca: 7, sobe: 3, vida: 0.3, tam: 4, soma: true });
+        for (let k = 1; k <= 3; k += 1) faisca(ox + rx * k * 3, oy + 0.5, oz + rz * k * 3, { cor: '#e6e1d8', n: 2, forca: 3, sobe: 5, vida: 1.3, tam: 4 + k, cresce: 2.2 });
         if (quem) quem.coice = 1;
-        const erro = acerta ? 4 : 16;
-        const bx = para[0] + (Math.random() - 0.5) * erro + (acerta ? 0 : rx * longe * 0.25);
-        const bz = para[1] + (Math.random() - 0.5) * erro + (acerta ? 0 : rz * longe * 0.25);
+        const erro = acerta ? 4 : 16; // tiro errado passa por cima e levanta água depois do casco
+        let bx = para[0] + (Math.random() - 0.5) * erro + (acerta ? 0 : rx * 20);
+        let bz = para[1] + (Math.random() - 0.5) * erro + (acerta ? 0 : rz * 20);
+        let by = 2;
+        if (acerta && vitima) { // no costado virado para quem atirou, um pouco abaixo da amurada
+          const p = vitima.modelo.ponto(`amurada_${vitima.modelo.bordo(ax, az)}`, Math.random() - 0.5);
+          bx = p.x; by = p.y * 0.7; bz = p.z;
+        }
         const bala = new Mesh(geoBala, matBala);
         cena.add(bala);
         let t = 0; let rastro = 0;
         vivos.push((dt) => {
           t += dt / 0.5;
-          bala.position.set(ox + (bx - ox) * t, 6 + Math.sin(Math.PI * t) * 15 - 4 * t, oz + (bz - oz) * t);
+          bala.position.set(ox + (bx - ox) * t, oy + (by - oy) * t + Math.sin(Math.PI * t) * 15, oz + (bz - oz) * t);
           rastro -= dt;
           if (rastro <= 0) { rastro = 0.045; faisca(bala.position.x, bala.position.y, bala.position.z, { cor: '#cfcac0', n: 1, forca: 0.5, sobe: 0, vida: 0.4, tam: 1.6, cresce: 1.5 }); }
           if (t < 1) return true;
           cena.remove(bala);
-          if (acerta) { fogo(bx, 5, bz); anel(bx, bz, { cor: '#ffd9a0', raio: 22, vida: 0.5 }); } else {
+          if (acerta) { fogo(bx, Math.max(by, 5), bz); anel(bx, bz, { cor: '#ffd9a0', raio: 22, vida: 0.5 }); } else {
             espirro(bx, bz);
             faisca(bx, 2, bz, { cor: '#ffffff', n: 8, forca: 3, sobe: 34, vida: 0.8, tam: 3, cresce: 0.8, peso: 70 }); // coluna d'água
           }
@@ -195,7 +208,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     for (let i = 0; i < Math.ceil(5 * qualidade); i += 1) {
       const m = new Mesh(geoTabua, matTabua);
       const a = Math.random() * 6.28; const v = 5 + Math.random() * 6; const gira = (Math.random() - 0.5) * 3;
-      m.position.set(p.x, 7, p.z); m.rotation.y = a;
+      m.position.copy(o.modelo.ponto('conves', Math.random() - 0.5)); m.rotation.y = a;
       cena.add(m);
       let t = 0; let sobe = 14 + Math.random() * 8;
       vivos.push((dt) => {
@@ -238,7 +251,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     cartaz.scale.set(9, ALTO, 1);
     cartaz.center.set(0.5, 0); // os pés no ponto
     p.add(cartaz);
-    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false; let mao = null; let pa = null; let arma = null;
+    let mixer = null; let acoes = {}; let pose = 'parado'; let passo = 1; let fora = false; let mao = null; let pa = null; let arma = null; let fase = null; let faseAntes = null;
     // ponytail: malha leve no aparelho simples e detalhada nos outros; trocar pela distância da câmera se pesar
     pessoa(nome, qualidade < 1).then((glb) => {
       if (fora) return;
@@ -264,12 +277,19 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (qual === 'pular' || qual === 'cair') { a.setLoop(LoopOnce); a.clampWhenFinished = true; }
       a.timeScale = ritmo;
       a.reset().play();
+      fase = null; faseAntes = null;
     };
     /** Um quadro: anda a animação; `vulto` de 0 a 1 faz aparecer e sumir; `tomba` inclina a figura plana. */
     p.viver = (dt, vulto, tomba = 0) => {
       const v = Math.max(0.01, Math.min(1, vulto));
       if (mixer) { mixer.update(dt); p.scale.setScalar(v); } else { cartaz.material.opacity = v; cartaz.material.rotation = tomba; }
+      const a = acoes[pose];
+      faseAntes = fase; fase = a ? a.time / a.getClip().duration : null;
     };
+    /** Duração do clipe em segundos; enquanto o modelo baixa vale `senao`. */
+    p.dura = (qual, senao) => acoes[qual]?.getClip().duration ?? senao;
+    /** Verdadeiro no quadro em que a animação atual passa pela fração `marca` (o golpe, a pá na areia). */
+    p.cruzou = (marca) => fase != null && faseAntes != null && faseAntes < marca && fase >= marca;
     p.sair = () => { fora = true; cena.remove(p); mixer?.stopAllAction(); if (!mixer) cartaz.material.dispose(); };
     return p;
   };
@@ -284,8 +304,9 @@ function criarCena(canvas, aoMata, aoCasa) {
     let t = 0; const fase = Math.random() * 3; let cavando = !!cava;
     vivos.push((dt) => {
       t += dt;
-      if (cavando && t > 1.5) { cavando = false; p.posar('comemorar'); }
+      if (cavando && t > p.dura('cavar', 1.8)) { cavando = false; p.posar('comemorar'); }
       p.viver(dt, Math.min(t * 5, (seg - t) * 4), Math.sin((t + fase) * 7) * 0.12);
+      if (cavando && p.cruzou(0.62)) faisca((x + cava[0]) / 2, 4, (z + cava[1]) / 2, { cor: '#e2c98a', n: 7, forca: 7, sobe: 13, vida: 0.6, tam: 1.8, cresce: 0.2, peso: 60 }); // a areia sai da pá
       if (t < seg) return true;
       p.sair();
       return false;
@@ -297,17 +318,19 @@ function criarCena(canvas, aoMata, aoCasa) {
   function abordar(a, b) {
     const pa = a.modelo.raiz.position; const pb = b.modelo.raiz.position;
     const vivo = () => navios.get(a.id) === a && navios.get(b.id) === b && a.afunda == null && b.afunda == null;
-    const lado = () => { const d = Math.hypot(pb.x - pa.x, pb.z - pa.z) || 1; return [-(pb.z - pa.z) / d, (pb.x - pa.x) / d]; };
+    // as amuradas que se encaram, no casco exato de cada um; `ao` anda da popa (-1) à proa (1)
+    const daqui = (ao) => a.modelo.ponto(`amurada_${a.modelo.bordo(pb.x, pb.z)}`, ao);
+    const dali = (ao) => b.modelo.ponto(`amurada_${b.modelo.bordo(pa.x, pa.z)}`, ao * (Math.cos(a.modelo.raiz.rotation.y - b.modelo.raiz.rotation.y) < 0 ? -1 : 1));
     // cordas: saem uma a uma, ficam esticadas e acompanham o balanço
-    [-6, 0, 6].forEach((ao, i) => depois(i * 140, () => {
+    [-0.4, 0, 0.4].forEach((ao, i) => depois(i * 140, () => {
       const corda = new Mesh(geoCorda, matCorda);
       cena.add(corda);
       let t = 0;
       vivos.push((dt) => {
         t += dt;
-        const [lx, lz] = lado(); const vai = Math.min(1, t / 0.28);
-        const de = [pa.x + lx * ao, 8.5 + a.modelo.corpo.position.y, pa.z + lz * ao];
-        const ate = [pb.x + lx * ao, 7 + b.modelo.corpo.position.y, pb.z + lz * ao].map((v, k) => de[k] + (v - de[k]) * vai);
+        const de = daqui(ao).toArray();
+        const vai = Math.min(1, t / 0.28);
+        const ate = dali(ao).toArray().map((v, k) => de[k] + (v - de[k]) * vai);
         corda.position.set((de[0] + ate[0]) / 2, (de[1] + ate[1]) / 2, (de[2] + ate[2]) / 2);
         corda.lookAt(ate[0], ate[1], ate[2]);
         corda.scale.z = Math.max(0.1, Math.hypot(ate[0] - de[0], ate[1] - de[1], ate[2] - de[2]));
@@ -330,7 +353,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (!vivo()) return;
       const p = pirata(turma + i * 3);
       cena.add(p);
-      const [lx, lz] = lado(); const ao = (Math.random() - 0.5) * 12; const cai = (Math.random() - 0.5) * 10;
+      const ao = (Math.random() - 0.5) * 0.7; const cai = (Math.random() - 0.5) * 0.7;
       let t = 0; let golpe = 0; let chegou = false;
       p.rotation.y = Math.atan2(pb.x - pa.x, pb.z - pa.z); // de frente para o navio abordado
       p.posar('pular', 1 / 0.62);
@@ -339,9 +362,11 @@ function criarCena(canvas, aoMata, aoCasa) {
         const k = Math.min(1, t);
         const luta = Math.max(0, t - 1); // depois de cair: golpes de espada, com o corpo indo e voltando
         if (luta > 0 && !chegou) { chegou = true; p.posar('lutar'); }
-        p.position.set(pa.x + lx * ao + (pb.x + lx * cai - pa.x - lx * ao) * k, 7 + Math.sin(Math.PI * k) * 13 + b.modelo.corpo.position.y * k, pa.z + lz * ao + (pb.z + lz * cai - pa.z - lz * ao) * k);
+        p.position.lerpVectors(daqui(ao), b.modelo.ponto('conves', cai), k); // da amurada de um ao convés do outro
+        p.position.y += Math.sin(Math.PI * k) * 13;
         p.viver(dt, Math.min(t * 6, (2.6 - luta) * 4), k < 1 ? Math.sin(k * Math.PI) * -0.5 : Math.sin(luta * 9) * 0.22);
-        if (luta > golpe * 0.7 + 0.05) {
+        // a faísca sai no impacto dos dois golpes do clipe; na figura plana vale o compasso antigo
+        if (p.dura('lutar') ? chegou && (p.cruzou(0.25) || p.cruzou(0.71)) : luta > golpe * 0.7 + 0.05) {
           golpe += 1;
           faisca(p.position.x, p.position.y + 6, p.position.z, { cor: '#fff8c8', n: 5, forca: 9, sobe: 6, vida: 0.25, tam: 2, cresce: 0.2, soma: true }); // espadas
         }
@@ -373,7 +398,9 @@ function criarCena(canvas, aoMata, aoCasa) {
   // ---------------------------------------------------------------- baú
   const geoBau = new BoxGeometry(11, 6, 7);
   const geoTampa = new BoxGeometry(11.4, 2.4, 7.4);
-  const geoFeixe = new ConeGeometry(9, 34, 14, 1, true);
+  const geoFeixe = new ConeGeometry(7, 20, 14, 1, true);
+  // a boca larga some no ar: cor preta soma nada
+  geoFeixe.setAttribute('color', new Float32BufferAttribute([...geoFeixe.attributes.position.array].flatMap((_, i, p) => (i % 3 ? [] : Array(3).fill(p[i + 1] > 0 ? 1 : 0))), 3));
   function bau(x, z, tom) {
     const [brilho, claro] = TONS[tom] || TONS.bom;
     const g = new Group();
@@ -390,8 +417,8 @@ function criarCena(canvas, aoMata, aoCasa) {
     const fecho = new Mesh(new BoxGeometry(2.2, 2.7, 7.6), ouro);
     fecho.position.set(0, 1.2, 3.5);
     eixo.add(tampa, fecho);
-    const feixe = new Mesh(geoFeixe, new MeshBasicMaterial({ color: new Color(brilho), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: 2 }));
-    feixe.position.y = 22; feixe.rotation.x = Math.PI;
+    const feixe = new Mesh(geoFeixe, new MeshBasicMaterial({ vertexColors: true, color: new Color(brilho), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: 2 }));
+    feixe.position.y = 14; feixe.rotation.x = Math.PI;
     g.add(feixe);
     let tampa3 = eixo; // o que gira para abrir
     let giro = -1.9;
@@ -417,7 +444,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       const abre = Math.min(1, Math.max(0, (t - 0.6) / 0.35));
       tampa3.rotation.x = giro * (1 - (1 - abre) ** 2);
       if (tesouro) tesouro.visible = abre > 0.2 && tom !== 'ruim';
-      feixe.material.opacity = abre * 0.42 * (1 - some);
+      feixe.material.opacity = abre * 0.4 * (1 - some);
       if (abre > 0.3 && !abriu) {
         abriu = true;
         anel(x, z, { cor: brilho, raio: 26, vida: 0.9 });
@@ -532,16 +559,18 @@ function criarCena(canvas, aoMata, aoCasa) {
       const atacante = maisPerto(d.quem, alvo);
       if (!atacante) return;
       const de = [atacante.modelo.raiz.position.x, atacante.modelo.raiz.position.z];
-      atacante.mira = Math.atan2(-(alvo[1] - de[1]), alvo[0] - de[0]) + Math.PI / 2; // vira o costado para o alvo
+      // vira para o alvo o costado que estiver mais perto, para o canhão já estar apontado no primeiro tiro
+      const costado = (o) => { const r = Math.atan2(-(alvo[1] - de[1]), alvo[0] - de[0]) + Math.PI / 2; return r + (Math.cos(r - o.modelo.raiz.rotation.y) < 0 ? Math.PI : 0); };
+      atacante.mira = costado(atacante);
       const alvoId = antes.navios.find((n) => n.casa === d.casa && n.dono !== d.quem)?.id;
       const defensor = navios.get(alvoId);
       const bocas = (o) => Math.min(6, 2 + 2 * (s.navios.find((n) => n.id === o?.id)?.canhoes ?? antes.navios.find((n) => n.id === o?.id)?.canhoes ?? 0));
       // navio contra navio que segue boiando termina em abordagem; quem pediu calma fica só com os tiros
       const aborda = d.venceu && defensor && s.navios.some((n) => n.id === alvoId) && !parada();
-      if (defensor) defensor.mira = atacante.mira; // os dois ficam de costado um para o outro
-      salva(de, alvo, d.venceu, atacante, bocas(atacante));
-      focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, aborda ? 4.8 : 3.6, 0.17, Math.atan2(alvo[0] - de[0], alvo[1] - de[1]));
-      depois(450, () => salva(alvo, de, !d.venceu, defensor, defensor ? bocas(defensor) : 3));
+      if (defensor) defensor.mira = costado(defensor); // os dois ficam de costado um para o outro
+      depois(180, () => salva(de, alvo, d.venceu, atacante, bocas(atacante), defensor));
+      focar((de[0] + alvo[0]) / 2, (de[1] + alvo[1]) / 2, aborda ? 4.8 : 3.6, 120 + 1.1 * Math.hypot(alvo[0] - de[0], alvo[1] - de[1]), Math.atan2(alvo[0] - de[0], alvo[1] - de[1]));
+      depois(450, () => salva(alvo, de, !d.venceu, defensor, defensor ? bocas(defensor) : 3, atacante));
       depois(1000, () => avariar(d.venceu ? defensor : atacante));
       if (aborda) depois(1500, () => abordar(atacante, defensor));
       depois(aborda ? 4500 : 2800, () => { atacante.mira = null; if (defensor) defensor.mira = null; });
@@ -556,12 +585,13 @@ function criarCena(canvas, aoMata, aoCasa) {
         const bordo = (Math.sin(ry) * (mx - x) + Math.cos(ry) * (mz - z) < 0 ? -0.8 : 0.8) * U;
         x += Math.sin(ry) * bordo; z += Math.cos(ry) * bordo;
         let tv = 0;
-        vivos.push((dt) => { tv += dt; const op = tv < 3.8 && navios.get(nav.id) === nav ? 1 - 0.72 * Math.min(1, tv / 0.4, (3.8 - tv) / 0.4) : 1; nav.modelo.velar(op); return op < 1 || tv < 0.1; });
+        vivos.push((dt) => { tv += dt; const op = tv < 4.4 && navios.get(nav.id) === nav ? 1 - 0.72 * Math.min(1, tv / 0.4, (4.4 - tv) / 0.4) : 1; nav.modelo.velar(op); return op < 1 || tv < 0.1; });
       }
-      bau(x, z, TESOUROS.find((t) => t.id === d.carta)?.tom);
-      focar(x, z, 3.8, 0.16);
+      const [bx, bz] = [x, z];
+      depois(parada() ? 0 : 1500, () => bau(bx, bz, TESOUROS.find((t) => t.id === d.carta)?.tom)); // o baú sobe quando a pá termina
+      focar(x, z, 4.4, 180);
       const quem = Math.floor(Math.random() * PERSONAGENS.length); // dois piratas ao lado do baú
-      figurante(x - 9, z + 3, quem, 3.8, [x, z]); figurante(x + 9, z + 3, quem + 5, 3.8, [x, z]);
+      figurante(x - 9, z + 3, quem, 4.4, [x, z]); figurante(x + 9, z + 3, quem + 5, 4.4, [x, z]);
     } else if (d.tipo === 'conquista' && d.ilha != null) {
       const [x, z] = chao(s.ilhas[d.ilha].casas[0]);
       const cor = navios.size ? [...navios.values()].find((n) => n.dono === d.quem)?.cor : null;
@@ -610,7 +640,9 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (o?.afunda != null) { cena.remove(o.modelo.raiz); o.modelo.descartar(); navios.delete(n.id); o = null; } // o replay voltou: o navio reaparece
       if (!o) {
         const cor = cores[n.dono];
-        const modelo = criarNavio(visualDe(s.jogadores.find((j) => j.id === n.dono), cor));
+        const dono = s.jogadores.find((j) => j.id === n.dono);
+        const casco = `navios/${NAVIOS[cascoDe(s, dono)].arquivo}`;
+        const modelo = criarNavio(visualDe(dono, cor), simples || qualidade < 1 ? `${casco}.leve` : casco, 'navio-mapa');
         modelo.raiz.position.set(x, 0, z);
         modelo.raiz.scale.setScalar(antes ? 0.01 : ESCALA);
         modelo.raiz.rotation.y = -0.45;
@@ -650,14 +682,14 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (anda) {
         parado = false;
         // esteira em V: duas linhas de espuma abrindo da popa, e borrifo dos dois lados da proa
-        const fx = Math.cos(r.rotation.y); const fz = -Math.sin(r.rotation.y);
+        const fx = Math.cos(r.rotation.y); const fz = -Math.sin(r.rotation.y); const meio = o.modelo.tamanho() * 0.42;
         if (Math.random() < dt * 40) {
           const lado = Math.random() < 0.5 ? -1 : 1; const abre = 3 + Math.random() * 5;
-          faisca(r.position.x - fx * 15 - fz * lado * abre, 0.5, r.position.z - fz * 15 + fx * lado * abre, { cor: '#eafcff', n: 1, forca: 2.5, sobe: 0, vida: 1.1, tam: 3, cresce: 1.8 });
+          faisca(r.position.x - fx * meio - fz * lado * abre, 0.5, r.position.z - fz * meio + fx * lado * abre, { cor: '#eafcff', n: 1, forca: 2.5, sobe: 0, vida: 1.1, tam: 3, cresce: 1.8 });
         }
         if (Math.random() < dt * 18) {
           const lado = Math.random() < 0.5 ? -1 : 1;
-          faisca(r.position.x + fx * 13 - fz * lado * 3, 1.5, r.position.z + fz * 13 + fx * lado * 3, { cor: '#ffffff', n: 1, forca: 5, sobe: 5, vida: 0.45, tam: 2.2, peso: 18 });
+          faisca(r.position.x + fx * (meio - 2) - fz * lado * 3, 1.5, r.position.z + fz * (meio - 2) + fx * lado * 3, { cor: '#ffffff', n: 1, forca: 5, sobe: 5, vida: 0.45, tam: 2.2, peso: 18 });
         }
       } else if (vista.ligada && qualidade === 1 && o.afunda == null) {
         // parado, o casco segue mexendo a água: um anel manso de tempos em tempos
@@ -669,7 +701,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (anda && o.mira == null) o.yaw = rumo;
       let giro = rumo - r.rotation.y;
       giro = Math.atan2(Math.sin(giro), Math.cos(giro));
-      r.rotation.y += giro * (1 - Math.exp(-dt * 7));
+      r.rotation.y += giro * (1 - Math.exp(-dt * (o.mira == null ? 7 : 14)));
       o.modelo.balancar(agora, o.fase, o.vidas ?? 3);
       // deita para dentro da curva e levanta a proa enquanto navega
       o.modelo.corpo.rotation.x += Math.max(-0.3, Math.min(0.3, giro * 0.45));
@@ -679,10 +711,9 @@ function criarCena(canvas, aoMata, aoCasa) {
       // avaria: fogo no convés logo depois do acerto; depois, fumaça conforme o dano
       if (o.chamas > 0 && o.afunda == null) {
         o.chamas -= dt;
-        const ao = (Math.random() - 0.5) * 16; // ao longo do convés
-        const fx = r.position.x + Math.cos(r.rotation.y) * ao; const fz = r.position.z - Math.sin(r.rotation.y) * ao;
-        if (Math.random() < dt * 45) faisca(fx, 9 + Math.random() * 4, fz, { cor: Math.random() < 0.5 ? '#ff6a10' : '#ffc53a', n: 1, forca: 2, sobe: 14, vida: 0.55, tam: 6.5, cresce: 0.3, soma: true });
-        if (Math.random() < dt * 14) faisca(fx, 16, fz, { cor: '#2f2b28', n: 1, forca: 3, sobe: 14, vida: 1.8, tam: 6, cresce: 2.8 });
+        const { x: fx, y: fy, z: fz } = o.modelo.ponto('conves', (Math.random() - 0.5) * 1.1);
+        if (Math.random() < dt * 45) faisca(fx, fy + 1 + Math.random() * 4, fz, { cor: Math.random() < 0.5 ? '#ff6a10' : '#ffc53a', n: 1, forca: 2, sobe: 14, vida: 0.55, tam: 6.5, cresce: 0.3, soma: true });
+        if (Math.random() < dt * 14) faisca(fx, fy + 8, fz, { cor: '#2f2b28', n: 1, forca: 3, sobe: 14, vida: 1.8, tam: 6, cresce: 2.8 });
       } else if ((o.vidas ?? 3) === 2 && o.afunda == null && Math.random() < dt * 1.6) fumaca(r.position.x, 13, r.position.z, 1);
       if (o.treme > 0) { o.treme -= dt; o.modelo.corpo.rotation.z += Math.sin(agora * 60) * 0.25 * o.treme; }
       if ((o.vidas ?? 3) === 1 && o.afunda == null && Math.random() < dt * 5) fumaca(r.position.x, 14, r.position.z, 1);
@@ -701,6 +732,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       if (estado.casas[c] < 0) { const [x, z] = chao(c); faisca(x + (Math.random() - 0.5) * 30, 0.3, z + (Math.random() - 0.5) * 30, { cor: '#dff8ff', n: 1, forca: 0, sobe: 0, vida: 1.1, tam: 1.6, cresce: 1.2, soma: true }); }
     }
     nuvens.forEach((n) => {
+      n.visible = !vista.ligada; // o cartaz de sombra só deita certo na vista de cima
       const u = (agora * n.userData.vel + n.userData.fase) % 1;
       n.position.set(caixa.x + (u * 1.6 - 0.3) * caixa.w, 0, (caixa.y + n.userData.faixa * caixa.h) / est);
       n.scale.set(caixa.w * 0.45, caixa.h * 0.5, 1);

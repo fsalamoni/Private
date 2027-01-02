@@ -4,8 +4,9 @@ import { useSearchParams } from 'react-router-dom';
 import { Exige, useConta } from '../core/conta.jsx';
 import { MODOS } from '../engine/data.js';
 import { Janela, Rosto } from '../game/pecas.jsx';
+import Ideias from './Ideias.jsx';
 
-const ABAS = { hoje: 'Hoje', numeros: 'Números', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
+const ABAS = { hoje: 'Hoje', numeros: 'Números', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', ideias: 'Ideias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
 const ACAO = {
   conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', conta_advertida: 'Aviso enviado', nome_trocado: 'Nome trocado',
   partida_apagada: 'Partida apagada', torneio_apagado: 'Torneio apagado', recado_apagado: 'Recado apagado',
@@ -313,7 +314,7 @@ function Auditoria() {
   );
 }
 
-const CORPO = { hoje: Hoje, numeros: Numeros, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, config: Config, equipe: Equipe, auditoria: Auditoria };
+const CORPO = { hoje: Hoje, numeros: Numeros, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, ideias: Ideias, config: Config, equipe: Equipe, auditoria: Auditoria };
 
 /** No celular, a seção aberta pode estar fora da vista: a faixa corre até ela quando o botão aparece ou passa a ser o atual. */
 const aVista = (botao) => botao?.scrollIntoView({ block: 'nearest', inline: 'center' });

@@ -1,6 +1,7 @@
 """Grava os vídeos das situações do jogo em public/videos, com os mesmos modelos do tabuleiro.
 
   python scripts/videos/gravar.py vitoria [derrota ...] [--so 0,75,149] [--quadros PASTA]
+  python scripts/videos/gravar.py canhoes_03_brigue      # canhoes, avaria e naufragio aceitam um navio de public/modelos/navios
 
 Precisa do Blender 5 (na variável BLENDER ou no PATH; opções extras em BLENDER_OPCOES) e do ffmpeg. --so grava só alguns quadros, para conferir a cena.
 Cada vídeo: 5 s, 960 × 540, 30 quadros por segundo, H.264 sem áudio, até 900 KB, mais o último quadro em WebP.
@@ -32,7 +33,8 @@ def no_blender():
     sys.path[:0] = [str(AQUI), str(AQUI.parent / 'modelos')]
     import cenas
     nome, quadros, pasta = sys.argv[sys.argv.index('--') + 1:][:3]
-    palco = getattr(cenas, nome)()
+    cena, _, navio = nome.partition('_')
+    palco = getattr(cenas, cena)(*[navio] if navio else [])
     for q in quadros.split(','): palco.gravar(Path(pasta) / f'{nome}-{int(q):03d}.png', int(q) / FPS)
 
 

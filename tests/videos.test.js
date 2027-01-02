@@ -8,6 +8,8 @@ const videos = arquivos.filter((a) => a.endsWith('.mp4'));
 
 test('cada vídeo tem a imagem final e cabe no celular', () => {
   for (const nome of ['vitoria', 'derrota', 'abordagem', 'tempestade', 'canhoes', 'avaria', 'naufragio', 'tesouro', 'conquista']) assert.ok(videos.includes(`${nome}.mp4`), `falta ${nome}`);
+  const navios = readdirSync(new URL('../public/modelos/navios/', import.meta.url)).filter((a) => !a.includes('.leve.')).map((a) => a.split('.')[0]);
+  for (const cena of ['canhoes', 'avaria', 'naufragio']) for (const n of navios) assert.ok(videos.includes(`${cena}_${n}.mp4`), `falta ${cena}_${n}`);
   assert.deepEqual(arquivos.filter((a) => a.endsWith('.webp')).map((a) => a.slice(0, -5)), videos.map((a) => a.slice(0, -4)));
   for (const a of videos) {
     const mp4 = readFileSync(new URL(a, pasta));
@@ -22,7 +24,7 @@ test('cada vídeo tem a imagem final e cabe no celular', () => {
 
 test('cada acontecimento do diário tem o seu vídeo', async () => {
   const { TITULO, videosDe } = await import('../src/game/videos.js');
-  for (const a of videos) assert.ok(TITULO[a.slice(0, -4)], `${a} não está ligado a nada`);
+  for (const a of videos) assert.ok(TITULO[a.slice(0, -4).split('_')[0]], `${a} não está ligado a nada`);
   const s = { navios: [{ casa: 7, dono: 'b' }], fim: { vencedores: ['a'] } };
   const luta = { tipo: 'batalha', quem: 'a', rival: 'b', venceu: true, casa: 7, ilha: null };
   assert.deepEqual(videosDe([luta], s, 'a'), ['abordagem', 'canhoes']);

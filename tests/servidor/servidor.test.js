@@ -189,6 +189,31 @@ test('partida até o fim: o prazo estourado passa a vez e o ranking conta', asyn
   assert.equal(a.vitorias + b.vitorias, p.vencedores.filter((x) => !x.startsWith('ia-')).length);
 });
 
+test('três prazos estourados: a IA assume, e a pessoa pode voltar ao comando', async () => {
+  const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2, meta: 15 });
+  await partidas.entrar(raiz, await ativo('bia'), { id });
+  await partidas.iniciar(raiz, await ativo('ana'), { id });
+  const ref = raiz.doc(`partidas/${id}`);
+  const ler = async () => { const p = (await ref.get()).data(); return { p, ia: JSON.parse(p.visao).jogadores.find((j) => j.id === 'bia').ia }; };
+  for (let i = 0; i < 60 && !(await ler()).ia; i += 1) {
+    if ((await ler()).p.vez === 'ana') { // a Ana joga no prazo; só a Bia falta
+      const e = ref.collection('segredo').doc('estado');
+      await e.set({ json: JSON.stringify({ ...JSON.parse((await e.get()).data().json), faltas: { ...JSON.parse((await e.get()).data().json).faltas, ana: 0 } }) });
+    }
+    await ref.update({ prazo: Date.now() - 1 });
+    await partidas.cobrar(raiz, await ativo('ana'), { id });
+  }
+  assert.ok((await ler()).ia);
+  await falha(partidas.voltar(raiz, await ativo('caio'), { id }), () => true);
+  await partidas.voltar(raiz, await ativo('bia'), { id });
+  assert.ok(!(await ler()).ia);
+  const { versao } = (await ler()).p;
+  await partidas.voltar(raiz, await ativo('bia'), { id }); // repetir não muda a mesa
+  assert.equal((await ler()).p.versao, versao);
+  await partidas.sair(raiz, 'ana', { id });
+  await partidas.sair(raiz, 'bia', { id });
+});
+
 test('sair no meio: a IA assume e a sala troca de dono', async () => {
   const { id } = await partidas.criar(raiz, await ativo('ana'), { modo: 'livre', vagas: 2 });
   await partidas.entrar(raiz, await ativo('bia'), { id });

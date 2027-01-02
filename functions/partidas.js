@@ -326,6 +326,15 @@ const cobrarPor = (db, uid, id) => comEstado(db, uid, id, (s, p, fita) => {
   return e;
 });
 
+/** Quem perdeu o lugar para a IA por prazo estourado volta a comandar quando quiser. */
+export const voltar = (db, perfil, { id }) => comEstado(db, perfil.uid, id, (s) => {
+  const eu = jogador(s, perfil.uid);
+  if (!eu.ia) return null;
+  eu.ia = false;
+  s.faltas = { ...s.faltas, [perfil.uid]: 0 };
+  return s;
+});
+
 export const sair = (db, uid, { id }) => db.runTransaction(async (tx) => {
   const { ref, p } = await ler(tx, db, uid, id);
   const membros = p.membros.filter((m) => m !== uid);

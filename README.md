@@ -159,6 +159,14 @@ python scripts/videos/gravar.py vitoria
 
 A gravação escolhe a melhor qualidade que cabe em 900 KB. `tests/videos.test.js` confere tamanho, duração e formato.
 
+### Ilustrações das cartas
+
+Cada carta tem uma cena em `scripts/cartas/cartas.py`, montada com as peças, os navios e os personagens do jogo e renderizada no Cycles com a placa de vídeo. O acabamento fino (madeira com veio, ouro, moedas, caveira, barril de aduelas) fica em `scripts/cartas/fino.py` e só vale para as cartas. As imagens saem em `public/cartas/`, em WebP de 1200 por 900; o `verso` é em pé, 900 por 1200. Elas não têm moldura nem texto, porque o jogo desenha isso por cima.
+
+```
+python scripts/cartas/ilustrar.py tesouro_motim evento_kraken
+```
+
 ## Antes de abrir ao público
 
 As regras são muito próximas das de um jogo comercial, Plunder: A Pirate's Life. Nome, textos, mapas e cartas daqui são próprios, mas consulte um advogado de propriedade intelectual. Confirme também a origem de `public/mapa.jpg`, que saiu do manual.

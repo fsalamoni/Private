@@ -12,7 +12,7 @@ export const EU = 'voce';
 const RIVAL = 'zefa';
 export const configTutorial = (eu) => ({
   modo: 'livre', meta: 10,
-  jogadores: [{ nome: 'Você', avatar: 0, cor: 'carmim', ...eu, id: EU, ia: false }, { id: RIVAL, nome: 'Zefa Navalha', avatar: 1, cor: 'jade', ia: true, nivel: 1 }],
+  jogadores: [{ nome: 'Você', avatar: 0, cor: 'carmim', ...eu, id: EU, ia: false }, { id: RIVAL, nome: 'Zefa Navalha', avatar: ((eu?.avatar || 0) + 1) % 16, cor: 'jade', ia: true, nivel: 1 }],
 });
 
 /** Sorteio repetível: o mapa do tutorial é sempre o mesmo. */

@@ -159,7 +159,7 @@ export const robo = (db, perfil, { id, nivel, remover }) => db.runTransaction(as
   } else {
     if (assentos.length >= p.vagas) nega('A sala está cheia.');
     const [nome] = nomesPiratas(1, rand, assentos.map((a) => a.nome));
-    assentos = [...assentos, { id: `ia-${randomUUID().slice(0, 8)}`, nome, avatar: 0, cor: corLivre(assentos), ia: true, nivel: inteiro(nivel, 1, 3, 2) }];
+    assentos = [...assentos, { id: `ia-${randomUUID().slice(0, 8)}`, nome, avatar: [...Array(16).keys()].find((n) => !assentos.some((a) => (a.avatar || 0) === n)) ?? 0, cor: corLivre(assentos), ia: true, nivel: inteiro(nivel, 1, 3, 2) }];
   }
   tx.update(ref, { assentos, membros, expulsos, convidados, atualizadaEm: FieldValue.serverTimestamp() });
   return { ok: true };

@@ -21,7 +21,7 @@ service cloud.firestore {
       function campos() {
         return novo().nome is string && novo().nome.size() >= 2 && novo().nome.size() <= 24
           && novo().nomeBusca == novo().nome.lower()
-          && novo().avatar is int && novo().avatar >= 0 && novo().avatar <= 5
+          && novo().avatar is int && novo().avatar >= 0 && novo().avatar <= 15
           && novo().lema is string && novo().lema.size() <= 80;
       }
       allow read: if logado();

@@ -39,6 +39,9 @@ test('perfil: cada um só mexe no próprio, e não nas vitórias nem na situaç�
   await nega(updateDoc(doc(ana, 'perfis/ana'), { situacao: 'ativa' }));
   await nega(updateDoc(doc(ana, 'perfis/ana'), { email: 'a@b.c' }));
   await updateDoc(doc(ana, 'perfis/ana'), { lema: 'Vento em popa' });
+  await updateDoc(doc(ana, 'perfis/ana'), { avatar: 15 }); // são 16 retratos: 0 a 15
+  await nega(updateDoc(doc(ana, 'perfis/ana'), { avatar: 16 }));
+  await nega(updateDoc(doc(ana, 'perfis/ana'), { avatar: -1 }));
   await nega(getDoc(doc(fora, 'perfis/ana')), 'visitante não lê perfil');
 });
 

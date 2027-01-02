@@ -128,9 +128,9 @@ function Sala({ id }) {
     const v = JSON.parse(p.visao);
     if (!p.membros.includes(uid)) return v; // plateia
     if (!meu?.mao) return null;
-    // Na Névoa o diário vem de maos/{uid}, por outra escuta: espera as duas chegarem na mesma versão,
-    // senão sons e animações (que seguem o seq) perdem ou repetem linhas.
-    if (meu.diario && meu.versao !== p.versao && anterior.current) return anterior.current;
+    // A mão (e, na Névoa, o diário) vem de maos/{uid}, por outra escuta: espera as duas chegarem na mesma versão,
+    // senão a notícia compara o diário novo com a mão velha, e sons e animações (que seguem o seq) perdem ou repetem linhas.
+    if (meu.versao !== p.versao && anterior.current) return anterior.current;
     v.jogadores = v.jogadores.map((j) => (j.id === uid ? { ...j, mao: meu.mao, missao: meu.missao ?? null } : j));
     if (meu.navios) v.navios = meu.navios;
     if (meu.diario) v.diario = JSON.parse(meu.diario);

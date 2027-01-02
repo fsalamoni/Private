@@ -54,7 +54,7 @@ export function concluir(k) {
 /** Configuração de `novaPartida` para o capítulo `k`. Quem joga é sempre `j0`. */
 export function configDe(k, { nome = 'Você', avatar = 0, capitao } = {}) {
   const c = CAPITULOS[k];
-  const lugares = [{ nome, avatar, capitao: capitao || undefined }, ...c.rivais.map((r, i) => ({ ...r, avatar: i + 1, ia: true }))];
+  const lugares = [{ nome, avatar, capitao: capitao || undefined }, ...c.rivais.map((r, i) => ({ ...r, avatar: (avatar + i + 1) % 16, ia: true }))];
   return {
     modo: c.modo || 'livre', meta: c.meta, mapa: c.mapa, capitaes: c.capitaes, eventos: c.eventos, missoes: c.missoes,
     jogadores: lugares.map((l, i) => ({ id: `j${i}`, cor: CORES[i].id, ia: false, ...l })),

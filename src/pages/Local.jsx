@@ -47,7 +47,7 @@ export function Nova() {
   });
   const [lugares, setLugares] = useState(() => [
     { nome: perfil?.nome || 'Você', avatar: perfil?.avatar || 0, tipo: 'gente' },
-    ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: i + 1, tipo: 'gente' } : { nome, avatar: i + 1, tipo: '2' })),
+    ...nomesPiratas(5).map((nome, i) => (q.get('turma') && i < 2 ? { nome: `Capitão ${i + 2}`, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: 'gente' } : { nome, avatar: ((perfil?.avatar || 0) + i + 1) % QTD_ROSTOS, tipo: '2' })),
   ]);
   const [erro, setErro] = useState('');
   const [salva] = useState(partidaSalva);
@@ -103,7 +103,7 @@ function Partida({ inicial, outra }) {
     );
   }
   return (
-    <Mesa key={eu} s={s} eu={eu} agir={agir} aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
+    <Mesa key={eu} s={s} eu={eu} agir={agir} guardada aoSair={() => ir(capitulo != null ? '/campanha' : '/')}
       fimExtra={<><NovasConquistas lista={novas} /><div className="botoes"><Link className="botao" to="/replay">Ver replay</Link><button type="button" className="forte" onClick={() => outra(revancheLocal())}>Revanche</button></div></>}
       rodape={<label className="marcar pequeno"><input type="checkbox" checked={ritmo < 1} onChange={(e) => setRitmo(e.target.checked ? 0.35 : 1)} /> Acelerar a vez da IA</label>} />
   );

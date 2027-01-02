@@ -1,6 +1,7 @@
 /** Peças pequenas usadas em várias telas: ícones, cartas, contadores e a janela de diálogo. */
 import { useEffect, useRef } from 'react';
 import { RECURSOS } from '../engine/data.js';
+import { PERSONAGENS } from './personagens.js';
 
 export const NOME_RECURSO = { madeira: 'Madeira', ferro: 'Ferro', rum: 'Rum', ouro: 'Ouro' };
 
@@ -73,7 +74,12 @@ export function Contador({ valor, max, mudar, rotulo }) {
 /** Janela modal nativa: foco preso e tecla Esc vêm do navegador. Sem `fechar`, ela exige uma resposta. */
 export function Janela({ titulo, fechar, children, className = '' }) {
   const ref = useRef(null);
-  useEffect(() => { const d = ref.current; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  useEffect(() => {
+    const d = ref.current;
+    const abriu = document.activeElement; // o dialog sai da página antes do close(): o navegador não devolve o foco sozinho
+    if (!d.open) d.showModal();
+    return () => { d.close(); if (abriu?.isConnected) abriu.focus(); };
+  }, []);
   return (
     <dialog ref={ref} className={`janela ${className}`} aria-label={titulo}
       onCancel={(e) => { e.preventDefault(); fechar?.(); }}
@@ -86,20 +92,18 @@ export function Janela({ titulo, fechar, children, className = '' }) {
   );
 }
 
-const ROSTOS = [
-  ['#c98d5f', '#2b1a10', 'M8 17q12-14 24 0l-3-9H11z'], ['#8b5a3a', '#a01f1f', 'M8 15q12-9 24 0-4-9-12-9T8 15z'],
-  ['#efc6a0', '#143a56', 'M5 15h30l-8-9H13z'], ['#a86f45', '#e0a526', 'M9 14q11-6 22 0l-2-6H11z'],
-  ['#5d3a26', '#3b2166', 'M5 16q15-14 30 0L20 5z'], ['#e3b083', '#1b5b43', 'M7 15h26q-4-9-13-9T7 15z'],
+/** Nome de cada retrato de public/personagens, na ordem de PERSONAGENS, para quem escolhe sem ver a figura. */
+export const NOME_ROSTO = [
+  'Capitão de tricórnio', 'Capitã de bandana vermelha', 'Espadachim jovem', 'Contramestre com arara',
+  'Marujo tatuado', 'Navegadora com luneta', 'Lobo do mar de cachimbo', 'Corsário aristocrata',
+  'Artilheira da pólvora', 'Cozinheiro do navio', 'Mística encapuzada', 'Grumete sardento',
+  'Bucaneiro de barba trançada', 'Rainha pirata', 'Timoneiro da âncora', 'Ladino com macaquinho',
 ];
-export const QTD_ROSTOS = ROSTOS.length;
-export const Rosto = ({ n = 0, cor = '#f0c75e', t = 36 }) => {
-  const [pele, chapeu, aba] = ROSTOS[n % ROSTOS.length];
-  return (
-    <svg width={t} height={t} viewBox="0 0 40 40" aria-hidden="true" className="rosto">
-      <circle cx="20" cy="20" r="19" fill={cor} /><circle cx="20" cy="21" r="11" fill={pele} />
-      <path d={aba} fill={chapeu} /><circle cx="24.500" cy="20" r="1.500" fill="#1a1a1a" />
-      <path d="M8.500 17.500l23 2" stroke="#111" strokeWidth="1" /><circle cx="15.500" cy="20" r="3.200" fill="#111" />
-      <path d="M15 26q5 3.500 10 0" stroke="#111" strokeWidth="1.400" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-};
+export const QTD_ROSTOS = PERSONAGENS.length;
+/** Retrato redondo do capitão, com anel na cor do jogador. Enfeite ao lado do nome: sem texto alternativo. */
+export const Rosto = ({ n = 0, cor = '#f0c75e', t = 36 }) => (
+  <span className="rosto" style={{ '--t': `${t}px`, '--anel': cor }}>
+    {/* a demonstração em arquivo único leva a pasta de figuras ao lado dela */}
+    <img src={`${globalThis.VIDEOS ? '' : import.meta.env.BASE_URL}personagens/${PERSONAGENS[(n || 0) % QTD_ROSTOS]}.webp`} alt="" loading="lazy" width={t} height={t} />
+  </span>
+);

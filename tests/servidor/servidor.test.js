@@ -185,6 +185,7 @@ test('recados: só da mesa, com o próprio nome; conta suspensa não fala nem jo
 });
 
 test('partida até o fim: o prazo estourado passa a vez e o ranking conta', async () => {
+  let [jogadas, regravadas] = [0, 0];
   for (let i = 0; i < 400; i += 1) {
     const ref = raiz.doc(`partidas/${sala}`);
     const p = (await ref.get()).data();
@@ -194,10 +195,19 @@ test('partida até o fim: o prazo estourado passa a vez e o ranking conta', asyn
     // Zera as faltas para as duas continuarem sendo pessoas até o fim.
     const e = raiz.doc(`partidas/${sala}/segredo/estado`);
     const s = JSON.parse((await e.get()).data().json);
+    // Só a mão que mudou é regravada, e a versão dela bate com a que a sala anuncia: é por ela que a tela espera.
+    const { maos, versao } = (await ref.get()).data();
+    jogadas += 1;
+    for (const j of s.jogadores.filter((x) => maos[x.id])) {
+      const m = (await ref.collection('maos').doc(j.id).get()).data();
+      assert.deepEqual([m.mao, m.missao, m.versao], [j.mao, j.missao ?? null, maos[j.id]]);
+      regravadas += maos[j.id] === versao;
+    }
     s.faltas = {}; await e.set({ json: JSON.stringify(s) });
   }
   const p = (await raiz.doc(`partidas/${sala}`).get()).data();
   assert.equal(p.status, 'fim');
+  assert.ok(regravadas < jogadas * 2, 'mão igual não é regravada');
   assert.ok(p.vencedores.length);
   const a = (await raiz.doc('perfis/ana').get()).data();
   const b = (await raiz.doc('perfis/bia').get()).data();

@@ -212,10 +212,19 @@ function rodarIAs(s, fita) {
 /** Quantas gravações cabem em cada documento de lances: menos leituras no replay, longe do limite de 1 MB. */
 const LANCES_POR_DOC = 10;
 
-function gravar(tx, db, ref, p, estado, fita) {
+/** `antes` é o estado de onde a jogada partiu: a mão que não mudou desde lá não é regravada. */
+function gravar(tx, db, ref, p, estado, fita, antes) {
+  const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
+  // Na Névoa grava sempre: a lista de quem mudou contaria a todos quem viu o quê.
+  const nevoa = estado.mapa === 'nevoa';
+  const mesma = (j) => {
+    const a = antes?.jogadores.find((x) => x.id === j.id);
+    return !nevoa && p.maos?.[j.id] && a && JSON.stringify([a.mao, a.missao]) === JSON.stringify([j.mao, j.missao]);
+  };
+  const maos = Object.fromEntries(gente.map((j) => [j.id, mesma(j) ? p.maos[j.id] : p.versao + 1]));
   const prazo = estado.fim ? null : Date.now() + p.tempoTurno * 1000;
   const dados = {
-    visao: JSON.stringify(visao(estado, null)), versao: p.versao + 1, atualizadaEm: FieldValue.serverTimestamp(),
+    visao: JSON.stringify(visao(estado, null)), versao: p.versao + 1, maos, atualizadaEm: FieldValue.serverTimestamp(),
     vez: quemDecide(estado), prazo, ...(p.torneio ? { prazoTorneio: prazo, humanos: estado.jogadores.filter((j) => !j.ia).length } : {}),
     status: estado.fim ? 'fim' : 'jogando', vencedores: estado.fim?.vencedores || [],
   };
@@ -228,11 +237,11 @@ function gravar(tx, db, ref, p, estado, fita) {
   }
   tx.set(ref.collection('segredo').doc('estado'), { json: JSON.stringify(estado) });
   if (!p.versao || estado.fim) somar(tx, db, { ...(!p.versao && { partidaOnline: 1 }), ...(estado.fim && { fimOnline: 1, jogadasOnline: p.versao + 1 }) });
-  const gente = estado.jogadores.filter((j) => p.membros.includes(j.id));
   // O que é só de cada pessoa: a mão, a missão e, na Névoa, os navios e o diário que ela enxerga.
   // O diário vai como texto, igual à visão pública: as linhas têm campos opcionais que o Firestore não aceita vazios.
   for (const j of gente) {
-    const v = estado.mapa === 'nevoa' ? visao(estado, j.id) : null;
+    if (maos[j.id] !== p.versao + 1) continue;
+    const v = nevoa ? visao(estado, j.id) : null;
     tx.set(ref.collection('maos').doc(j.id), {
       mao: j.mao, missao: j.missao ?? null, versao: p.versao + 1, ...(v ? { navios: v.navios, diario: JSON.stringify(v.diario) } : {}),
     });
@@ -293,7 +302,7 @@ async function comEstado(db, uid, id, fazer) {
     const s = JSON.parse((await tx.get(ref.collection('segredo').doc('estado'))).data().json);
     const fita = [];
     const novo = fazer(s, p, fita);
-    if (novo) gravar(tx, db, ref, p, rodarIAs(novo, fita), fita);
+    if (novo) gravar(tx, db, ref, p, rodarIAs(novo, fita), fita, s);
     return { ok: true };
   });
 }
@@ -352,7 +361,7 @@ export const sair = (db, uid, { id }) => db.runTransaction(async (tx) => {
     jogador(s, uid).ia = true;
     const fita = [];
     if (!membros.length) tx.update(ref, { membros, status: 'fim', prazo: null, ...(p.torneio ? { prazoTorneio: null } : {}) });
-    else gravar(tx, db, ref, { ...p, membros }, rodarIAs(s, fita), fita);
+    else gravar(tx, db, ref, { ...p, membros }, rodarIAs(s, fita), fita, s);
     if (membros.length) tx.update(ref, { membros, dono: p.dono === uid ? membros[0] : p.dono });
   } else tx.update(ref, { membros });
   return { ok: true };

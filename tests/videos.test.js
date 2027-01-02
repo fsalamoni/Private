@@ -35,3 +35,15 @@ test('cada acontecimento do diário tem o seu vídeo', async () => {
   assert.deepEqual(videosDe([luta, { tipo: 'fim' }], s, 'b'), ['derrota']);
   assert.deepEqual(videosDe([{ tipo: 'fim' }], s, null), ['vitoria']);
 });
+
+test('canhões, avaria e naufrágio passam com o navio certo', async () => {
+  const { videosDe } = await import('../src/game/videos.js');
+  const { NAVIOS } = await import('../src/game/navios.js');
+  for (const { arquivo } of NAVIOS) for (const v of ['canhoes', 'avaria', 'naufragio']) assert.ok(videos.includes(`${v}_${arquivo}.mp4`), `falta ${v}_${arquivo}`);
+  const s = { navios: [{ casa: 7, dono: 'b' }], jogadores: [{ id: 'a', visual: { casco: 2 } }, { id: 'b' }] };
+  const luta = { tipo: 'batalha', quem: 'a', rival: 'b', venceu: false, casa: 7, ilha: null };
+  assert.deepEqual(videosDe([luta], s, 'a'), ['avaria_03_brigue', 'canhoes_03_brigue'], 'quem ataca e perde é o atingido');
+  assert.deepEqual(videosDe([{ tipo: 'afundou', quem: 'b', por: 'a' }], s, 'a'), ['naufragio_02_escuna']);
+  assert.deepEqual(videosDe([{ ...luta, venceu: true, ilha: 3 }], s, 'b'), ['conquista', 'canhoes_03_brigue'], 'perder a ilha não avaria o navio');
+  assert.deepEqual(videosDe([{ ...luta, venceu: true }], s, 'b', true), [], 'a abordagem é vista ao vivo no mapa');
+});

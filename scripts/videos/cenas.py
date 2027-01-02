@@ -9,7 +9,7 @@ import malha
 import navio as galeao
 import pecas
 from malha import Malha
-from palco import (PI, Bandeira, Cabo, Chao, Mar, Navio, Palco, Particulas, Pirata, catenaria, entre, fumaca, gota, lasca, material, moeda, neblina,
+from palco import (PI, Bandeira, Cabo, Chao, Mar, Navio, NavioFigura, Palco, Particulas, Pirata, catenaria, entre, fumaca, gota, lasca, material, moeda, neblina,
                    nevoa, respingo, suave, tricornio)
 
 CHAO = galeao.CONVES + 0.05  # altura do convés
@@ -410,7 +410,7 @@ def tremor(t, tiros, forca=0.35):
     return Vector((math.sin(t * 61) * k, 0, math.cos(t * 53) * k))
 
 
-def canhoes():
+def canhoes(navio=None):
     """O costado inteiro dispara em sequência; os canos recuam e a fumaça cobre o navio."""
     p = Palco()
     p.ceu([(0, '#ffe6bd'), (0.07, '#f3cf9f'), (0.25, '#8fc4cf'), (0.6, '#3f8fbd'), (1, '#2a6da3')], Vector((0.8, 0.9, 0.35)), halo=0.8, disco=10)
@@ -418,26 +418,31 @@ def canhoes():
     p.sol(Vector((-0.6, 0.8, 0.4)), '#8fc0e6', 1.0, 0.5)
     mar = Mar(p, 0.5, '#06495a', '#25a3a4', centro=(0, -8), rumo=0.3)
     p.nuvens([(-260, 560, 80, 46), (60, 640, 110, 60), (330, 560, 74, 42), (-80, 760, 60, 34)], '#fff4e2', 0.35)
-    tiros = [(1.1, -9.0), (1.38, -3.0), (1.66, 3.0), (1.94, 8.6)]
+    tiros = [(1.1, 0), (1.55, 1), (2.75, 0), (3.2, 1)] if navio else [(1.1, -9.0), (1.38, -3.0), (1.66, 3.0), (1.94, 8.6)]
     anda = lambda t: dict(x=-3 + 1.5 * t, y=4, rumo=0.06, aderna=-0.10 * sum(math.exp(-(t - a) * 2.2) * math.sin(min(PI, (t - a) * 5)) for a, _ in tiros if t > a))
-    n = Navio(p, mar, anda, canhoes=0, bandeira=(9.6, 6))
-    portas, bocas = Malha('portas'), []
-    for t0, x in tiros:
-        q = galeao.ponto(galeao.convem(x), 0.66, -1, 0.1)
-        galeao.portinhola(portas, q, -1)
-        c = Malha('cano')
-        galeao.cano(c, Matrix.Rotation(PI / 2, 4, 'X'), 14)
-        o = c.objeto()
+    def coice(t, o, q, t0s):
+        sai = suave(0.15, 0.8, t)  # antes do tiro, os canos saem das portinholas
+        r = sum(min(1, (t - t0) / 0.05) * (1 - suave(0.2, 1.0, t - t0)) for t0 in t0s if t > t0)
+        o.location = q + Vector((0, 2.1 * (1 - sai) + 1.7 * min(1, r), 0.15 * r))
+    bocas = []
+    if navio:
+        n = NavioFigura(p, mar, anda, navio)
+        for k, (o, _) in enumerate(n.canos): p.passos.append(lambda t, o=o, q=o.location.copy(), t0s=[a for a, c in tiros if c == k]: coice(t, o, q, t0s))
+        bocas = [(t0, n.matriz(t0) @ n.canos[k][1]) for t0, k in tiros]
+    else:
+        n = Navio(p, mar, anda, canhoes=0, bandeira=(9.6, 6))
+        portas = Malha('portas')
+        for t0, x in tiros:
+            q = galeao.ponto(galeao.convem(x), 0.66, -1, 0.1)
+            galeao.portinhola(portas, q, -1)
+            c = Malha('cano')
+            galeao.cano(c, Matrix.Rotation(PI / 2, 4, 'X'), 14)
+            o = c.objeto()
+            o.parent = n.raiz
+            p.passos.append(lambda t, o=o, q=q + Vector((0, 0.5, 0)), t0=t0: coice(t, o, q, [t0]))
+            bocas.append((t0, n.matriz(t0) @ Vector((q.x, q.y - 2.9, q.z))))
+        o = portas.objeto()
         o.parent = n.raiz
-        def recua(t, o=o, q=q, t0=t0):
-            a = t - t0
-            r = 0 if a < 0 else min(1, a / 0.05) * (1 - suave(0.25, 1.3, a))
-            sai = suave(0.15, 0.8, t)  # antes do tiro, os canos saem das portinholas
-            o.location = (q.x, q.y + 0.5 + 2.1 * (1 - sai) + 1.7 * r, q.z + 0.15 * r)
-        p.passos.append(recua)
-        bocas.append((t0, n.matriz(t0) @ Vector((q.x, q.y - 2.9, q.z))))
-    o = portas.objeto()
-    o.parent = n.raiz
     s = random.Random(5)
     Particulas(p, gota(2), nevoa('chama', 5, 1.1), sum((fogo(t0, b, (0, -1, 0.06), s, 60) for t0, b in bocas), []))
     clarao(p, [(t0, b + Vector((0, -2, 0.6))) for t0, b in bocas])
@@ -448,11 +453,12 @@ def canhoes():
     for t0, b in bocas: mar.marcas.append(lambda x, y, t, t0=t0, b=b: (0 if t < t0 else 0.9 * math.exp(-(t - t0) * 0.9)) * np.exp(-((x - b.x) / 2.2) ** 2 - ((y - b.y + 4 + 3 * min(1, max(0, t - t0))) / 4.5) ** 2))
     for i, (x, y) in enumerate(((-3.2, -3.1), (1.2, -3.2), (7.6, -2.2), (-9, -2.6))):
         z = 7.0 if x > 7 else 10.05 if x < -8 else CHAO
+        if navio: x, y, z = n.chao((n.pontos['conves'].x - 4.5, n.pontos['conves'].x + 1.2, 8.5, n.pontos['tombadilho'].x)[i])
         b = Pirata(p, i, ('#f1e6d0', '#4f86a8', '#c9563c', '#39424f')[i], chapeu=i == 3, pai=n.raiz)
         p.passos.append(lambda t, b=b, x=x, y=y, z=z, i=i: b.festejar((x, y, z), -PI / 2, t, i) if t > 2.5 else b.pose((x, y, z), -PI / 2, (0.2, -0.2), (1.5 if i == 3 else 0.5, 0.3)))
     def cam(t):
         k = suave(0, 5, t)
-        return Vector((entre(20, 13, k), entre(-25, -49, k), entre(3.2, 8.5, k))) + tremor(t, [a for a, _ in tiros], 0.28), (entre(0, 2.5, k), 0, entre(4.5, 17.5, k))
+        return Vector((entre(20, 13, k), entre(-32 if navio else -25, -51 if navio else -49, k), entre(3.2, 8.5, k))) + tremor(t, [a for a, _ in tiros], 0.28), (entre(0, 2.5, k), 0, entre(4.5, 17.5, k))
     p.camera(cam, 25)
     neblina('#ffe0b4', 900)
     return p
@@ -460,7 +466,7 @@ def canhoes():
 
 # ------------------------------------------------------------------ avaria
 
-def avaria():
+def avaria(navio=None):
     """Três tiros acertam o navio: voam tábuas, abrem-se rombos e o fogo começa."""
     p = Palco()
     p.ceu([(0, '#f2d3ae'), (0.08, '#d9ab8a'), (0.3, '#8c98a8'), (0.7, '#4b6480'), (1, '#33485f')], Vector((-0.7, 0.9, 0.25)), halo=0.7, disco=8)
@@ -471,15 +477,19 @@ def avaria():
     golpes = [(0.9, 0.36, 0.58), (1.85, 0.70, 0.72), (2.0, 0.55, 0.50)]
     sofre = lambda t: sum(math.exp(-(t - a[0]) * 1.5) * math.sin((t - a[0]) * 5.5) for a in golpes if t > a[0])
     anda = lambda t: dict(x=-1 + 0.9 * t * math.exp(-t * 0.12), y=3, rumo=-0.12, aderna=0.085 * sofre(t) - 0.07 * suave(2, 5, t), afunda=0.7 * suave(1.9, 5, t))
-    n = Navio(p, mar, anda, bandeira=(9.6, 6), vento=0.9)
-    rombos = [objeto_de_dano(n, k) for k in (1, 2)]
+    if navio:
+        n = NavioFigura(p, mar, anda, navio, vento=0.9)
+        rombos, lugar = n.rombos, lambda a, v: n.costado(-13.5 + 26 * a, 0.8 + 4.5 * v) + Vector((0, -0.3, 0))
+    else:
+        n = Navio(p, mar, anda, bandeira=(9.6, 6), vento=0.9)
+        rombos, lugar = [objeto_de_dano(n, k) for k in (1, 2)], lambda a, v: galeao.ponto(a, v, -1, 0.3)
     def mostra(t):
         for o, ve in zip(rombos, (0.9 <= t < 1.85, t >= 1.85)): o.scale = (1, 1, 1) if ve else (0, 0, 0)
     p.passos.append(mostra)
     s = random.Random(8)
     chamas, fumos, tabuas, balas, luzes, brasas = [], [], [], [], [], []
     for t0, a, v in golpes:
-        q = n.matriz(t0) @ galeao.ponto(a, v, -1, 0.3)
+        q = n.matriz(t0) @ lugar(a, v)
         luzes.append((t0, q + Vector((0, -2.5, 1))))
         vem = Vector((6, 52, -3))
         balas.append(dict(t0=t0 - 0.55, vida=0.56, p=q - vem * 0.55, v=vem, r=0.55, cor='#1f2429'))
@@ -491,7 +501,7 @@ def avaria():
     for a, v, quando, k in ((0.36, 0.72, 1.3, 0.8), (0.55, 0.62, 2.1, 1.15), (0.70, 0.85, 2.2, 0.9)):
         for i in range(70):
             t0 = quando + i * (5 - quando) / 70
-            q = n.matriz(t0) @ (galeao.ponto(a, v, -1, 0.3) + Vector((s.uniform(-0.9, 0.9), 0, s.uniform(-0.2, 0.4))))
+            q = n.matriz(t0) @ (lugar(a, v) + Vector((s.uniform(-0.9, 0.9), 0, s.uniform(-0.2, 0.4))))
             chamas.append(dict(t0=t0, vida=s.uniform(0.4, 0.75), p=q, v=(s.uniform(-0.8, 0.8) - 1, s.uniform(-0.6, 0.2), s.uniform(3, 6)), r=s.uniform(0.25, 0.62) * k, cor=s.choice(('#ffd35a', '#ff9a2a', '#ff6a1f', '#ff4a18'))))
             fumos.append(dict(t0=t0 + 0.3, vida=s.uniform(1.6, 2.6), p=q + Vector((-0.5, 0, 2)), v=(s.uniform(-3, -1), s.uniform(-0.6, 0.8), s.uniform(4, 6.5)), r=s.uniform(0.35, 0.7) * k, cresce=2.0, gira=0.5, cor=s.choice(('#3b3633', '#514943', '#2a2725'))))
             if i % 3 == 0: brasas.append(dict(t0=t0, vida=1.3, p=q, v=(s.uniform(-4, 1), s.uniform(-2, 2), s.uniform(5, 9)), r=s.uniform(0.05, 0.1), cor='#ffb43a'))
@@ -509,7 +519,8 @@ def avaria():
         mar.marcas.append(lambda px, py, t, t0=t0, x=x, y=y: np.zeros_like(px) if t < t0 else np.exp(-((np.hypot(px - x, py - y) - 5 * (t - t0) ** 0.6) / 1.6) ** 2) * math.exp(-(t - t0) * 0.8))
     for i, (x, y) in enumerate(((1.0, 1.5), (-2.6, -1.5), (2.8, -2.2))):
         b = Pirata(p, i, ('#f1e6d0', '#4f86a8', '#c9563c')[i], pai=n.raiz, sabre=False)
-        p.passos.append(lambda t, b=b, x=x, y=y, i=i: b.correr((x + 2.0 * math.sin(t * 1.9 + i * 2), y, CHAO), 0 if math.cos(t * 1.9 + i * 2) > 0 else PI, t, 15, i))
+        z = n.chao(x, y).z if navio else CHAO
+        p.passos.append(lambda t, b=b, x=x, y=y, z=z, i=i: b.correr((x + 2.0 * math.sin(t * 1.9 + i * 2), y, z), 0 if math.cos(t * 1.9 + i * 2) > 0 else PI, t, 15, i))
     def cam(t):
         k = suave(0, 5, t)
         return Vector((entre(-16, -9, k), entre(-31, -46, k), entre(5, 8.5, k))) + tremor(t, [a[0] for a in golpes], 0.5), (entre(1, 1.0, k), 0, entre(7, 17, k))
@@ -526,7 +537,7 @@ def objeto_de_dano(n, k):
 
 # ------------------------------------------------------------------ naufrágio
 
-def naufragio():
+def naufragio(navio=None):
     """Noite de lua. O navio empina a proa e desce; a tripulação escapa no bote."""
     import cenario
     p = Palco('Standard', 0.35)
@@ -551,7 +562,8 @@ def naufragio():
     o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
     desce = lambda t: suave(0, 5.2, t + 0.4)
     anda = lambda t: dict(x=2 - 3 * desce(t), y=8, rumo=0.3, arfa=0.14 + 0.95 * desce(t), afunda=0.8 + 19 * desce(t) ** 1.35, aderna=0.12 + 0.12 * desce(t), balanco=0.5)
-    n = Navio(p, mar, anda, dano=2, vento=lambda t: 0.8, rastro=False, bandeira=(9.6, 6))
+    if navio: n = NavioFigura(p, mar, anda, navio, vento=0.8, rastro=False, dano=2)
+    else: n = Navio(p, mar, anda, dano=2, vento=lambda t: 0.8, rastro=False, bandeira=(9.6, 6))
     # redemoinho
     def roda(x, y, t):
         r, a = np.hypot(x + 3, y - 7), np.arctan2(y - 7, x + 3)

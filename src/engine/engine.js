@@ -15,6 +15,10 @@ import {
 import { CAPITAES, EVENTOS, MAPAS, MAX_MISSOES, MISSOES, NOMES_ILHAS_EXTRA, TAMANHOS } from './extras.js';
 import { contarFeito } from './premios.js';
 import { chance, custosDe, lerRegras, limitesDe, porDados, textoNaRegra } from './regras.js';
+import { comoJogador, ehCoroa, navegarFrotas, partiu, quantos, saquear } from './frotas.js';
+import { dividirMapa } from './regioes.js';
+import { modoVitoria } from './modos.js';
+import { limiteDe, porChegada, progresso, regiaoDoLado, temEliminacao } from './vitoria.js';
 
 const LADO = 6;
 export const LINHAS = 12;
@@ -238,7 +242,8 @@ export const ligadas = (s, a, b) => vizinhas(s, a).includes(b) && !s.muros.inclu
 /** Como `ligadas`, mas também sem a borda da Tempestade no meio. */
 export const interagem = (s, a, b) => ligadas(s, a, b) && naTempestade(s, a) === naTempestade(s, b);
 
-export const jogador = (s, id) => s.jogadores.find((j) => j.id === id);
+/** O jogador ou, para um navio das Coroas, um dono de mentira com nome e mão vazia. */
+export const jogador = (s, id) => s.jogadores.find((j) => j.id === id) ?? (ehCoroa(id) ? comoJogador(id) : undefined);
 export const naviosDe = (s, id) => s.navios.filter((n) => n.dono === id);
 export const ilhasDe = (s, id) => s.ilhas.filter((i) => i.dono === id);
 export const navioEm = (s, casa) => s.navios.find((n) => n.casa === casa);
@@ -322,7 +327,7 @@ export const podeBanco = (s, id) => noMercante(s, id) || eventoAtual(s) === 'fei
 
 /** As 5 posições de comércio do manual. */
 export function podeNegociar(s, a, b) {
-  if (a === b) return false;
+  if (a === b || jogador(s, b).fora) return false;
   return naviosDe(s, a).some((x) => naviosDe(s, b).some((y) => interagem(s, x.casa, y.casa)))
     || ilhasDe(s, b).some((i) => noPorto(s, a, i))
     || ilhasDe(s, a).some((i) => noPorto(s, b, i))
@@ -477,6 +482,14 @@ export function novaPartida({
     const v = s.ilhas.filter((i) => i.caveiras >= 2).sort((a, b) => meio(a.casas[0]) - meio(b.casas[0]))[0]; // a mais central
     if (v) { s.vulcao = v.id; v.nome = 'Ilha do Vulcão'; }
   }
+  dividirMapa(s, rand);
+  if (modoVitoria(s) === 'coroa') { // a ilha mais defendida e mais central, fora das de início
+    const ilhas = s.ilhas.filter((i) => i.tipo === 'recurso');
+    const meio = (i) => ilhas.reduce((t, o) => t + distancia(s, i.casas[0], o.casas[0]), 0);
+    const alvo = ilhas.sort((a, b) => Math.min(b.caveiras, 2) - Math.min(a.caveiras, 2) || meio(a) - meio(b))[0];
+    s.coroa = alvo.id;
+    s.posse = null;
+  }
   if (missoes) for (const j of s.jogadores) novaMissao(s, j, rand);
 
   let rolagens;
@@ -501,7 +514,7 @@ function roletaX(s, rand) {
   return c;
 }
 
-function anotar(s, tipo, texto, dados = {}) {
+export function anotar(s, tipo, texto, dados = {}) {
   s.seq += 1;
   s.diario.push({ seq: s.seq, tipo, texto, ...dados });
   contarFeito(s, tipo, dados);
@@ -549,7 +562,7 @@ function sortearEvento(s, rand) {
   const id = ids[sorteio(rand, ids.length)];
   s.evento = { id, rodada: s.rodada };
   anotar(s, 'evento', `${EVENTOS[id].titulo}. ${textoNaRegra(s, id, EVENTOS[id].efeito)}`, { evento: id });
-  if (id === 'generosa') for (const j of s.jogadores) comprar(s, j, rand);
+  if (id === 'generosa') for (const j of s.jogadores) if (!j.fora) comprar(s, j, rand);
   if (id === 'mares') s.xs = s.xs.map(() => roletaX(s, rand));
   if (id === 'tormenta') moverTempestade(s, rand);
   if (id === 'kraken') {
@@ -567,7 +580,7 @@ function erupcao(s) {
   const atingidos = s.navios.filter((n) => perto.has(n.casa));
   const quantos = atingidos.length ? ` e atingiu ${atingidos.length} ${atingidos.length === 1 ? 'navio' : 'navios'}` : '';
   anotar(s, 'erupcao', `A Ilha do Vulcão entrou em erupção${quantos}.`, { casa: ilha.casas[0] });
-  for (const n of atingidos) ferir(s, n, null);
+  for (const n of atingidos) if (ferir(s, n, null)) passarCarga(s, n, null);
 }
 
 // ---------------------------------------------------------------- cartas
@@ -585,6 +598,15 @@ function comprar(s, j, rand) {
   let k = sorteio(rand, total);
   const r = RECURSOS.find((x) => { k -= s.baralho[x]; return k < 0; });
   s.baralho[r] -= 1;
+  j.mao[r] += 1;
+  return r;
+}
+
+/** Ilha com recurso próprio: a carta sai do baralho e, se lá acabou, da pilha aberta. */
+function colher(s, j, r) {
+  const monte = s.baralho[r] ? s.baralho : s.banco;
+  if (!monte[r]) return null;
+  monte[r] -= 1;
   j.mao[r] += 1;
   return r;
 }
@@ -655,9 +677,36 @@ function ferir(s, n, premiado) {
   if (n.vidas > 0) return false;
   s.navios = s.navios.filter((x) => x.id !== n.id);
   const dono = jogador(s, n.dono);
-  if (premiado) { premiado.saque += 1; marcar(s, premiado.id, 'afundou'); }
-  anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premiado ? `. ${premiado.nome} ganhou 1 Ponto de Saque` : ''}.`, { quem: dono.id, por: premiado?.id ?? null, casa: n.casa });
+  const quem = premiado?.coroa ? null : premiado; // a Coroa não ganha prêmio
+  const premio = [];
+  if (n.classe) partiu(s, n.classe);
+  if (quem) {
+    marcar(s, quem.id, 'afundou');
+    saquear(s, quem);
+    if (n.classe === 'galeao') {
+      const veio = receber(s, quem, { ouro: 3 });
+      premio.push(`${veio.ouro} Ouro`);
+    } else { quem.saque += 1; premio.push('1 Ponto de Saque'); }
+  }
+  if (dono.recompensa) {
+    if (quem) {
+      const veio = receber(s, quem, { ouro: dono.recompensa });
+      if (veio.ouro) premio.push(`${veio.ouro} Ouro de recompensa`);
+    }
+    dono.recompensa = 0;
+  }
+  anotar(s, 'afundou', `Um navio de ${dono.nome} afundou${premio.length ? `. ${quem.nome} ganhou ${premio.join(' e ')}` : ''}.`, { quem: dono.id, por: quem?.id ?? null, casa: n.casa, ...(n.classe && { classe: n.classe }) });
   return true;
+}
+
+/** Galeão do tesouro: a carga passa para o navio que venceu. Sem vencedor pirata (carta, vulcão, patrulha), ela se perde e outro galeão vem. */
+function passarCarga(s, de, para) {
+  if (!de.carga) return;
+  const dono = para && jogador(s, para.dono);
+  if (!dono || dono.coroa) { if (!s.navios.includes(de)) { partiu(s, 'galeao'); anotar(s, 'carga', 'O tesouro do galeão foi para o fundo.', { casa: de.casa }); } return; }
+  delete de.carga;
+  para.carga = true;
+  anotar(s, 'carga', `${dono.nome} tomou a carga do galeão. Agora precisa chegar a um porto próprio.`, { quem: dono.id, casa: para.casa });
 }
 
 // ---------------------------------------------------------------- turno
@@ -666,6 +715,8 @@ function comecarTurno(s, id, rand) {
   const j = jogador(s, id);
   if (id === s.primeiro) {
     s.rodada += 1;
+    if (limiteDe(s) && s.rodada > limiteDe(s)) { s.turno.jogador = id; encerrar(s, s.jogadores.map((x) => x.id).sort(porChegada(s))[0], 'limite'); return; }
+    if (s.rodada > 1 && (quantos(s, 'patrulha') || quantos(s, 'galeao'))) navegarFrotas(s, rand);
     if (s.opcoes?.eventos && s.rodada > 1) sortearEvento(s, rand);
   }
   s.turno = { jogador: id, dado: null, pontos: 0, tratados: [], trocasAliado: [], ofertas: 0, tentou: false };
@@ -675,7 +726,16 @@ function comecarTurno(s, id, rand) {
   const secas = [];
   for (const i of ilhasDe(s, id)) {
     if (i.portos.every((p) => naTempestade(s, p))) secas.push(i.nome);
-    else if (comprar(s, j, rand)) veio += 1;
+    else if (i.recurso ? colher(s, j, i.recurso) : comprar(s, j, rand)) veio += 1;
+  }
+  // Região inteira do lado: quem está na vez e tem ilha nela recebe o bônus.
+  for (const r of s.regioes || []) {
+    if (!regiaoDoLado(s, r, id) || !r.ilhas.some((i) => s.ilhas[i].dono === id)) continue;
+    for (let k = 0; k < s.regras.regioes.bonus; k += 1) if (colher(s, j, r.recurso)) veio += 1;
+  }
+  if (s.posse?.quem === id) {
+    s.posse.rodadas += 1;
+    anotar(s, 'posse', `${j.nome} segura ${s.ilhas[s.coroa].nome}: ${s.posse.rodadas} de ${s.regras.vitoria.rodadas}.`, { quem: id, ilha: s.coroa });
   }
   anotar(s, 'turno', `Vez de ${j.nome}. Coletou ${veio} ${veio === 1 ? 'carta' : 'cartas'}${secas.length ? `. A Tempestade parou ${secas.join(' e ')}` : ''}.`, { quem: id });
   if (naviosDe(s, id).length) {
@@ -687,16 +747,64 @@ function comecarTurno(s, id, rand) {
 }
 
 function passarVez(s, rand) {
-  const i = s.jogadores.findIndex((j) => j.id === s.turno.jogador);
-  comecarTurno(s, s.jogadores[(i + 1) % s.jogadores.length].id, rand);
+  comecarTurno(s, proximoDe(s, s.turno.jogador), rand);
+}
+/** Quem joga depois deste, pulando quem saiu da partida. */
+function proximoDe(s, id) {
+  const i = s.jogadores.findIndex((j) => j.id === id);
+  return [...s.jogadores.slice(i + 1), ...s.jogadores.slice(0, i + 1)].find((j) => !j.fora).id;
+}
+
+/** Eliminação: sem navio e sem ilha, a pessoa sai. As cartas dela vão para quem está na vez ou, se ele caiu sozinho, para o banco. */
+function conferirForas(s) {
+  if (s.fim || s.fase === 'escolha' || !temEliminacao(s)) return;
+  for (const j of s.jogadores) {
+    if (j.fora || naviosDe(s, j.id).length || ilhasDe(s, j.id).length) continue;
+    const algoz = aliados(s, j.id, s.turno.jogador) ? null : jogador(s, s.turno.jogador);
+    for (const r of RECURSOS) { (algoz ? algoz.mao : s.banco)[r] += j.mao[r]; j.mao[r] = 0; }
+    j.fora = true;
+    j.missao = null;
+    if (s.primeiro === j.id) s.primeiro = proximoDe(s, j.id);
+    anotar(s, 'fora', `${j.nome} ficou sem navio e sem ilha e saiu da partida${algoz ? `. ${algoz.nome} ficou com as cartas` : ''}.`, { quem: j.id, por: algoz?.id ?? null });
+  }
+}
+
+/** Ilha da Coroa: a conta de rodadas é de quem a tomou e zera quando ela muda de lado. */
+function conferirPosse(s) {
+  if (s.fim || s.coroa == null) return;
+  const { dono } = s.ilhas[s.coroa];
+  if (!dono) s.posse = null;
+  else if (!s.posse || !aliados(s, s.posse.quem, dono)) s.posse = { quem: dono, rodadas: 0 };
+}
+
+/** Galeão do tesouro: a carga conta quando o navio está em um porto do lado dele, fora da Tempestade. */
+function conferirCarga(s) {
+  const n = s.navios.find((x) => x.carga && !x.classe);
+  if (s.fim || !n || naTempestade(s, n.casa) || !s.ilhas.some((i) => i.dono && aliados(s, i.dono, n.dono) && i.portos.includes(n.casa))) return;
+  const j = jogador(s, n.dono);
+  delete n.carga;
+  j.cargas = (j.cargas || 0) + 1;
+  partiu(s, 'galeao');
+  anotar(s, 'carga', `${j.nome} desembarcou a carga do galeão.`, { quem: j.id, casa: n.casa, entregue: true });
 }
 
 function conferirVitoria(s) {
   if (s.fim || s.fase === 'escolha') return;
   const atual = s.turno.jogador;
   const ordem = [atual, ...s.jogadores.map((j) => j.id).filter((id) => id !== atual)];
-  const v = ordem.find((id) => pontosDoLado(s, id) >= s.meta);
-  if (v) encerrar(s, v, 'meta');
+  const v = ordem.find((id) => { const { feito, de } = progresso(s, id); return !jogador(s, id).fora && feito >= de; })
+    ?? (temEliminacao(s) && ordem.find((id) => s.jogadores.every((j) => j.fora || aliados(s, j.id, id))));
+  if (v) encerrar(s, v, modoVitoria(s) === 'pontos' ? 'meta' : modoVitoria(s));
+}
+
+/** O fim da frase "Fulano venceu...", conforme o modo. */
+function comoVenceu(s, id, motivo) {
+  const { feito } = progresso(s, id);
+  if (motivo === 'limite') return ` no limite de ${limiteDe(s)} rodadas: era quem estava mais perto do objetivo`;
+  return {
+    ilhas: ` com ${feito} ilhas`, dominacao: ` e domina o mar, com ${feito} ilhas`, eliminacao: ': é o último no mar', coroa: `: segurou ${s.ilhas[s.coroa]?.nome} até o fim`,
+    regioes: ` com ${feito} ${feito === 1 ? 'região inteira' : 'regiões inteiras'}`, tesouro: ` com o tesouro do galeão em porto seguro`,
+  }[motivo] ?? ` com ${pontosDoLado(s, id)} pontos`;
 }
 
 function encerrar(s, vencedor, motivo) {
@@ -704,7 +812,7 @@ function encerrar(s, vencedor, motivo) {
   s.fim = { vencedores: lado.map((j) => j.id), motivo, placar: s.jogadores.map((j) => ({ id: j.id, pontos: pontos(s, j.id) })) };
   s.fase = 'fim';
   s.pendente = null;
-  anotar(s, 'fim', `${lado.map((j) => j.nome).join(' e ')} ${lado.length > 1 ? 'venceram' : 'venceu'} com ${pontosDoLado(s, vencedor)} pontos.`, { quem: vencedor });
+  anotar(s, 'fim', `${lado.map((j) => j.nome).join(' e ')} ${lado.length > 1 ? 'venceram' : 'venceu'}${comoVenceu(s, vencedor, motivo)}.`, { quem: vencedor });
 }
 
 /** Se o dono do turno ficou sem navios no meio dele, o turno acaba. */
@@ -726,7 +834,7 @@ function dadosDoAlvo(s, alvo) {
   return { dono: i.dono, nome: i.nome, casa: i.casas[0] };
 }
 
-function batalhar(s, navioId, alvo, rand) {
+export function batalhar(s, navioId, alvo, rand) {
   const n = s.navios.find((x) => x.id === navioId);
   const eu = jogador(s, n.dono);
   const d = dadosDoAlvo(s, alvo);
@@ -742,15 +850,18 @@ function batalhar(s, navioId, alvo, rand) {
   anotar(s, 'batalha', `${eu.nome} atacou ${d.nome}: ${a + fa} contra ${b + fd}. ${venceu ? 'Ataque venceu' : 'Defesa venceu'}.`, {
     quem: eu.id, rival: d.dono, ilha: alvo.ilha ?? null, ataque: [a, fa], defesa: [b, fd], ...(rolagem && { rolagem }), empate, venceu, casa: d.casa,
   });
-  if (!venceu) ferir(s, n, rival);
+  if (!venceu) { if (ferir(s, n, rival)) passarCarga(s, n, alvo.navio != null ? s.navios.find((x) => x.id === alvo.navio) : null); }
   else if (alvo.navio != null) {
     const carta = eu.capitao === 'abordadora' ? tirar(rival, rand) : null;
     if (carta) {
       eu.mao[carta] += 1;
       anotar(s, 'roubo', `${eu.nome} abordou o navio e levou 1 carta de ${rival.nome}.`, { quem: eu.id, rival: rival.id });
     }
-    ferir(s, s.navios.find((x) => x.id === alvo.navio), eu);
+    const o = s.navios.find((x) => x.id === alvo.navio);
+    const afundou = ferir(s, o, eu);
+    if (afundou || !o.classe) passarCarga(s, o, n); // de pirata para pirata basta vencer; do galeão, só afundando
   } else {
+    if (rival) saquear(s, eu);
     s.ilhas[alvo.ilha].dono = eu.id;
     anotar(s, 'conquista', `${eu.nome} fincou bandeira em ${d.nome}.`, { quem: eu.id, ilha: alvo.ilha });
   }
@@ -775,7 +886,7 @@ function resolverTesouro(s, n, rand) {
   if (fx.movimentos) s.turno.pontos += fx.movimentos;
   if (fx.perde) for (let i = 0; i < fx.perde; i += 1) { const r = tirar(j, rand); if (r) s.banco[r] += 1; }
   if (fx.perdeOuro) { s.banco.ouro += j.mao.ouro; j.mao.ouro = 0; }
-  if (fx.dano) ferir(s, n, null);
+  if (fx.dano && ferir(s, n, null)) passarCarga(s, n, null);
   if (fx.sorteia) { n.casa = -1; n.casa = casaLivrePerto(s, roleta(s, rand)); }
   if (fx.tempestade) moverTempestade(s, rand);
   const rivais = s.jogadores.filter((o) => !aliados(s, o.id, j.id) && !emTratado(s, o.id));
@@ -968,7 +1079,8 @@ const ACOES = {
       anotar(s, 'roubo', `${j.nome} roubou ${n} ${n === 1 ? 'carta' : 'cartas'} de ${o.nome}.`, { quem: j.id, rival: o.id });
     } else if (p.tipo === 'tiro') {
       if (!p.opcoes.includes(a.navio)) erro('Escolha um dos navios.');
-      ferir(s, s.navios.find((n) => n.id === a.navio), null);
+      const atingido = s.navios.find((n) => n.id === a.navio);
+      if (ferir(s, atingido, null)) passarCarga(s, atingido, null);
     } else if (p.tipo === 'doar') {
       if (a.aceita) {
         s.ilhas[p.ilha].dono = p.para;
@@ -1077,15 +1189,16 @@ export function aplicar(estado, quem, acao, { rand = Math.random, agora = Date.n
     if (!s.terminaEm || agora < s.terminaEm) erro('O tempo ainda não acabou.');
     if (s.fase === 'escolha') erro('A partida só termina por tempo depois da escolha das ilhas.');
     // Desempate (o manual não define): mais Cartas de Ponto de Saque, depois mais navios.
-    const ordem = s.jogadores.map((j) => j.id).sort((a, b) => pontosDoLado(s, b) - pontosDoLado(s, a)
-      || jogador(s, b).saque - jogador(s, a).saque || naviosDe(s, b).length - naviosDe(s, a).length);
-    encerrar(s, ordem[0], 'tempo');
+    encerrar(s, s.jogadores.map((j) => j.id).sort(porChegada(s))[0], 'tempo');
     return s;
   }
   if (!Object.hasOwn(ACOES, acao?.tipo)) erro('Jogada desconhecida.');
   if (quemDecide(s) !== quem) erro('Não é a sua vez.');
   if (s.pendente && acao.tipo !== 'responder') erro('Responda primeiro à situação aberta.');
   ACOES[acao.tipo](s, jogador(s, quem), acao, rand);
+  conferirPosse(s);
+  conferirCarga(s);
+  conferirForas(s);
   conferirMissoes(s, rand);
   conferirNaufragio(s, rand);
   conferirVitoria(s);

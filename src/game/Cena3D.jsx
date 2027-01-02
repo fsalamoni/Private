@@ -15,7 +15,7 @@ import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils
 import { mapa as dadosMapa, PAPEIS, peleDe } from './dados.js';
 import { criarDados } from './dados3d.js';
 import { criarGestos } from './gestos.js';
-import { carregar, copia, pessoa } from './modelos.js';
+import { carregar, copia, pessoa, juntar } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { cascoDe, NAVIOS } from './navios.js';
 import { criarNevoeiro } from './nevoeiro.js';
@@ -473,7 +473,7 @@ function criarCena(canvas, aoMata, aoCasa) {
     const chave = `${vista.ligada}|${estado.mapa}|${deitado}|${estado.casas.join('')}|${estado.gelo || ''}|${estado.ilhas.map((i) => i.dono || '')}`;
     if (chave === plantado) return;
     plantado = chave;
-    if (mata) { cena.remove(mata); mata.children.forEach((o) => Object.values(o.userData.materiais || {}).forEach((m) => m.dispose())); }
+    if (mata) { cena.remove(mata); mata.children.forEach((o) => o.isInstancedMesh && o.dispose()); mata.children.forEach((o) => Object.values(o.userData.materiais || {}).forEach((m) => m.dispose())); }
     mata = new Group();
     const por = (nome, x, z, escala, giro = 0) => {
       const o = copia(nome);
@@ -524,7 +524,7 @@ function criarCena(canvas, aoMata, aoCasa) {
       por('vulcao', casas.reduce((a, p) => a + p[0], 0) / casas.length, casas.reduce((a, p) => a + p[1], 0) / casas.length, casas.length > 1 ? 0.8 : 0.5);
     }
     estado.gelo?.forEach((c) => por(c % 2 ? 'iceberg_a' : 'iceberg_b', ...chao(c), 1.5, c * 2.1));
-    cena.add(mata);
+    cena.add(juntar(mata));
     aoMata(true);
   }
   let fechada = false;
@@ -633,8 +633,9 @@ function criarCena(canvas, aoMata, aoCasa) {
     vista.ligar(livre);
     render.setClearColor(0, 0);
     if (estado) sincronizar(estado, tintas, deitado, true);
-    if (medida) ajustar(...medida);
+    if (medida) ajustar(caixa);
   }
+  let medida = ''; // o último enquadramento
 
   const nevoeiro = criarNevoeiro(cena, textura, vista.claro);
   let olhos = null; // quem está olhando a mesa
@@ -808,18 +809,54 @@ function criarCena(canvas, aoMata, aoCasa) {
     dados.desenhar();
   }
 
+  const BEIRA = 70; // sobra em volta do que está à vista, para rolar sem ver a borda da cena
+  let naJanela = null;
+  let tamanho = '';
+  /** O pedaço do mapa à vista, [x, y, larg, alt] em pixels do mapa: ampliado, a cena desenha só ele e continua nítida e leve. */
+  function aVista(cheioL, cheioA) {
+    const palco = !vista.ligada && canvas.closest('.palco');
+    if (!palco) return [0, 0, cheioL, cheioA];
+    const c = canvas.parentElement.getBoundingClientRect(); const p = palco.getBoundingClientRect();
+    const k = c.width / cheioL || 1; // durante a pinça o mapa está esticado por `transform`
+    return [Math.max(0, (p.left - c.left) / k), Math.max(0, (p.top - c.top) / k), Math.min(cheioL, p.width), Math.min(cheioA, p.height)];
+  }
+  function janela(cheioL, cheioA) {
+    const [x, y, l, a] = aVista(cheioL, cheioA);
+    const [larg, alt] = [Math.round(Math.min(cheioL, l + 2 * BEIRA)), Math.round(Math.min(cheioA, a + 2 * BEIRA))];
+    return [Math.round(Math.max(0, Math.min(cheioL - larg, x - BEIRA))), Math.round(Math.max(0, Math.min(cheioA - alt, y - BEIRA))), larg, alt];
+  }
+  /** A pessoa rolou o mapa ampliado para fora do pedaço desenhado: a cena vai atrás. */
+  function seguir() {
+    if (!naJanela || vista.ligada) return;
+    const [cheioL, cheioA] = [canvas.parentElement.clientWidth, canvas.parentElement.clientHeight];
+    const [x0, y0, larg, alt] = naJanela;
+    if (larg >= cheioL && alt >= cheioA) return;
+    const [x, y, l, a] = aVista(cheioL, cheioA);
+    const falta = (v, t, v0, t0, cheio) => (v < v0 + 8 && v0 > 0) || (v + t > v0 + t0 - 8 && v0 + t0 < cheio);
+    if (falta(x, l, x0, larg, cheioL) || falta(y, a, y0, alt, cheioA)) ajustar(caixa);
+  }
+
   /** Enquadra como o SVG: mesmo viewBox, mesmo "meet" centralizado. */
-  function ajustar(larg, alt, vb) {
-    if (!larg || !alt) return;
+  function ajustar(vb) {
     caixa = vb;
-    medida = [larg, alt, vb];
+    const [cheioL, cheioA] = [canvas.parentElement.clientWidth, canvas.parentElement.clientHeight];
+    if (!cheioL || !cheioA) return;
+    const j = janela(cheioL, cheioA);
+    const chave = [cheioL, cheioA, ...j, vb.x, vb.y, vb.w, vb.h, qualidade, vista.ligada, window.devicePixelRatio].join();
+    if (chave === medida) return; // setSize refaz a memória de vídeo: só quando algo mudou
+    medida = chave;
+    naJanela = j;
+    const [x0, y0, larg, alt] = j;
+    Object.assign(canvas.style, { left: `${x0}px`, top: `${y0}px`, width: `${larg}px`, height: `${alt}px` });
     // teto de pixels: com zoom, o canvas cresce e um celular simples não dá conta
     const dpr = Math.min(window.devicePixelRatio || 1, qualidade < 1 ? 1 : 2,Math.sqrt(2.2e6 / (larg * alt)));
-    render.setPixelRatio(dpr);
-    render.setSize(larg, alt, false);
+    const pixels = `${larg} ${alt} ${dpr}`;
+    if (pixels !== tamanho) { tamanho = pixels; render.setPixelRatio(dpr); render.setSize(larg, alt, false); }
     vista.ajustar(larg, alt);
-    const e = Math.min(larg / vb.w, alt / vb.h);
-    camera.left = -larg / e / 2; camera.right = larg / e / 2; camera.top = alt / e / 2; camera.bottom = -alt / e / 2;
+    const e = Math.min(cheioL / vb.w, cheioA / vb.h);
+    camera.left = -cheioL / e / 2; camera.right = cheioL / e / 2; camera.top = cheioA / e / 2; camera.bottom = -cheioA / e / 2;
+    if (larg < cheioL || alt < cheioA) camera.setViewOffset(cheioL, cheioA, x0, y0, larg, alt); else camera.clearViewOffset();
+    pula = false; // a imagem de antes está no lugar errado: este quadro não pode ser pulado
     const cx = vb.x + vb.w / 2;
     const cz = (vb.y + vb.h / 2) / SEN;
     camera.position.set(cx, SEN * 500, cz + COS * 500);
@@ -830,14 +867,14 @@ function criarCena(canvas, aoMata, aoCasa) {
   let ultimo = 0;
   let laco = 0;
   let media = 0.016; // média móvel do tempo por quadro
-  let medida = null; // último tamanho pedido, para refazer com menos pixels
   const girar = (ms) => {
     laco = requestAnimationFrame(girar);
     const dt = (ms - ultimo) / 1000 || 0;
     ultimo = ms;
     if (dt < 0.25) media += (dt - media) * 0.03; // pausas longas (aba escondida) não contam
     // abaixo de uns 28 quadros por segundo: metade das partículas e um pixel por ponto, de vez
-    if (qualidade === 1 && agora > 4 && media > 0.036) { qualidade = 0.5; vista.aliviar(); if (medida) ajustar(...medida); }
+    if (qualidade === 1 && agora > 4 && media > 0.036) { qualidade = 0.5; vista.aliviar(); ajustar(caixa); }
+    seguir();
     quadro(Math.min(0.05, dt));
   };
   laco = requestAnimationFrame(girar);
@@ -884,9 +921,11 @@ export default function Cena3D({ s, eu = null, cores, deitado, vb, aoPronto, aoM
     let c;
     try { c = criarCena(canvas, aoMata, (casa) => toque.current?.(casa)); } catch { aoPronto(false); return undefined; }
     cena.current = c;
-    const medir = () => c.ajustar(canvas.clientWidth, canvas.clientHeight, caixa.current);
+    const medir = () => c.ajustar(caixa.current);
     const olho = new ResizeObserver(medir);
-    olho.observe(canvas);
+    olho.observe(canvas.parentElement);
+    const palco = canvas.closest('.palco');
+    if (palco) olho.observe(palco);
     medir();
     aoPronto(true);
     dadosMapa.pronto = true;
@@ -897,7 +936,7 @@ export default function Cena3D({ s, eu = null, cores, deitado, vb, aoPronto, aoM
     const c = cena.current;
     if (!c) return;
     if (import.meta.env.DEV && window.ensaio?.preso) return; // um roteiro de gravação está encenando: a partida de verdade espera
-    c.ajustar(ref.current.clientWidth, ref.current.clientHeight, vb);
+    c.ajustar(vb);
     c.sincronizar(s, cores, deitado, false, eu);
     c.modo(livre);
     if (livre) c.pintar(svg?.current);

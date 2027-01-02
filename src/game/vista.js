@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { linhasDe } from '../engine/engine.js';
 import { criarMarDoMapa, criarOceano } from './agua.js';
-import { carregar, copia } from './modelos.js';
+import { carregar, copia, juntar } from './modelos.js';
 import { criarNavio } from './navio3d.js';
 import { querCalma, semCena } from './som.js';
 import { criarTempo } from './tempo.js';
@@ -22,6 +22,7 @@ const ALTO = 13; // morro mais alto
 const FUNDO = 11; // fundo do mar longe das ilhas
 const FOV = 36;
 const FOLGA = 1.38; // recuo a mais, para o cenário em volta aparecer
+const PERTO = 75; // o mais perto que os dedos chegam, na medida da cena (casa = 40): um navio enche o quadro, em mar de qualquer tamanho
 const FRENTE = 0.8; // inclinação da câmera quando a mesa está de frente
 /** Tempo de cada mapa na vista livre: cor e distância da névoa, céu, e o que cai ou sobe no ar. */
 const CLIMA = {
@@ -124,7 +125,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     const larg = 2048;
     const alt = Math.round((larg * vb.h) / vb.w);
     copiaSvg.removeAttribute('class');
-    copiaSvg.querySelectorAll('.base').forEach((e) => e.remove()); // mar e terra desenhados: aqui são de verdade
+    copiaSvg.querySelectorAll('.base, .toque').forEach((e) => e.remove()); // mar e terra desenhados: aqui são de verdade
     copiaSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     copiaSvg.setAttribute('width', larg); copiaSvg.setAttribute('height', alt);
     folhas ??= [...document.styleSheets].map((f) => { try { return [...f.cssRules].map((r) => r.cssText).join('\n'); } catch { return ''; } }).join('\n');
@@ -363,12 +364,13 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       // moldura de madeira em volta, como mesa de navegação
       const cx = caixa.x + caixa.w / 2; const cz = caixa.y + caixa.h / 2;
       if (cen) {
+        const moldura = new Group();
         const lado = (n, passo, fx, fz, giro, aoLongoX) => {
           for (let i = 0; i < n; i += 1) {
             const t = copia('moldura_trecho');
             t.scale.x = passo / 40; t.rotation.y = giro;
             t.position.set(aoLongoX ? caixa.x + (i + 0.5) * passo : fx, 0, aoLongoX ? fz : caixa.y + (i + 0.5) * passo);
-            terreno.add(t);
+            moldura.add(t);
           }
         };
         const nx2 = Math.round(caixa.w / 40); const nz2 = Math.round(caixa.h / 40);
@@ -377,8 +379,9 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         lado(nz2, caixa.h / nz2, caixa.x - 9, 0, Math.PI / 2, false);
         lado(nz2, caixa.h / nz2, caixa.x + caixa.w + 9, 0, -Math.PI / 2, false);
         [[-9, -9, 0], [-9, caixa.h + 9, Math.PI / 2], [caixa.w + 9, caixa.h + 9, Math.PI], [caixa.w + 9, -9, -Math.PI / 2]].forEach(([x, z, giro]) => {
-          const c = copia('moldura_canto'); c.position.set(caixa.x + x, 0, caixa.y + z); c.rotation.y = giro; terreno.add(c);
+          const c = copia('moldura_canto'); c.position.set(caixa.x + x, 0, caixa.y + z); c.rotation.y = giro; moldura.add(c);
         });
+        terreno.add(juntar(moldura));
       }
       if (!cen) [[caixa.w + 28, 14, cx, caixa.y - 7], [caixa.w + 28, 14, cx, caixa.y + caixa.h + 7], [14, caixa.h, caixa.x - 7, cz], [14, caixa.h, caixa.x + caixa.w + 7, cz]].forEach(([w, d, x, z]) => {
         const tabua = new Mesh(new BoxGeometry(w, 9, d), madeira); tabua.position.set(x, 0.5, z);
@@ -549,7 +552,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
       const mudou = !alvo.dist || centro.x !== cx || centro.z !== cz; // mapa novo ou celular girado: enquadra de novo
       centro.set(cx, 0, cz);
       medir(caixa.w, caixa.h);
-      if (mudou) { Object.assign(alvo, { dist: mesa, x: cx, z: cz }); volta = null; delete canvas.dataset.mexida; }
+      if (mudou) { Object.assign(alvo, { dist: mesa, az: deLado, x: cx, z: cz }); volta = null; delete canvas.dataset.mexida; }
       nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1];
       oceano.nevoa(nevoa.color, nevoa.near, nevoa.far);
     }
@@ -605,6 +608,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
         if (ax !== bx) cerca.rotation.y = Math.PI / 2;
         marcas.add(cerca);
       });
+      juntar(marcas); // dezenas de caveiras e estacas iguais; a tromba gira e fica de fora
       if (s.tempestade != null) {
         tromba = new Group();
         const funil = new Mesh(FORMA.funil, new MeshStandardMaterial({ color: '#d6e8f2', transparent: true, opacity: 0.6, flatShading: true, side: DoubleSide, depthWrite: false }));
@@ -658,19 +662,23 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
   // ---------------------------------------------------------------- câmera e toques
   const centro = new Vector3();
   let recuo = 600; // medida do mar inteiro: limites de zoom e névoa
+  let deLado = 0;
   let mesa = 600; // distância em que a moldura enche o quadro, com a câmera de frente
   const medir = (w, h) => {
     const t = Math.tan((FOV * Math.PI) / 360);
     recuo = Math.max(h / 2 / t, w / 2 / t / camera.aspect) * FOLGA;
     // a borda de baixo é a mais perto da câmera: se os cantos dela cabem, o resto cabe
+    // mapa largo em quadro alto (celular com as ações recolhidas): a mesa vira de lado e enche a tela
+    deLado = camera.aspect < 1 && w > h && canvas.closest('.recolhida') ? Math.PI / 2 : 0;
+    if (deLado) [w, h] = [h, w];
     mesa = (h / 2) * Math.cos(FRENTE) + Math.max((w / 2 + 18) / camera.aspect, (h / 2) * Math.sin(FRENTE) + 18) / t / 0.94;
   };
   const alvo = { az: 0, el: FRENTE, dist: 0, x: 0, z: 0 }; // para onde a câmera vai
   const atual = { az: 0.9, el: 0.5, dist: 0, x: 0, z: 0 }; // onde ela está
   const limitar = () => { // só o gesto da pessoa passa aqui
     canvas.dataset.mexida = ''; // mostra o botão Centralizar
-    alvo.el = Math.min(1.45, Math.max(0.3, alvo.el));
-    alvo.dist = Math.min(recuo * 1.7, Math.max(recuo * 0.28, alvo.dist));
+    alvo.dist = Math.min(recuo * 1.7, Math.max(PERTO, alvo.dist));
+    alvo.el = Math.min(1.45, Math.max(alvo.dist < 160 ? 0.45 : 0.3, alvo.el)); // rente ao navio a câmera não desce até as árvores
     alvo.x = Math.min(vb.x + vb.w, Math.max(vb.x, alvo.x));
     alvo.z = Math.min(vb.y + vb.h, Math.max(vb.y, alvo.z));
   };
@@ -737,12 +745,21 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     if (lin >= 0 && col >= 0 && col < estado.colunas && lin < linhasDe(estado)) aoCasa(lin * estado.colunas + col);
   };
   const roda = (e) => { if (!ligada) return; e.preventDefault(); volta = null; alvo.dist *= Math.exp(e.deltaY * 0.0012); limitar(); };
-  const duplo = () => { volta = null; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: 0, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
+  const duplo = () => { volta = null; delete canvas.dataset.mexida; if (ligada) Object.assign(alvo, { az: deLado, el: FRENTE, dist: mesa, x: centro.x, z: centro.z }); };
   canvas.addEventListener('pointerdown', desce);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', sobe);
   canvas.addEventListener('pointercancel', (e) => dedos.delete(e.pointerId));
   canvas.addEventListener('wheel', roda, { passive: false });
+  // botão Ampliar da mesa: chega ao navio da pessoa e o segue; com a câmera em um lance, vale para quando ela voltar
+  canvas.addEventListener('aproximar', ({ detail: { casa, zoom, mudou } }) => {
+    if (!ligada || !estado) return;
+    if (zoom <= 1) { duplo(); return; }
+    if (mudou) volta = null;
+    const r = Math.floor(casa / estado.colunas); const c = casa % estado.colunas;
+    Object.assign(volta || alvo, { x: (deitado ? r : c) * U + U / 2, z: (deitado ? c : r) * U + U / 2 }, mudou && { dist: 520 / zoom, el: 0.65 });
+    canvas.dataset.mexida = '';
+  });
   canvas.addEventListener('recentrar', duplo); // botão do Tabuleiro; toque duplo não serve, porque o primeiro toque já joga
   canvas.addEventListener('contextmenu', (e) => { if (ligada) e.preventDefault(); });
 
@@ -853,7 +870,7 @@ export function criarVista(cena, render, canvas, aoCasa, navios = () => []) {
     ajustar(larg, alt) {
       camera.aspect = larg / alt;
       camera.updateProjectionMatrix();
-      if (vb.w > 1) { const antes = mesa; medir(vb.w, vb.h); if (alvo.dist === antes || !alvo.dist) alvo.dist = mesa; if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
+      if (vb.w > 1) { const antes = mesa; medir(vb.w, vb.h); [alvo, volta].forEach((v) => { if (v && (v.dist === antes || !v.dist)) Object.assign(v, { dist: mesa, az: deLado }); }); if (nevoa) { nevoa.near = recuo * fechado[0]; nevoa.far = recuo * fechado[1]; oceano?.nevoa(nevoa.color, nevoa.near, nevoa.far); } }
     },
     fechar() { ligada = false; estado = null; oceano?.descartar(); marMapa?.descartar(); dia.descartar(); fantasma.descartar(); texBandeira.dispose(); texHalo.dispose(); texFloco.dispose(); foto.dispose(); texRosa.dispose(); texAve.dispose(); chao.dispose(); },
   };

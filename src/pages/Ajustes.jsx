@@ -55,7 +55,8 @@ function Instalar() {
 }
 
 export default function Ajustes() {
-  const { perfil } = useConta();
+  const { perfil, convidado } = useConta();
+  const { contar } = useAjustes();
   const [limpar, setLimpar] = useState(false);
   const [semConta, setSemConta] = useState(false); // a conta não respondeu: apagar agora pode perder o que é novo
   const apagar = async () => {
@@ -70,10 +71,12 @@ export default function Ajustes() {
       <p>{perfil ? 'Leitura, movimento, cartas e vídeos acompanham a sua conta. Som, 3D e efeitos valem só neste aparelho.' : 'Valem neste aparelho. Com uma conta, leitura, movimento, cartas e vídeos acompanham você.'}</p>
       <Controles>
       <Grupo nome="Avisos" icone="bandeira">
-      {perfil ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>Entre na sua conta</Link> para receber aviso quando for a sua vez.</p>}</Grupo>
+      {perfil && !convidado ? <NoAparelho /> : <p><Link to="/entrar" state={{ de: '/ajustes' }}>{convidado ? 'Crie uma conta' : 'Entre na sua conta'}</Link> para receber aviso quando for a sua vez.</p>}</Grupo>
       <Grupo nome="Instalar" icone="leme"><Instalar /></Grupo>
       <Grupo nome="Dados neste aparelho" icone="chave">
       <p>{perfil ? 'Campanha, mapas e conquistas contra a IA também estão na sua conta. A partida contra a IA em andamento fica só aqui.' : 'A partida contra a IA, a campanha, os mapas que você desenhou e as conquistas ficam guardados só aqui.'}</p>
+      <label className="marcar"><input type="checkbox" checked={contar} onChange={(e) => ajustar({ contar: e.target.checked })} /> Ajudar com a contagem de uso</label>
+      <p className="nota">Só somas, como "mais uma partida começou". Nunca vai seu nome, sua conta nem o que você escreve.</p>
       <button type="button" className="perigo" onClick={() => { setSemConta(false); setLimpar(true); }}>Apagar dados deste aparelho</button></Grupo>
       </Controles>
       {limpar && <Janela titulo="Apagar dados deste aparelho" fechar={() => setLimpar(false)}>

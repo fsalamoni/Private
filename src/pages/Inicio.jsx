@@ -18,7 +18,7 @@ const primeiraVez = () => { try { return !sessionStorage.getItem(VISTA) && !quer
 
 /** Para quem tem conta: o que espera por você e a entrada rápida. Visitante não vê nada disto. */
 function Porto() {
-  const { fb, perfil, config } = useConta();
+  const { fb, perfil, config, convidado } = useConta();
   const { vezes, avisos } = useAvisos();
   const { ocupado, erro, fazer } = useAcao();
   const ir = useNavigate();
@@ -30,7 +30,7 @@ function Porto() {
       {pendentes.length > 0 && <ul className="salas">{pendentes.map((x) => <li key={x.id}><div>{x.texto}</div><Link className="botao" to={x.url}>{x.id.startsWith('vez-') ? 'Jogar' : 'Abrir'}</Link></li>)}</ul>}
       {erro && <p className="aviso" role="alert">{erro}</p>}
       <div className="fileira">
-        <button type="button" disabled={ocupado || config.manutencao} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then((r) => r && ir(`/sala/${r.id}`))}>Partida rápida online</button>
+        {!convidado && <button type="button" disabled={ocupado || config.manutencao} onClick={() => fazer(() => fb.partida({ op: 'rapida' })).then((r) => r && ir(`/sala/${r.id}`))}>Partida rápida online</button>}
         <Link className="botao" to="/salas">Salas e convites</Link>
         <Link className="botao" to="/perfil">Minhas partidas</Link>
       </div>

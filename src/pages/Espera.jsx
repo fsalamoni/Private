@@ -134,7 +134,7 @@ function OpcoesDe({ a, p, id, dono, op, ocupado, fechar }) {
 }
 
 export function Espera({ p, id, recados }) {
-  const { fb, uid, perfil, salvarPerfil } = useConta();
+  const { fb, uid, perfil, salvarPerfil, convidado } = useConta();
   const ir = useNavigate();
   const { ocupado, erro, fazer } = useAcao();
   const [copiou, setCopiou] = useState(false);
@@ -163,7 +163,7 @@ export function Espera({ p, id, recados }) {
       <ol className="lugares sala embarcados">
         {p.assentos.map((a, i) => (
           <li key={a.id} className={a.id === uid ? 'voce' : ''} style={{ '--cor': HEX[a.cor] }}><span className="cadeira"><Pertences visual={a.visual} lugar={i} /><Busto n={a.avatar} /></span>
-            <span className="cracha"><b>{a.id === uid ? `${a.nome} (você)` : a.nome}</b><small>{[equipes && `Equipe ${(i % equipes) + 1}`, a.ia && `IA ${NIVEIS[a.nivel]}`, a.id === p.dono && 'comanda a sala'].filter(Boolean).join(', ')}</small></span>
+            <span className="cracha"><b>{a.id === uid ? `${a.nome} (você)` : a.nome}</b><small>{[equipes && `Equipe ${(i % equipes) + 1}`, a.ia && `IA ${NIVEIS[a.nivel]}`, a.convidado && 'convidado', a.id === p.dono && 'comanda a sala'].filter(Boolean).join(', ')}</small></span>
             <span className="fileira canto">
               {dono && equipes > 0 && i > 0 && <button type="button" className="mini" aria-label={`Trocar ${a.nome} de equipe com ${p.assentos[i - 1].nome}`} title="Trocar de equipe" disabled={ocupado} onClick={() => op('subir', { pessoa: a.id })}>↑</button>}
               {a.ia ? dono && <button type="button" className="mini" aria-label={`Tirar ${a.nome}`} disabled={ocupado} onClick={() => op('robo', { remover: a.id })}>×</button>
@@ -191,7 +191,7 @@ export function Espera({ p, id, recados }) {
           </>
         ) : (
           <>
-            <p role="status">{pronta ? `Esperando ${nomeDono} zarpar.` : 'Esperando mais capitães.'} Pode sair desta tela: o sino avisa quando for a sua vez.</p>
+            <p role="status">{pronta ? `Esperando ${nomeDono} zarpar.` : 'Esperando mais capitães.'} {convidado ? 'Fique nesta tela: a partida abre sozinha.' : 'Pode sair desta tela: o sino avisa quando for a sua vez.'}</p>
             <div className="botoes">
               <button type="button" disabled={ocupado} onClick={() => op('sair').then((r) => r && ir('/salas'))}>Sair</button>
               {pronta && <button type="button" disabled={ocupado || lembrou} onClick={() => op('lembrarDono').then((r) => r && setLembrou(true))}>{lembrou ? 'Lembrete enviado' : `Lembrar ${nomeDono}`}</button>}
@@ -200,7 +200,7 @@ export function Espera({ p, id, recados }) {
         )}
       </div>
       </div>
-      <aside>{falta > 0 && <Chamar p={p} id={id} />}
+      <aside>{falta > 0 && !convidado && <Chamar p={p} id={id} />}
       <h2>Conversa</h2><Conversa id={id} assentos={p.assentos} recados={recados} /></aside>
       {aberta === 'regras' && <MudarRegras p={p} op={op} ocupado={ocupado} erro={erro} fechar={() => setAberta(null)} />}
       {aberta === 'visual' && <JanelaAparencia {...meu} feitos={perfil.feitos} cor={HEX[minha]} lugar={p.assentos.indexOf(assento)} nota="Nesta sala você segue como sentou. O visual novo vale na revanche e na próxima sala." salvar={(x) => salvarPerfil({ nome: perfil.nome, lema: perfil.lema || '', ...x })} fechar={() => setAberta(null)} />}

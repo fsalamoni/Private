@@ -7,7 +7,7 @@ import { Janela, Rosto } from '../game/pecas.jsx';
 import Ideias from './Ideias.jsx';
 import RegrasAdmin from './RegrasAdmin.jsx';
 
-const ABAS = { hoje: 'Hoje', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', regras: 'Regras', ideias: 'Ideias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
+const ABAS = { hoje: 'Hoje', numeros: 'Números', denuncias: 'Denúncias', pessoas: 'Pessoas', partidas: 'Partidas', torneios: 'Torneios', regras: 'Regras', ideias: 'Ideias', config: 'Configurações', equipe: 'Equipe', auditoria: 'Auditoria' };
 const ACAO = {
   conta_ativa: 'Conta reativada', conta_suspensa: 'Conta suspensa', conta_bloqueada: 'Conta bloqueada', conta_advertida: 'Aviso enviado', nome_trocado: 'Nome trocado',
   partida_apagada: 'Partida apagada', torneio_apagado: 'Torneio apagado', recado_apagado: 'Recado apagado',
@@ -95,6 +95,30 @@ function Hoje({ abrir }) {
       {r.denuncias > 0 ? <button type="button" className="forte" onClick={() => abrir('denuncias')}>{r.denuncias} {r.denuncias === 1 ? 'denúncia espera' : 'denúncias esperam'} você</button> : <p>Nenhuma denúncia esperando.</p>}
       <dl className="numeros"><div><dt>Partidas em andamento</dt><dd>{r.jogando}</dd></div><div><dt>Salas esperando gente</dt><dd>{r.salas}</dd></div><div><dt>Terminadas (30 dias)</dt><dd>{r.terminadas}</dd></div><div><dt>Jogadores</dt><dd>{r.pessoas}</dd></div><div><dt>Contas suspensas ou bloqueadas</dt><dd>{r.suspensas}</dd></div></dl>
       <div className="semanas"><Semana titulo="Jogadores novos" dias={r.chegaram} /><Semana titulo="Salas abertas" dias={r.abertas} /></div>
+    </>
+  );
+}
+
+const MEDIDAS = [
+  ['estreia', 'Chegam e jogam', 'De quem abriu o jogo pela primeira vez, quantos começaram uma partida.'],
+  ['fim', 'Partidas que chegam ao fim', 'Contra a IA, no mesmo aparelho e online.'],
+  ['link', 'Chegam por convite', 'Dos novos, quantos vieram pelo link de alguém.'],
+  ['chamou', 'Convidado que chama alguém', 'De quem veio por convite, quantos mandaram um convite. É o número que faz o jogo crescer sozinho.'],
+  ['volta1', 'Voltam no dia seguinte', 'De quem chegou, quantos abriram o jogo 1 dia depois.'],
+  ['volta7', 'Voltam em 7 dias', 'Quantos abriram o jogo no 7º dia.'],
+  ['volta30', 'Voltam em 30 dias', 'Quantos abriram o jogo no 30º dia.'],
+];
+/** Os números dos últimos 30 dias. Abaixo de 30 casos a porcentagem engana, então a tela avisa. */
+function Numeros() {
+  const { r, erro } = usePainel('medidas');
+  if (!r) return <Estado r={r} erro={erro} />;
+  return (
+    <>
+      <p>Últimos 30 dias. São somas, sem nome de ninguém, e só de aparelhos que deixam contar.</p>
+      <ul className="salas">{MEDIDAS.map(([k, nome, texto]) => { const { n, de } = r[k]; return (
+        <li key={k}><div><b>{nome}</b><small>{texto}</small></div><div><b>{de ? `${Math.round((100 * n) / de)}%` : 'Sem dados'}</b>{de > 0 && <small>{n} de {de}{de < 30 && ', ainda é pouco para concluir'}</small>}</div></li>); })}
+        <li><div><b>Jogadas por partida online</b><small>Cada jogada é uma chamada ao servidor e algumas gravações: é o que faz o custo. O valor em reais está na página de uso do Firebase.</small></div><div><b>{r.jogadas.de ? Math.round(r.jogadas.n / r.jogadas.de) : 'Sem dados'}</b>{r.jogadas.de > 0 && <small>em {r.jogadas.de} {r.jogadas.de === 1 ? 'partida' : 'partidas'}</small>}</div></li>
+      </ul>
     </>
   );
 }
@@ -213,13 +237,14 @@ function Config() {
   const { config, fb } = useConta();
   // Só o que a pessoa mexeu fica aqui; o resto acompanha o servidor, para não gravar valor velho por cima.
   const [mudou, setMudou] = useState({});
-  const c = { manutencao: false, aviso: '', tempoTurno: 120, ...config, ...mudou };
+  const c = { manutencao: false, convidados: false, aviso: '', tempoTurno: 120, ...config, ...mudou };
   const [msg, setMsg] = useState('');
   const [erro, setErro] = useState('');
   const muda = (x) => { setMudou({ ...mudou, ...x }); setMsg(''); };
   return (
     <form onSubmit={async (e) => { e.preventDefault(); setErro(''); try { await fb.admin({ op: 'config', ...c }); setMudou({}); setMsg('Configurações salvas.'); } catch (x) { setErro(x.message); } }}>
       <label className="marcar"><input type="checkbox" checked={c.manutencao} onChange={(e) => muda({ manutencao: e.target.checked })} /> Manutenção: ninguém cria sala nova</label>
+      <label className="marcar"><input type="checkbox" checked={c.convidados} onChange={(e) => muda({ convidados: e.target.checked })} /> Convidados: quem recebe o código de uma sala joga só com um nome, sem conta</label>
       <p className="nota">Quem já está jogando termina a partida. Contra a IA e em turma no aparelho continua tudo funcionando.</p>
       <label>Aviso no topo do site<input maxLength={200} value={c.aviso} placeholder="Vazio não mostra nada" onChange={(e) => muda({ aviso: e.target.value })} /></label>
       {c.aviso && <><p className="nota">Como vai aparecer:</p><p className="faixa">{c.aviso}</p></>}
@@ -290,7 +315,7 @@ function Auditoria() {
   );
 }
 
-const CORPO = { hoje: Hoje, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, regras: RegrasAdmin, ideias: Ideias, config: Config, equipe: Equipe, auditoria: Auditoria };
+const CORPO = { hoje: Hoje, numeros: Numeros, pessoas: Pessoas, partidas: Partidas, torneios: Torneios, denuncias: Denuncias, regras: RegrasAdmin, ideias: Ideias, config: Config, equipe: Equipe, auditoria: Auditoria };
 
 /** No celular, a seção aberta pode estar fora da vista: a faixa corre até ela quando o botão aparece ou passa a ser o atual. */
 const aVista = (botao) => botao?.scrollIntoView({ block: 'nearest', inline: 'center' });

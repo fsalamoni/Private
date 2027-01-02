@@ -155,5 +155,5 @@ function Torneio({ id }) {
 
 export default function Torneios() {
   const { id } = useParams();
-  return <Exige>{id ? <Torneio key={id} id={id} /> : <Lista />}</Exige>;
+  return <Exige conta>{id ? <Torneio key={id} id={id} /> : <Lista />}</Exige>;
 }

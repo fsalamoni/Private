@@ -1013,10 +1013,11 @@ export default function Mesa({ s, eu: euId = null, agir: enviar, ocupado, prazo,
             {s.jogadores.map((j) => {
               const [t, n] = [pontos(s, j.id), j.frota ?? naviosDe(s, j.id).length];
               const x = porPontos ? { feito: t, de: s.meta } : progresso(s, j.id);
+              const terras = s.ilhas.filter((i) => i.dono === j.id).length;
               return (
                 <li key={j.id}><Rosto n={j.avatar} cor={COR[j.cor]} t={52} /><b>{j.id === euId ? 'Você' : j.nome}</b><strong>{x.feito}<small> de {porPontos ? s.meta : naUnidade(s, x.de)}</small></strong>
                   <Regua n={x.feito} de={x.de} cor={COR[j.cor]} rotulo={`${x.feito} de ${naUnidade(s, x.de)}`} />
-                  <span className="parcelas"><Parcela icone="navio" n={n}>{n === 1 ? 'navio' : 'navios'}</Parcela>+<Parcela icone="ilha" n={t - n - j.saque}>das ilhas</Parcela>+<Parcela icone="saque" n={j.saque}>Saque</Parcela></span>
+                  <span className="parcelas"><Parcela icone="navio" n={n}>{n === 1 ? 'navio' : 'navios'}</Parcela>{porPontos ? <>+<Parcela icone="ilha" n={t - n - j.saque}>das ilhas</Parcela>+<Parcela icone="saque" n={j.saque}>Saque</Parcela></> : <Parcela icone="ilha" n={terras}>{terras === 1 ? 'ilha' : 'ilhas'}</Parcela>}</span>
                   <small>{s.equipes > 0 && `Com a equipe: ${pontosDoLado(s, j.id)}. `}{j.fora ? 'Saiu da partida.' : j.id === euId ? porPontos ? `Faltam ${Math.max(0, s.meta - pontosDoLado(s, j.id))}.` : faltaPara(s, j.id) : `Tem ${nCartas(cartasDe(j))} na mão.`}</small></li>
               );
             })}

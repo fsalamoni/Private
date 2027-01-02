@@ -801,7 +801,7 @@ function conferirVitoria(s) {
 /** O fim da frase "Fulano venceu...", conforme o modo. */
 function comoVenceu(s, id, motivo) {
   const { feito } = progresso(s, id);
-  if (motivo === 'limite') return ` no limite de ${limiteDe(s)} rodadas: era quem estava mais perto do objetivo`;
+  if (motivo === 'limite') return ` no limite de ${limiteDe(s)} rodadas: era quem estava mais perto do objetivo (no empate, contam os pontos)`;
   return {
     ilhas: ` com ${feito} ilhas`, dominacao: ` e domina o mar, com ${feito} ilhas`, eliminacao: ': é o último no mar', coroa: `: segurou ${s.ilhas[s.coroa]?.nome} até o fim`,
     regioes: ` com ${feito} ${feito === 1 ? 'região inteira' : 'regiões inteiras'}`, tesouro: ` com o tesouro do galeão em porto seguro`,

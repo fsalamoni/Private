@@ -122,12 +122,18 @@ export const Terra = memo(({ s, deitado, semMata }) => {
   );
 });
 
-/** Mancha no mar em volta das ilhas de cada região. Não muda durante a partida. */
-const Regioes = memo(({ s, deitado }) => s.regioes.map((r) => (
-  <g key={r.id} filter="url(#costa)" opacity=".62" pointerEvents="none">
-    {r.ilhas.flatMap((i) => s.ilhas[i].casas).map((c) => { const [x, y] = projetar(s, c, deitado); return <rect key={c} x={x - 12} y={y - 12} width={U + 24} height={U + 24} rx="14" fill={COR_REGIAO[r.id]} />; })}
-  </g>
-)), (a, b) => a.s.casas === b.s.casas && a.deitado === b.deitado);
+/** Mancha no mar em volta das ilhas de cada região, vazada na terra para não cobrir as ilhas do 3D. Não muda durante a partida. */
+const Regioes = memo(({ s, deitado }) => {
+  const casas = (ilhas, folga, mais) => ilhas.flatMap((i) => s.ilhas[i].casas).map((c) => { const [x, y] = projetar(s, c, deitado); return <rect key={c} x={x - folga} y={y - folga} width={U + 2 * folga} height={U + 2 * folga} {...mais} />; });
+  return (
+    <g mask="url(#so-o-mar)" pointerEvents="none">
+      <mask id="so-o-mar" maskUnits="userSpaceOnUse" x="-100" y="-100" width="9999" height="9999">
+        <rect x="-100" y="-100" width="9999" height="9999" fill="#fff" />{casas(s.regioes.flatMap((r) => r.ilhas), 1, { fill: '#000' })}
+      </mask>
+      {s.regioes.map((r) => <g key={r.id} filter="url(#costa)" opacity=".7">{casas(r.ilhas, 12, { rx: 14, fill: COR_REGIAO[r.id] })}</g>)}
+    </g>
+  );
+}, (a, b) => a.s.casas === b.s.casas && a.deitado === b.deitado);
 
 /** Com o 3D ligado (`base`), sobra a ficha: dono, seleção, vidas e canhões. O casco vem da Cena3D. */
 const Navio = ({ n, cor, selecionado, meu, base, visual, vela = velaDe(visual) }) => (base ? (
